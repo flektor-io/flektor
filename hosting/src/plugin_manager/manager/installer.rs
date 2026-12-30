@@ -11,8 +11,8 @@ use crate::plugin_manager::manager::manifest::{
 };
 use crate::plugin_manager::manager::manifest::{validate_path_component, validate_relative_path};
 use crate::plugin_manager::manager::{
-    PluginArtifact, PluginArtifactLane, PluginError, PluginIndexEntry, PluginTransitionLedger,
-    PluginTransitionState, VerifiedPluginIndex,
+    InterprocessLock, PluginArtifact, PluginArtifactLane, PluginError, PluginIndexEntry,
+    PluginTransitionLedger, PluginTransitionState, VerifiedPluginIndex,
 };
 use crate::plugin_manager::state::{PackagePinIdentity, PinUsageQuery};
 use crate::plugins::api::DescriptorDigest;
@@ -892,6 +892,7 @@ impl PluginInstaller {
                 manifest.target_triple.clone()
             },
         )?;
+        let _lock = self.lock_root()?;
         if let Err(error) =
             verify_manifest_files(manifest, files, self.max_files, self.max_unpacked_bytes)
         {
@@ -954,6 +955,12 @@ impl PluginInstaller {
                 Err(error)
             }
         }
+    }
+
+    /// Keeps another process from changing the installed packages at the same time.
+    fn lock_root(&self) -> Result<InterprocessLock, PluginError> {
+        fs::create_dir_all(&self.root)?;
+        InterprocessLock::acquire(&self.root.join(".install.lock"))
     }
 
     fn record_rejection(
@@ -1039,6 +1046,7 @@ impl PluginInstaller {
             return Ok(recovery);
         }
 
+        let _lock = self.lock_root()?;
         for package in fs::read_dir(&self.root)? {
             self.recover_package_install(&package?, &mut recovery)?;
         }
@@ -1349,6 +1357,7 @@ impl PluginInstaller {
         pin_usage: &Q,
     ) -> Result<(), PluginError> {
         self.verify_installed(package)?;
+        let _lock = self.lock_root()?;
         let metadata = self.installed_metadata(package)?;
         let pin = PackagePinIdentity {
             package: package.clone(),

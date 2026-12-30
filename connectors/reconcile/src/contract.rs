@@ -134,7 +134,7 @@ impl ReconcileConfig {
         }
         for rule in &self.rules {
             if rule.column.trim().is_empty() || rule.tolerance.is_some() == rule.equals.is_some() {
-                return Err(OperatorError::invalid(
+                return Err(Self::invalid_rule(
                     "RECONCILE rules require tolerance or equals",
                 ));
             }
@@ -144,10 +144,15 @@ impl ReconcileConfig {
                     .flatten()
                     .any(|value| !value.is_finite() || value < 0.0)
             {
-                return Err(OperatorError::invalid("RECONCILE tolerances are invalid"));
+                return Err(Self::invalid_rule("RECONCILE tolerances are invalid"));
             }
         }
         Ok(())
+    }
+
+    fn invalid_rule(message: &str) -> OperatorError {
+        OperatorError::new("FLEKTOR.RECONCILE.INVALID_RULE", message)
+            .with_kind(ConnectorErrorKind::Validation)
     }
 }
 
@@ -741,6 +746,7 @@ mod tests {
         CompareRule, ReconcileComparator, ReconcileConfig, ReconcileOptions, ReconcileRequest,
         Tolerance, compare,
     };
+    use crate::reconcile::definition::descriptor;
     use flektor_plugin_sdk::{CancellationContext, ConnectorServices};
     use serde_json::{Map, Value, json};
 
@@ -752,6 +758,24 @@ mod tests {
             rules: Vec::new(),
             options: ReconcileOptions::default(),
         }
+    }
+
+    #[test]
+    fn a_rule_without_a_comparison_has_its_own_error_code() {
+        // Arrange
+        let mut input = config();
+        input.rules = vec![CompareRule {
+            column: "amount".into(),
+            tolerance: None,
+            equals: None,
+        }];
+
+        // Act
+        let error = input.validate().expect_err("the rule compares nothing");
+
+        // Assert
+        assert_eq!(error.code, "FLEKTOR.RECONCILE.INVALID_RULE");
+        assert!(descriptor().error_codes.contains(&error.code));
     }
 
     #[test]

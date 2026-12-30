@@ -1,4 +1,4 @@
-use super::{ComponentResolver, reference};
+use super::{ComponentResolveError, ComponentResolver, reference};
 use crate::plugin_manager::{
     ComponentExecutionPolicy, ComponentPackageRequest, ComponentProject,
     ComponentProjectPermissions, PluginAdapterServiceDescriptor, PluginArtifact,
@@ -396,17 +396,28 @@ fn resolver_rejects_artifact_permissions_missing_from_project_grants() {
     let consent_store = PluginConsentStore::new(directory.path());
 
     // Act
-    let result = ComponentResolver::resolve(
+    let error = ComponentResolver::try_resolve(
         &project,
         &[TARGET.into()],
         &[index],
         &consent_store,
         "1.0.0",
         "1.0.0",
-    );
+    )
+    .expect_err("the project does not grant the network permission");
 
     // Assert
-    assert!(result.is_err());
+    let ComponentResolveError::MissingPermissions {
+        package_id,
+        missing,
+        ..
+    } = error
+    else {
+        panic!("expected the missing permissions, got {error:?}");
+    };
+    assert_eq!(package_id, "demo.connector");
+    assert_eq!(missing.network, ["api.example"]);
+    assert!(missing.secrets.is_empty() && !missing.subprocess);
 }
 
 #[test]

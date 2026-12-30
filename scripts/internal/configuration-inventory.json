@@ -19918,6 +19918,19 @@
       "owner": "apps/cli/src/bin/flektor-server.rs"
     },
     {
+      "id": "apps/cli/src/bin/flektorctl.rs::constant:COMMAND_STACK_BYTES:0",
+      "path": "apps/cli/src/bin/flektorctl.rs",
+      "name": "COMMAND_STACK_BYTES",
+      "value": "8 * 1024 * 1024",
+      "class": "D",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: gives the command thread and each local Host runtime thread an 8 MiB stack because debug builds overflow the 1 MiB Windows main thread; same size as flektor-server.",
+      "status": "reviewed",
+      "owner": "apps/cli/src/bin/flektorctl.rs"
+    },
+    {
       "id": "apps/cli/src/client.rs::inline:Duration::from_secs:0",
       "path": "apps/cli/src/client.rs",
       "name": "Duration::from_secs",

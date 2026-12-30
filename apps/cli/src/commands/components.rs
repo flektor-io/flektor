@@ -4,17 +4,17 @@ use flektor_contracts::tls;
 use flektor_host::plugin_manager::{
     ComponentArtifactIdentity, ComponentCache, ComponentCacheError, ComponentConsentRequest,
     ComponentLock, ComponentLockPackage, ComponentProject, ComponentRegistry,
-    ComponentRegistrySourcePolicy, ComponentResolution, ComponentResolver, ComponentTrustKey,
-    LockedArtifactMode, PluginArtifact, PluginArtifactLane, PluginConsentKey, PluginConsentStore,
-    PluginError, PluginIndexEntry, PluginInstaller, PluginPackageType, PluginPermissions,
-    PluginTrustStore, RootStatus, TrustRoot, VerifiedPluginIndex,
+    ComponentRegistrySourcePolicy, ComponentResolution, ComponentResolveError, ComponentResolver,
+    ComponentTrustKey, LockedArtifactMode, PluginArtifact, PluginArtifactLane, PluginConsentKey,
+    PluginConsentStore, PluginError, PluginIndexEntry, PluginInstaller, PluginPackageType,
+    PluginPermissions, PluginTrustStore, RootStatus, TrustRoot, VerifiedPluginIndex,
 };
 use flektor_host::transport_impl::CONTRACT_VERSION;
 use futures::{StreamExt, TryStreamExt, stream};
 use reqwest::header::LOCATION;
 use reqwest::redirect::Policy as RedirectPolicy;
 use semver::{Version, VersionReq};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::env::var_os as EnvVarOs;
 use std::ffi::OsString;
@@ -657,7 +657,7 @@ impl ComponentCommands {
         let targets = targets.to_vec();
         let consent_store = consent_store.clone();
         Self::blocking(move || {
-            ComponentResolver::resolve(
+            ComponentResolver::try_resolve(
                 &project,
                 &targets,
                 &indexes,
@@ -665,7 +665,7 @@ impl ComponentCommands {
                 CONTRACT_VERSION,
                 CONTRACT_VERSION,
             )
-            .map_err(Self::plugin_error)
+            .map_err(Self::resolve_error)
         })
         .await
     }
@@ -1321,6 +1321,40 @@ impl ComponentCommands {
         }
     }
 
+    fn resolve_error(error: ComponentResolveError) -> OperationError {
+        match error {
+            ComponentResolveError::MissingPermissions {
+                package_id,
+                missing,
+                ..
+            } => OperationError::ComponentPermissionsMissing {
+                package_id,
+                missing: Self::permission_declaration(&missing),
+            },
+            error => Self::plugin_error(error.into()),
+        }
+    }
+
+    /// Writes permissions the way a project file declares them, without the empty ones.
+    fn permission_declaration(permissions: &PluginPermissions) -> Value {
+        let lists = [
+            ("network", &permissions.network),
+            ("filesystemRead", &permissions.filesystem_read),
+            ("filesystemWrite", &permissions.filesystem_write),
+            ("environment", &permissions.environment),
+            ("secrets", &permissions.secrets),
+        ];
+        let mut declared = lists
+            .into_iter()
+            .filter(|(_, values)| !values.is_empty())
+            .map(|(name, values)| (name.to_owned(), json!(values)))
+            .collect::<Map<_, _>>();
+        if permissions.subprocess {
+            declared.insert("subprocess".into(), Value::Bool(true));
+        }
+        Value::Object(declared)
+    }
+
     #[expect(
         clippy::needless_pass_by_value,
         reason = "Error adapters are passed directly to map_err"
@@ -1370,10 +1404,10 @@ mod tests {
     use flektor_contracts::tls;
     use flektor_host::plugin_manager::{
         ComponentCacheError, ComponentExecutionPolicy, ComponentLockPackage, ComponentProject,
-        ComponentSignedMetadata, LockedArtifactMode, PluginArtifact, PluginArtifactLane,
-        PluginArtifactMode, PluginConsentStore, PluginError, PluginIndex, PluginIndexEntry,
-        PluginPackageMetadata, PluginPackageType, PluginPermissions, PluginProvenance,
-        PluginTrustStore, RootStatus, TrustRoot, VerifiedPluginIndex,
+        ComponentResolveError, ComponentSignedMetadata, LockedArtifactMode, PluginArtifact,
+        PluginArtifactLane, PluginArtifactMode, PluginConsentStore, PluginError, PluginIndex,
+        PluginIndexEntry, PluginPackageMetadata, PluginPackageType, PluginPermissions,
+        PluginProvenance, PluginTrustStore, RootStatus, TrustRoot, VerifiedPluginIndex,
     };
     use ring::signature::KeyPair;
     use serde_json::Value;
@@ -1748,6 +1782,36 @@ mod tests {
     } else {
         "aarch64-apple-darwin"
     };
+
+    #[test]
+    fn missing_permissions_are_written_as_the_project_declares_them() {
+        // Arrange
+        let missing = PluginPermissions {
+            network: vec!["host-mediated:network.egress".into()],
+            subprocess: true,
+            ..PluginPermissions::default()
+        };
+
+        // Act
+        let error = ComponentCommands::resolve_error(ComponentResolveError::MissingPermissions {
+            package_id: "demo.connector".into(),
+            target: FOREIGN_TARGET.into(),
+            missing: Box::new(missing),
+        });
+
+        // Assert
+        assert_eq!(error.code(), "COMPONENT_PERMISSIONS_MISSING");
+        assert_eq!(
+            error.to_string(),
+            "component demo.connector needs permissions that the project does not grant"
+        );
+        assert_eq!(
+            error.hint().as_deref(),
+            Some(
+                r#"Add them to "permissions" in the project file: {"network":["host-mediated:network.egress"],"subprocess":true}"#
+            )
+        );
+    }
 
     #[tokio::test]
     async fn the_exact_grants_hash_approves_a_component_without_a_terminal() {

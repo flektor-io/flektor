@@ -57,6 +57,38 @@ impl PluginPermissions {
     }
 }
 
+impl NormalizedPluginPermissions {
+    /// Returns the permissions of this set that `granted` does not have.
+    pub(crate) fn missing_from(&self, granted: &Self) -> Option<PluginPermissions> {
+        let absent = |required: &[String], granted: &[String]| {
+            required
+                .iter()
+                .filter(|value| !granted.contains(value))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let missing = PluginPermissions {
+            network: absent(&self.network, &granted.network),
+            filesystem_read: absent(&self.filesystem_read, &granted.filesystem_read),
+            filesystem_write: absent(&self.filesystem_write, &granted.filesystem_write),
+            environment: absent(&self.environment, &granted.environment),
+            subprocess: self.subprocess && !granted.subprocess,
+            secrets: absent(&self.secrets, &granted.secrets),
+        };
+        let complete = !missing.subprocess
+            && [
+                &missing.network,
+                &missing.filesystem_read,
+                &missing.filesystem_write,
+                &missing.environment,
+                &missing.secrets,
+            ]
+            .into_iter()
+            .all(Vec::is_empty);
+        (!complete).then_some(missing)
+    }
+}
+
 fn normalize_permission_list(field: &str, values: &[String]) -> Result<Vec<String>, PluginError> {
     let mut normalized = BTreeSet::new();
     for value in values {

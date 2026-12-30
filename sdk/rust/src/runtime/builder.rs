@@ -537,7 +537,7 @@ impl RuntimeBuilder {
                 if !missing.is_empty() {
                     return Err(CoreError::CapabilityUnavailable {
                         capability: format!(
-                            "{} for package {}: this Host has no provider for them",
+                            "{} (needed by package {} and not provided by this Host)",
                             missing.join(", "),
                             manifest.package_id
                         ),

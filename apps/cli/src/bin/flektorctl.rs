@@ -1,7 +1,9 @@
 use std::env;
 use std::io::{stderr as IoStderr, stdin as IoStdin, stdout as IoStdout};
 use std::iter::once as IterOnce;
+use std::panic::resume_unwind;
 use std::process::ExitCode;
+use std::thread::Builder as ThreadBuilder;
 
 use anstream::AutoStream;
 use clap::Parser;
@@ -12,11 +14,13 @@ use flektor_app_cli::ui::console::Console;
 use flektor_app_cli::ui::terminal::Terminal;
 use tokio::runtime::Builder as RuntimeBuilder;
 
+const COMMAND_STACK_BYTES: usize = 8 * 1024 * 1024;
+
 fn main() -> ExitCode {
     if env::args().nth(1).as_deref() == Some("__local-host") {
         let runtime = match RuntimeBuilder::new_multi_thread()
             .enable_all()
-            .thread_stack_size(8 * 1024 * 1024)
+            .thread_stack_size(COMMAND_STACK_BYTES)
             .build()
         {
             Ok(runtime) => runtime,
@@ -35,7 +39,18 @@ fn main() -> ExitCode {
             }
         });
     }
-    current_thread_main()
+    // Windows gives the main thread 1 MiB, which debug builds exceed.
+    match ThreadBuilder::new()
+        .name("flektorctl".into())
+        .stack_size(COMMAND_STACK_BYTES)
+        .spawn(current_thread_main)
+    {
+        Ok(command) => command.join().unwrap_or_else(|panic| resume_unwind(panic)),
+        Err(error) => {
+            eprintln!("could not start the command: {error}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[tokio::main(flavor = "current_thread")]

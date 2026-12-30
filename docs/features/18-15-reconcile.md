@@ -45,6 +45,10 @@ The diff remains inline through the shared 256 KiB payload threshold. Larger dif
 including when the Host drops a pending write future. Duplicate keys support `error`, `first`, and
 `last`; numeric comparison rules support absolute and relative tolerances.
 
+Without `rules`, the comparison only checks which keys exist on each side. Each rule names a `column`
+and either `equals` or `tolerance`, for example `{"column": "amount", "equals": true}`. Another shape
+fails the node with `FLEKTOR.RECONCILE.INVALID_RULE`.
+
 The public `CAPABILITY` constant remains available for Rust API compatibility. The descriptor and
 package manifest do not advertise it as an external requirement: the handler performs the
 comparison locally and declares only deterministic execution.
