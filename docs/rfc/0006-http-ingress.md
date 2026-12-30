@@ -1,7 +1,7 @@
 # RFC 0006: HTTP event ingress
 
 - **Status:** Draft
-- **Target:** 0.1.3
+- **Target:** 0.2.0
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md)
 
 ## Summary

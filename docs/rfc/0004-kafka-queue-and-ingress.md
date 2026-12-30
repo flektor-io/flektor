@@ -1,7 +1,7 @@
 # RFC 0004: Kafka job queue and event ingress
 
 - **Status:** Draft
-- **Target:** 0.1.3
+- **Target:** 0.2.0
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md), the `quarantine` module for ingress
 
 ## Summary
@@ -59,7 +59,7 @@ Mechanisms: `PLAIN`, `SCRAM-SHA-256`, `SCRAM-SHA-512`. MSK IAM authentication is
 
 - `KafkaEventSource::connect` needs a runtime event source, a source-binding registry, and a
   quarantine store. The Host composes the first two by default. The third is
-  `PostgresQuarantineStore`, so the `quarantine` module must be connected in 0.1.3.
+  `PostgresQuarantineStore`, so the `quarantine` module must be connected first.
 - The source topic must differ from the jobs topic.
 - A Host task calls `run_once` in a managed loop. Offsets are committed only after a durable ingress
   or quarantine receipt.

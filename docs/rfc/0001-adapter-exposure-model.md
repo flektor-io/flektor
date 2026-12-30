@@ -1,7 +1,7 @@
 # RFC 0001: Adapter exposure model
 
 - **Status:** Draft
-- **Target:** 0.1.3
+- **Target:** 0.2.0
 
 ## Summary
 
@@ -138,4 +138,5 @@ custom code, the guide has a working example, and the capability matrix records 
 ## Open questions
 
 - Names of the sections.
-- Whether `flektor-server` parity is part of 0.1.3. This proposal says yes.
+- Whether `flektor-server` parity is part of 0.2.0. This proposal says yes.
+- Support ring of each new capability in the 0.2.0 release.

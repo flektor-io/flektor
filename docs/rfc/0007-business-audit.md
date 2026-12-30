@@ -1,7 +1,7 @@
 # RFC 0007: Business audit
 
 - **Status:** Draft
-- **Target:** 0.1.4
+- **Target:** 0.2.0
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md)
 
 ## Summary

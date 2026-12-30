@@ -1,7 +1,7 @@
 # RFC 0002: Vault secrets
 
 - **Status:** Draft
-- **Target:** 0.1.3
+- **Target:** 0.2.0
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md)
 
 ## Summary
@@ -55,7 +55,7 @@ Reference format, as the adapter parses it: `vault:path#field`, optionally `?ver
   rotation window ends. This is a change to the adapter's "never cached" rule, and it applies only
   inside the resolver. The alternative is to make the consumers asynchronous.
 - **Long-lived connections.** PostgreSQL, Redis, and Kafka read their secret when they connect. In
-  0.1.3, rotating those requires a rolling restart. Document it.
+  0.2.0, rotating those requires a rolling restart. Document it.
 - `SecretStorePort` is registered as `secret_store` and the provider as `secrets`.
 
 ## Failures

@@ -1,7 +1,7 @@
 # RFC 0008: PostgreSQL modules without an SDK feature
 
 - **Status:** Draft
-- **Target:** 0.1.4. `artifacts` and `quarantine` move to 0.1.3
+- **Target:** 0.2.0
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md)
 
 ## Summary
@@ -42,7 +42,7 @@ each module, which this RFC does not cover.
 
 ## Proposed order
 
-1. `quarantine` and `artifacts`, in 0.1.3, because Kafka ingress and S3 need them.
+1. `quarantine` and `artifacts`, first, because Kafka ingress and S3 need them.
 2. `human-tasks`, `locks`, `visibility`.
 3. `retention`, `batch`, `deployments`.
 4. `queues`, `entities`, which add programming models and are the largest.
@@ -54,4 +54,5 @@ connect the feature. Any new column or table follows the rules for additive sche
 
 ## Open questions
 
-- Is one release enough for eight modules? This proposal recommends splitting by the order above.
+- All modules ship in 0.2.0. `queues` and `entities` carry the most schedule risk. If they are not
+  ready, the owner decides whether the release waits.

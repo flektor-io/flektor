@@ -1,7 +1,7 @@
 # RFC 0005: S3 object storage
 
 - **Status:** Draft
-- **Target:** 0.1.3, archive in 0.1.4
+- **Target:** 0.2.0
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md), the `artifacts` module
 
 ## Summary
@@ -66,11 +66,12 @@ PostgreSQL until uploaded.
 Removing `objectStorage` after data exists leaves references that cannot be read. The Host must
 refuse to start in that case.
 
-## Archive, 0.1.4
+## Archive
 
 `S3ArchiveExporter` also needs the `retention` module, an `AuthorizationPort`, and an
 `AuditStorePort` ([RFC 0007](0007-business-audit.md)), and it requires server-side encryption. It
-ships with [RFC 0008](0008-postgres-modules.md).
+is delivered after [RFC 0007](0007-business-audit.md) and the `retention` module of
+[RFC 0008](0008-postgres-modules.md).
 
 ## Testing
 
