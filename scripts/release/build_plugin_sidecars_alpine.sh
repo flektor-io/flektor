@@ -40,11 +40,12 @@ run_builder() {
     --workdir /workspace \
     --env TARGET="$target" \
     --env CARGO_TARGET_DIR=/workspace/target \
+    --env RUSTC_WRAPPER=/workspace/scripts/release/rustc_with_jemalloc.sh \
     --env "CARGO_BUILD_JOBS=$builder_cargo_jobs" \
     --env CARGO_PROFILE_DEV_DEBUG=0 \
     --env CFLAGS=-std=gnu17 \
   "$image_reference" sh -euc '
-    apk add --no-cache bash build-base cmake cyrus-sasl-dev krb5-dev linux-headers \
+    apk add --no-cache bash build-base cmake cyrus-sasl-dev jemalloc krb5-dev linux-headers \
       openssl-dev perl pkgconf protobuf-dev python3 zlib-dev
     host="$(rustc -vV | sed -n "s/^host: //p")"
     if [ "$host" != "$TARGET" ]; then

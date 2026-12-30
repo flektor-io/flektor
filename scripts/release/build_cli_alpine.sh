@@ -29,6 +29,7 @@ docker run --rm --platform "$container_platform" \
   --workdir /workspace \
   --env TARGET="$target" \
   --env CARGO_TARGET_DIR=/workspace/target \
+  --env RUSTC_WRAPPER=/workspace/scripts/release/rustc_with_jemalloc.sh \
   --env "CARGO_BUILD_JOBS=$cargo_build_jobs" \
   --env HOST_UID="$(id -u)" \
   --env HOST_GID="$(id -g)" \
@@ -36,7 +37,7 @@ docker run --rm --platform "$container_platform" \
     # The container runs as root, but the caller stages the binary and reuses these files.
     trap "chown -R $HOST_UID:$HOST_GID /workspace/target/$TARGET /workspace/target/cli-builds/$TARGET \
       /usr/local/cargo/registry /usr/local/cargo/git" EXIT
-    apk add --no-cache build-base protobuf-dev pkgconf openssl-dev perl cmake linux-headers
+    apk add --no-cache build-base jemalloc protobuf-dev pkgconf openssl-dev perl cmake linux-headers
     host="$(rustc -vV | sed -n "s/^host: //p")"
     if [ "$host" != "$TARGET" ]; then
       echo "Alpine Rust host $host does not match requested target $TARGET" >&2

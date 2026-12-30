@@ -103,7 +103,8 @@ Remove-Item Env:CARGO_ENCODED_RUSTFLAGS
 
 The Shell provider declares the four Linux targets. The build helper reads the matrix from
 `plugins/manager/publication-catalog.json`; it rejects an undeclared target. Its Linux invocation
-also runs provider tests. Stop if a test fails. The x64 emulation of Docker Desktop on Apple Silicon has no
+also runs provider tests. `build_plugin_sidecars.py TARGET --part INDEX/COUNT` builds one share of the
+packages; the release workflow uses two parts for Windows. Stop if a test fails. The x64 emulation of Docker Desktop on Apple Silicon has no
 Landlock, so the Shell tests always fail there. Copy the
 resulting staged files into one clean release checkout only after checking the transferred SHA-256
 values and confirming the source SHA matches the release tag.

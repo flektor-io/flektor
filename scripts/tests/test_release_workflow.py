@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -195,6 +196,17 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 "FLEKTOR_SOURCE_REVISION",
             },
         )
+
+    def test_alpine_builds_compile_with_jemalloc(self) -> None:
+        for script in ("build_cli_alpine.sh", "build_native_host_alpine.sh", "build_plugin_sidecars_alpine.sh"):
+            with self.subTest(script=script):
+                # Act
+                text = (REPOSITORY_ROOT / "scripts/release" / script).read_text(encoding="utf-8")
+                packages = text[text.index("apk add"):].replace("\\\n", " ").splitlines()[0].split()
+
+                # Assert
+                self.assertIn("--env RUSTC_WRAPPER=/workspace/scripts/release/rustc_with_jemalloc.sh", text)
+                self.assertIn("jemalloc", packages)
 
     def test_release_manifest_contains_the_first_release_products(self) -> None:
         # Arrange
@@ -1090,20 +1102,21 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(len(target_groups), 6)
         self.assertEqual(sum(map(len, target_groups)), 87)
         self.assertIn("Test, build, and stage every provider for the target", json.dumps(build))
-        self.assertIn("build_plugin_sidecars.py", script)
+        self.assertIn("build_plugin_sidecars.py", json.dumps(build))
         self.assertIn('"--test-threads=1"', script)
         self.assertEqual(
             next(step["with"]["name"] for step in build["steps"] if step.get("uses", "").startswith("actions/upload-artifact@")),
-            "plugin-build-${{ matrix.target }}",
+            "plugin-build-${{ matrix.artifact }}",
         )
 
         support = json.loads((REPOSITORY_ROOT / "sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
         released_native_targets = sum(target.get("release", True) for target in support["targets"])
         cli_targets = sum(target.get("release", True) and not target["triple"].endswith("-apple-darwin")
                           for target in support["targets"])
-        matrix_count = released_native_targets * 2 + cli_targets + len(catalog["targets"])
+        windows_parts = 2
+        matrix_count = released_native_targets * 2 + cli_targets + len(catalog["targets"]) + windows_parts - 1
         estimated_validation_jobs = len(jobs) - 4 + matrix_count
-        self.assertEqual(estimated_validation_jobs, 44)
+        self.assertEqual(estimated_validation_jobs, 45)
         self.assertNotIn("for profile in support[\"profiles\"]", "\n".join(step.get("run", "") for step in jobs["prepare-native-matrix"]["steps"]))
 
         smoke_job = jobs["native-sdk-smokes"]
@@ -1240,6 +1253,37 @@ class ReleaseWorkflowTests(unittest.TestCase):
         ])
         self.assertTrue(all("x86_64-unknown-linux-gnu" in command for command in sql_commands))
         self.assertEqual(len(sql_commands), 2)
+
+    def test_the_plugin_matrix_builds_every_package_once_on_each_target(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+        catalog = json.loads((REPOSITORY_ROOT / "plugins/manager/publication-catalog.json").read_text(encoding="utf-8"))
+        script = next(step["run"] for step in jobs["prepare-plugin-matrix"]["steps"] if step.get("id") == "matrix")
+        source = script.split("<<'PY' >> \"$GITHUB_OUTPUT\"\n", 1)[1].rsplit("PY", 1)[0]
+
+        # Act
+        result = subprocess.run(
+            [sys.executable, "-c", source], cwd=REPOSITORY_ROOT, check=True, capture_output=True, text=True,
+        )
+        matrix = json.loads(next(
+            line for line in result.stdout.splitlines() if line.startswith("targets=")
+        ).removeprefix("targets="))
+
+        # Assert
+        self.assertEqual(len({entry["artifact"] for entry in matrix}), len(matrix))
+        for target in {entry["target"] for entry in matrix}:
+            with self.subTest(target=target):
+                packages = PLUGIN_BUILD.packages_for_target(catalog, target)
+                parts = [entry["part"] for entry in matrix if entry["target"] == target]
+                built = [package for part in parts for package in PLUGIN_BUILD.packages_for_part(packages, part)]
+                self.assertEqual(built, packages)
+                self.assertEqual(len(parts), 2 if target.endswith("-windows-msvc") else 1)
+
+    def test_an_invalid_plugin_build_part_is_rejected(self) -> None:
+        packages = [{"packageId": name} for name in ("first", "second", "third")]
+        for part in ("", "1", "0/2", "3/2", "1/4", "-1/2", "one/2"):
+            with self.subTest(part=part), self.assertRaises(PLUGIN_BUILD.PluginBuildError):
+                PLUGIN_BUILD.packages_for_part(packages, part)
 
     def test_privileged_provider_tests_run_apart_from_the_release_binaries(self) -> None:
         # Arrange

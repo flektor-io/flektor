@@ -306,6 +306,8 @@ that Docker mounts at `/native-build`. The glibc builder uses `RUNNER_TEMP` when
 `TMPDIR` or `/tmp`. Both builders remap the checkout, Cargo, and Rustup paths in compiler output.
 `scripts/release/build_native_host_alpine.sh` uses four Cargo build jobs by default; set
 `FLEKTOR_CARGO_BUILD_JOBS` to a positive integer when building in a memory-constrained container.
+The Alpine builders run only `rustc` with jemalloc, through `scripts/release/rustc_with_jemalloc.sh`,
+because the musl allocator slows the compiler down. The compiled binaries do not contain jemalloc.
 
 The source concentration ratchet reads `scripts/config/source-concentration.json`. It records
 production Rust files at or above the review threshold and fails when one grows or a new file

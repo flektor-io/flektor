@@ -1975,10 +1975,13 @@ jobs:
                           raise SystemExit(f"plugin target is missing from the target catalog: {target}")
                       package_targets.add(target)
                       variant_count += 1
+          # Windows is the slowest target with spare runners, so two jobs share its packages.
           matrix = [
-              {"target": item["triple"], "runner": item["runner"]}
+              {"target": item["triple"], "runner": item["runner"], "part": f"{index}/{count}", "artifact": f"{item['triple']}-{index}"}
               for item in catalog["targets"]
               if item["triple"] in package_targets
+              for count in [2 if item["triple"].endswith("-windows-msvc") else 1]
+              for index in range(1, count + 1)
           ]
           if not matrix:
               raise SystemExit("plugin publication catalog produced an empty target matrix")
@@ -1987,7 +1990,7 @@ jobs:
           PY
 
   build-plugin-sidecars:
-    name: Build plugin packages (${{ matrix.target }})
+    name: Build plugin packages (${{ matrix.target }}, ${{ matrix.part }})
     needs: [prepare-plugin-matrix, verify-validation-run]
     if: inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id == ''
     runs-on: ${{ matrix.runner }}
@@ -2038,9 +2041,10 @@ jobs:
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS_PATH=%%i"
           call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           where nmake || exit /b 1
-          python scripts\release\build_plugin_sidecars.py %TARGET%
+          python scripts\release\build_plugin_sidecars.py %TARGET% --part %PART%
         env:
           CARGO_PROFILE_DEV_DEBUG: "0"
+          PART: ${{ matrix.part }}
           TARGET: ${{ matrix.target }}
       - name: Test, build, and stage every GNU provider on the glibc 2.28 baseline
         if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-gnu')
@@ -2057,7 +2061,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
-          name: plugin-build-${{ matrix.target }}
+          name: plugin-build-${{ matrix.artifact }}
           path: dist/plugin-builds/
           if-no-files-found: error
           retention-days: 14
