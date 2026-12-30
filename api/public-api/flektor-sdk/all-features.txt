@@ -7501,6 +7501,43 @@ pub use flektor_sdk::runtime::RuntimeProfile
 pub use flektor_sdk::runtime::WorkflowCircuitBreakerControl
 pub use flektor_sdk::runtime::WorkflowRegistryLimits
 pub use flektor_sdk::runtime::WorkflowSource
+#[non_exhaustive] pub enum flektor_sdk::runtime::RemoteAuxiliaryPort
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::ArtifactStore
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::AssetResolver
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::BlobStore
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::CacheControl
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::CacheProvider
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::CircuitBreakerStore
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::ConfigProvider
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::DecisionTrace
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::HumanTask
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::Lock
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::LogSink
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::MetricsSink
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::RuntimeEventSink
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::SchemaResolver
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::SecretProvider
+pub flektor_sdk::runtime::RemoteAuxiliaryPort::SecretStore
+impl flektor_sdk::runtime::RemoteAuxiliaryPort
+pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::from_wire_name(&str) -> core::option::Option<Self>
+pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::from_wire_names<'a>(impl core::iter::traits::collect::IntoIterator<Item = &'a str>) -> core::option::Option<alloc::vec::Vec<Self>>
+pub const fn flektor_sdk::runtime::RemoteAuxiliaryPort::wire_name(self) -> &'static str
+impl core::clone::Clone for flektor_sdk::runtime::RemoteAuxiliaryPort
+pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::clone(&self) -> flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::cmp::Eq for flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::cmp::PartialEq for flektor_sdk::runtime::RemoteAuxiliaryPort
+pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::eq(&self, &flektor_sdk::runtime::RemoteAuxiliaryPort) -> bool
+impl core::fmt::Debug for flektor_sdk::runtime::RemoteAuxiliaryPort
+pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::marker::StructuralPartialEq for flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::marker::Freeze for flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::marker::Send for flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::marker::Sync for flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::marker::Unpin for flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::marker::UnsafeUnpin for flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::runtime::RemoteAuxiliaryPort
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::runtime::RemoteAuxiliaryPort
 #[non_exhaustive] pub struct flektor_sdk::runtime::RuntimeBuilder
 impl flektor_sdk::runtime::RuntimeBuilder
 pub async fn flektor_sdk::runtime::RuntimeBuilder::build(self) -> core::result::Result<flektor_host::host::product::FlektorRuntime, flektor_contracts::domain::error::core::CoreError>
@@ -7537,6 +7574,7 @@ pub fn flektor_sdk::runtime::RuntimeBuilder::with_lock_port(self, alloc::sync::A
 pub fn flektor_sdk::runtime::RuntimeBuilder::with_node_cache_policy_enabled(self, bool) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::with_observability(self, flektor_host::host::observability::ObservabilityBundle) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::with_remote_asset_registry(self, alloc::sync::Arc<dyn flektor_contracts::port_bridge::PortBridgeTransport>) -> Self
+pub fn flektor_sdk::runtime::RuntimeBuilder::with_remote_auxiliary_ports(self, alloc::sync::Arc<dyn flektor_contracts::port_bridge::PortBridgeTransport>, alloc::vec::Vec<flektor_sdk::runtime::RemoteAuxiliaryPort>) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::with_remote_engine_membership(self, bool) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::with_remote_expression_functions(self, alloc::sync::Arc<dyn flektor_contracts::port_bridge::PortBridgeTransport>) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::with_remote_ports(self, flektor_runtime::adapters::remote::config::RemotePortBridgeConfig) -> Self

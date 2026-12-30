@@ -12082,6 +12082,29 @@ impl core::marker::Unpin for flektor_host::plugin_manager::ComponentRegistrySour
 impl core::marker::UnsafeUnpin for flektor_host::plugin_manager::ComponentRegistrySourcePolicy
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_manager::ComponentRegistrySourcePolicy
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_manager::ComponentRegistrySourcePolicy
+#[non_exhaustive] pub enum flektor_host::plugin_manager::ComponentResolveError
+pub flektor_host::plugin_manager::ComponentResolveError::MissingPermissions
+pub flektor_host::plugin_manager::ComponentResolveError::MissingPermissions::missing: alloc::boxed::Box<flektor_host::plugin_manager::PluginPermissions>
+pub flektor_host::plugin_manager::ComponentResolveError::MissingPermissions::package_id: alloc::string::String
+pub flektor_host::plugin_manager::ComponentResolveError::MissingPermissions::target: alloc::string::String
+pub flektor_host::plugin_manager::ComponentResolveError::Plugin(flektor_host::plugin_manager::PluginError)
+impl core::convert::From<flektor_host::plugin_manager::ComponentResolveError> for flektor_host::plugin_manager::PluginError
+pub fn flektor_host::plugin_manager::PluginError::from(flektor_host::plugin_manager::ComponentResolveError) -> Self
+impl core::convert::From<flektor_host::plugin_manager::PluginError> for flektor_host::plugin_manager::ComponentResolveError
+pub fn flektor_host::plugin_manager::ComponentResolveError::from(flektor_host::plugin_manager::PluginError) -> Self
+impl core::error::Error for flektor_host::plugin_manager::ComponentResolveError
+pub fn flektor_host::plugin_manager::ComponentResolveError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for flektor_host::plugin_manager::ComponentResolveError
+pub fn flektor_host::plugin_manager::ComponentResolveError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for flektor_host::plugin_manager::ComponentResolveError
+pub fn flektor_host::plugin_manager::ComponentResolveError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for flektor_host::plugin_manager::ComponentResolveError
+impl core::marker::Send for flektor_host::plugin_manager::ComponentResolveError
+impl core::marker::Sync for flektor_host::plugin_manager::ComponentResolveError
+impl core::marker::Unpin for flektor_host::plugin_manager::ComponentResolveError
+impl core::marker::UnsafeUnpin for flektor_host::plugin_manager::ComponentResolveError
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_manager::ComponentResolveError
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_manager::ComponentResolveError
 pub enum flektor_host::plugin_manager::ComponentRuntimeProfile
 pub flektor_host::plugin_manager::ComponentRuntimeProfile::Runtime
 pub flektor_host::plugin_manager::ComponentRuntimeProfile::Service
@@ -12326,10 +12349,14 @@ pub const fn flektor_host::plugin_manager::PluginError::code(&self) -> core::opt
 pub const fn flektor_host::plugin_manager::PluginError::is_terminal(&self) -> bool
 impl core::convert::From<core::io::error::Error> for flektor_host::plugin_manager::PluginError
 pub fn flektor_host::plugin_manager::PluginError::from(core::io::error::Error) -> Self
+impl core::convert::From<flektor_host::plugin_manager::ComponentResolveError> for flektor_host::plugin_manager::PluginError
+pub fn flektor_host::plugin_manager::PluginError::from(flektor_host::plugin_manager::ComponentResolveError) -> Self
 impl core::convert::From<flektor_host::plugin_manager::PluginError> for flektor_host::plugin_host::activation::ComponentActivationError
 pub fn flektor_host::plugin_host::activation::ComponentActivationError::from(flektor_host::plugin_manager::PluginError) -> Self
 impl core::convert::From<flektor_host::plugin_manager::PluginError> for flektor_host::plugin_manager::ComponentCacheError
 pub fn flektor_host::plugin_manager::ComponentCacheError::from(flektor_host::plugin_manager::PluginError) -> Self
+impl core::convert::From<flektor_host::plugin_manager::PluginError> for flektor_host::plugin_manager::ComponentResolveError
+pub fn flektor_host::plugin_manager::ComponentResolveError::from(flektor_host::plugin_manager::PluginError) -> Self
 impl core::convert::From<serde_json::error::Error> for flektor_host::plugin_manager::PluginError
 pub fn flektor_host::plugin_manager::PluginError::from(serde_json::error::Error) -> Self
 impl core::error::Error for flektor_host::plugin_manager::PluginError
@@ -13014,6 +13041,7 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_manager::Comp
 pub struct flektor_host::plugin_manager::ComponentResolver
 impl flektor_host::plugin_manager::ComponentResolver
 pub fn flektor_host::plugin_manager::ComponentResolver::resolve(&flektor_host::plugin_manager::ComponentProject, &[alloc::string::String], &[flektor_host::plugin_manager::VerifiedPluginIndex], &flektor_host::plugin_manager::PluginConsentStore, &str, &str) -> core::result::Result<flektor_host::plugin_manager::ComponentResolution, flektor_host::plugin_manager::PluginError>
+pub fn flektor_host::plugin_manager::ComponentResolver::try_resolve(&flektor_host::plugin_manager::ComponentProject, &[alloc::string::String], &[flektor_host::plugin_manager::VerifiedPluginIndex], &flektor_host::plugin_manager::PluginConsentStore, &str, &str) -> core::result::Result<flektor_host::plugin_manager::ComponentResolution, flektor_host::plugin_manager::ComponentResolveError>
 impl core::clone::Clone for flektor_host::plugin_manager::ComponentResolver
 pub fn flektor_host::plugin_manager::ComponentResolver::clone(&self) -> flektor_host::plugin_manager::ComponentResolver
 impl core::default::Default for flektor_host::plugin_manager::ComponentResolver

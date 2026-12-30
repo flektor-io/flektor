@@ -136,6 +136,14 @@ managed loopback Host, `engineMembership` crosses the bridge only when explicitl
 `adapters`; otherwise, the Host keeps the default Rust behavior without remote membership
 coordination.
 
+An adapter that does not store workflow state works on its own. `RemoteAuxiliaryPort` lists them:
+the log, metrics and runtime event sinks, the decision trace, secrets, configuration, cache, locks,
+circuit breakers, human tasks, artifacts, blobs, and the schema and asset resolvers. When a
+configuration declares only these, the Host uses them and keeps its own persistence and queues, in
+memory or PostgreSQL (`RuntimeBuilder::with_remote_auxiliary_ports`). The execution store, the state
+store and the queues commit together, so declaring one of them, or a port that depends on them,
+still requires the whole durable set.
+
 With the opt-in Rust `protocol` surface, `PortBridgeRouter` composes up to 32 authenticated
 PortBridge transports by explicit port ownership. Each request goes whole to one service, and
 declared atomic groups cannot span services. Its descriptor declares provider identity, an optional
@@ -316,7 +324,7 @@ listeners is not a supported public Host entry point. The
 public composition implementation lives in `sdk/rust/src/client/builder.rs` and `sdk/rust/src/host/composition.rs`;
 focused behavioral evidence is in `sdk/rust/tests/host_composition.rs`. It
 requires the `protocol` feature. Stateless mode is process-local and volatile; durable mode requires
-complete adapters and rejects a remote PortBridge.
+complete adapters and rejects a remote PortBridge that carries more than auxiliary ports.
 
 `Worker.start` preserves the typed `RuntimeProfileSelector` (`profileId`, optional revision, and
 optional namespace) and `FeatureDecisionSnapshot` when projecting the request to `StartExecution`.

@@ -817,7 +817,7 @@ export namespace HostOptionsProjection {
       : { nodeCachePolicy: options.nodeCachePolicy };
   }
 
-  /** A durable Host accepts a PortBridge only for Host operators, so it calls no functions. */
+  /** A durable Host uses a PortBridge only for Host operators and auxiliary adapters. */
   export function callsApplicationFunctions(
     options: Pick<HostOptions, 'durability' | 'portBridgeEndpoint'>,
   ): boolean {

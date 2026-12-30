@@ -96,9 +96,11 @@ of the 1.0 product surface. `flektorctl` adds protected contexts, offline valida
 `flektor-sdk`, operation aliases, and commands for `ControlService` RPCs; watch events in JSON mode
 are emitted as NDJSON. Local diagnostics do not open or inspect an execution database.
 
-Workflow logs are emitted to the configured `LogSink`. The stateless managed Host and `flektorctl
-dev` default to a structured standard-error sink; production composition still requires an explicit
-sink. Sink errors are best-effort and do not fail execution. For
+The runtime sends workflow log records to the configured `LogSink` through
+`RuntimePorts::emit_log`. No built-in operation, connector or Code API calls it yet, so a sink
+receives records only from an embedding application that does; use `RuntimeEventSink` to follow the
+progress of an execution. The stateless managed Host and `flektorctl dev` default to a structured
+standard-error sink; production composition still requires an explicit sink. Sink errors are best-effort and do not fail execution. For
 `RuntimeEvent`, the runtime prefers the durable outbox when available; if enqueue fails or is
 unavailable and the sink also fails or is not configured, it increments
 `flektor_runtime_event_delivery_failure_total` once. It also counts a fail-closed discard once when

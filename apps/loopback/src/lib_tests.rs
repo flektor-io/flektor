@@ -1,7 +1,5 @@
-#[cfg(feature = "service")]
-use super::asset_only_bridge;
 use super::{
-    NativeRuntimeProfile, Scope, declares_adapters, host_operator_bridge_is_callback_only,
+    NativeRuntimeProfile, Scope, declared_auxiliary_ports, host_operator_bridge_is_callback_only,
     signal_startup_abort, validate_native_profile_capabilities,
 };
 #[cfg(feature = "universal")]
@@ -32,6 +30,7 @@ use flektor_sdk::host::{
     HostConfigEnvelope, HostConfigInputs, HostConfigNormalizer, NormalizedHostConfig,
     PortBridgeProtocol,
 };
+use flektor_sdk::runtime::RemoteAuxiliaryPort;
 use flektor_sdk::runtime::RuntimeProfile;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -1498,42 +1497,36 @@ fn callback_only_bridge_detection_requires_operators_without_adapter_ports() {
 }
 
 #[test]
-fn adapter_declaration_detection_ignores_absent_and_empty_adapter_maps() {
+fn adapters_are_auxiliary_until_one_needs_the_durable_set() {
     // Arrange
-    let absent = None;
     let empty = json!({"adapters": {}});
-    let declared = json!({"adapters": {"executionStore": {"local": true}}});
+    let sink = json!({"adapters": {"logSink": {"local": true}}});
+    let assets = json!({"adapters": {"assetResolverPort": {"local": true}}});
+    let durable = json!({
+        "adapters": {"assetResolverPort": {"local": true}, "executionStore": {"local": true}}
+    });
 
     // Act
     let results = [
-        declares_adapters(absent),
-        declares_adapters(Some(&empty)),
-        declares_adapters(Some(&declared)),
-    ];
+        None,
+        Some(&empty),
+        Some(&sink),
+        Some(&assets),
+        Some(&durable),
+    ]
+    .map(declared_auxiliary_ports);
 
     // Assert
-    assert_eq!(results, [false, false, true]);
-}
-
-#[cfg(feature = "service")]
-#[test]
-fn asset_bridge_selection_preserves_explicit_durable_preflight() {
-    let advertised = vec!["assetResolverPort".into(), "executionStore".into()];
-    assert!(asset_only_bridge(
-        Some(&json!({"adapters": {"assetResolverPort": {"local": true}}})),
-        &advertised,
-    ));
-    assert!(!asset_only_bridge(
-        Some(
-            &json!({"adapters": {"assetResolverPort": {"local": true}, "executionStore": {"local": true}}})
-        ),
-        &advertised,
-    ));
-    assert!(!asset_only_bridge(
-        Some(&json!({"adapters": {"assetResolverPort": {"local": true}}})),
-        &["executionStore".into()],
-    ));
-    assert!(!asset_only_bridge(None, &advertised));
+    assert_eq!(
+        results,
+        [
+            Some(Vec::new()),
+            Some(Vec::new()),
+            Some(vec![RemoteAuxiliaryPort::LogSink]),
+            Some(vec![RemoteAuxiliaryPort::AssetResolver]),
+            None,
+        ]
+    );
 }
 
 #[test]

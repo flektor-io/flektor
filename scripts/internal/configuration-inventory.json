@@ -15160,19 +15160,6 @@
       "owner": "apps/loopback/src/lib.rs"
     },
     {
-      "id": "apps/loopback/src/lib.rs::inline:Duration::from_secs:1",
-      "path": "apps/loopback/src/lib.rs",
-      "name": "Duration::from_secs",
-      "value": "10",
-      "class": "B",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Timing policy for apps/loopback/lib: secs duration is 10 to bound waits, retries, leases, or retention.",
-      "status": "reviewed",
-      "owner": "apps/loopback/src/lib.rs"
-    },
-    {
       "id": "apps/loopback/src/process_host.rs::constant:MAX_PROCESS_FRAME_BYTES:0",
       "path": "apps/loopback/src/process_host.rs",
       "name": "MAX_PROCESS_FRAME_BYTES",
@@ -17487,17 +17474,17 @@
       "owner": "sdk/rust/src/runtime/builder.rs"
     },
     {
-      "id": "sdk/rust/src/runtime/builder.rs::inline:Duration::from_secs:0",
-      "path": "sdk/rust/src/runtime/builder.rs",
+      "id": "sdk/rust/src/runtime/builder/auxiliary_ports.rs::inline:Duration::from_secs:0",
+      "path": "sdk/rust/src/runtime/builder/auxiliary_ports.rs",
       "name": "Duration::from_secs",
       "value": "5",
       "class": "B",
       "perfType": "T3",
       "level": "L0",
       "key": null,
-      "reason": "Timing policy for sdk/rust/builder: secs duration is 5 to bound waits, retries, leases, or retention.",
+      "reason": "Timing policy for sdk/rust/builder/auxiliary_ports: secs duration is 5 to bound waits, retries, leases, or retention.",
       "status": "reviewed",
-      "owner": "sdk/rust/src/runtime/builder.rs"
+      "owner": "sdk/rust/src/runtime/builder/auxiliary_ports.rs"
     },
     {
       "id": "runtime-config-key::allowNodeTerminate",
