@@ -13,9 +13,9 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "build": "bun scripts/generate-schema.ts && bun scripts/generate-catalog.ts && bun scripts/generate-contracts.ts && turbo run build",
-    "test": "bun scripts/generate-schema.ts && bun scripts/generate-catalog.ts && bun scripts/generate-contracts.ts && turbo run test",
-    "typecheck": "bun scripts/generate-schema.ts && bun scripts/generate-catalog.ts && bun scripts/generate-contracts.ts && turbo run typecheck",
+    "build": "bun run generate && turbo run build",
+    "test": "bun run generate && turbo run test",
+    "typecheck": "bun run generate && turbo run typecheck",
     "lint": "biome check .",
     "format": "biome format --write .",
     "format:check": "biome ci .",
@@ -46,7 +46,7 @@
     "test:conformance": "bun test ./scripts/test-conformance.ts",
     "test:conformance:code-worker": "bun --preload ./scripts/test-engine-preload.ts ./scripts/test-code-worker-e2e.ts",
     "doctor": "bun scripts/doctor.ts",
-    "check": "bun run check:contracts && bun run check:manifest && bun run check:contract-fixtures && bun run check:packages && bun run check:native-packages && bun run check:architecture && bun run check:unused && bun run check:no-comments && bun run check:file-size && bun run build && bun run typecheck && bun run test && bun run test:conformance && bun run check:bundle-graph && bun run check:sdk && bun run check:api-reference && bun run check:tarball && bun run check:dts && bun run check:sdk-facades && bun run test:wasm:package && bun run check:wasm:kernel:package"
+    "check": "bun run check:contracts && bun run check:manifest && bun run check:contract-fixtures && bun run check:packages && bun run check:native-packages && bun run check:architecture && bun run check:unused && bun run check:no-comments && bun run check:file-size && turbo run build && turbo run typecheck && turbo run test && bun run test:conformance && bun run check:bundle-graph && bun run check:sdk && bun run check:api-reference && bun run check:tarball && bun run check:dts && bun run check:sdk-facades && bun run test:wasm:package && bun run check:wasm:kernel:package"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

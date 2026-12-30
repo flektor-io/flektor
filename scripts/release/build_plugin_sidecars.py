@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 import sys
@@ -53,6 +54,18 @@ def packages_for_target(catalog: dict[str, Any], target: str) -> list[dict[str, 
     return packages
 
 
+def packages_for_part(packages: list[dict[str, Any]], part: str) -> list[dict[str, Any]]:
+    index, separator, count = part.partition("/")
+    if not separator or not index.isdecimal() or not count.isdecimal():
+        raise PluginBuildError(f"plugin build part must be INDEX/COUNT: {part}")
+    position, total = int(index), int(count)
+    if not 1 <= position <= total <= len(packages):
+        raise PluginBuildError(f"plugin build part is out of range: {part}")
+    size, extra = divmod(len(packages), total)
+    start = (position - 1) * size + min(position - 1, extra)
+    return packages[start:start + size + (position <= extra)]
+
+
 def cargo_commands(package: dict[str, Any]) -> list[list[str]]:
     cargo = ["cargo", "+1.100.1"]
     features = package.get("buildFeatures", [])
@@ -98,9 +111,9 @@ def run(command: list[str]) -> None:
     subprocess.run(command, cwd=REPOSITORY_ROOT, check=True)
 
 
-def build_target(target: str, mode: str | None = None) -> int:
+def build_target(target: str, mode: str | None = None, part: str = "1/1") -> int:
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
-    packages = packages_for_target(catalog, target)
+    packages = packages_for_part(packages_for_target(catalog, target), part)
     if mode == ONLY_PRIVILEGED_TESTS:
         commands = privileged_test_commands(packages)
         for command in commands:
@@ -135,18 +148,20 @@ def build_target(target: str, mode: str | None = None) -> int:
 
 
 def main() -> int:
-    modes = (ONLY_PRIVILEGED_TESTS, WITHOUT_PRIVILEGED_TESTS)
-    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] not in modes):
-        print(f"usage: build_plugin_sidecars.py TARGET [{' | '.join(modes)}]", file=sys.stderr)
-        return 2
-    mode = sys.argv[2] if len(sys.argv) == 3 else None
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target")
+    parser.add_argument("--part", default="1/1", metavar="INDEX/COUNT")
+    modes = parser.add_mutually_exclusive_group()
+    for option in (ONLY_PRIVILEGED_TESTS, WITHOUT_PRIVILEGED_TESTS):
+        modes.add_argument(option, action="store_const", const=option, dest="mode")
+    arguments = parser.parse_args()
     try:
-        count = build_target(sys.argv[1], mode)
+        count = build_target(arguments.target, arguments.mode, arguments.part)
     except (OSError, json.JSONDecodeError, KeyError, PluginBuildError, subprocess.CalledProcessError) as error:
         print(f"build_plugin_sidecars: {error}", file=sys.stderr)
         return 1
-    done = "ran privileged tests of" if mode == ONLY_PRIVILEGED_TESTS else "built and staged"
-    print(f"{done} {count} plugin packages for {sys.argv[1]}")
+    done = "ran privileged tests of" if arguments.mode == ONLY_PRIVILEGED_TESTS else "built and staged"
+    print(f"{done} {count} plugin packages for {arguments.target}")
     return 0
 
 

@@ -46,6 +46,7 @@ docker run --rm --platform "$container_platform" \
   --env ARTIFACT_PROFILE="$artifact_profile" \
   --env FLEKTOR_SOURCE_REVISION="$source_revision" \
   --env CARGO_TARGET_DIR="/native-build/$target/$artifact_profile" \
+  --env RUSTC_WRAPPER=/workspace/scripts/release/rustc_with_jemalloc.sh \
   --env "CARGO_BUILD_JOBS=$cargo_build_jobs" \
   --env "RUSTFLAGS=$rustflags" \
   --env HOST_UID="$(id -u)" \
@@ -53,7 +54,7 @@ docker run --rm --platform "$container_platform" \
   rust:1.100.1-alpine sh -euc '
     # The container runs as root, but the caller writes the build record and reuses these files.
     trap "chown -R $HOST_UID:$HOST_GID /native-build /usr/local/cargo/registry /usr/local/cargo/git" EXIT
-    apk add --no-cache build-base protobuf-dev pkgconf openssl-dev perl cmake linux-headers
+    apk add --no-cache build-base jemalloc protobuf-dev pkgconf openssl-dev perl cmake linux-headers
     host="$(rustc -vV | sed -n "s/^host: //p")"
     if [ "$host" != "$TARGET" ]; then
       echo "Alpine Rust host $host does not match requested target $TARGET" >&2

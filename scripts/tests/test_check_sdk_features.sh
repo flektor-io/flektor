@@ -96,6 +96,11 @@ if grep -Fqx 'check -p flektor-sdk --no-default-features --locked' "$cargo_log";
   fail "no-default-features check should be omitted when requested"
 fi
 
+run_matrix --skip-no-default --profiles-only
+profile_count=$(wc -l < "$cargo_log" | tr -d ' ')
+[ "$profile_count" -eq "$((composed_count - 1))" ] || fail "product profiles should omit only cargo-hack"
+grep -Fq 'authoring_profile_parity' "$cargo_log" || fail "product profiles must retain parity tests"
+
 if FLEKTOR_CARGO_LOG="$cargo_log" PATH="$fake_bin:$PATH" "$check_script" --unknown >/dev/null 2>&1; then
   fail "unknown options should fail"
 fi

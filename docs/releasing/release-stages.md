@@ -23,6 +23,12 @@ Do not mix them. A candidate frozen in one mode is a different candidate from th
 | Verify | Section 10, downloads without credentials | `verify-published-artifacts` | Public files match the candidate |
 | Announce | Section 10 makes the draft public | `finalize-release` | The GitHub Release is public |
 
+GitHub Actions runs platform consumer smokes during `VALIDATE` and requires them before recording
+the validation proof. `PUBLISH` verifies that proof and its candidate inventory before using the
+staged packages. Registry read-back verifies the publicly published packages. The release build
+runs the macOS CLI and native Host in one builder with a shared Cargo target. Dependency auditing
+and notice generation run in parallel with the builds.
+
 The checks are shared. Both modes use the same scripts for the scope, sizes, notices, bills of
 materials, connector signatures, and the [npm comparison](#resume-an-interrupted-publication).
 

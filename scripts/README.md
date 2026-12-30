@@ -64,7 +64,9 @@ The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#aut
   For a published branch, the owner decides whether to finish its pull request or replace it. Never
   force-push or rewrite merged history.
 - `validate [suite ...]` delegates to check.sh without publishing. `submit "subject" [suite ...] -- file ...`
-  repeats the selected suite before committing. `validate` defaults to the complete stable suite.
+  validates before committing. Default submission reuses a successful `auto` receipt for the
+  same revision, tree, merge base, commands, toolchain and local environment. Explicit suites run
+  on each submission. `validate` defaults to the complete stable suite.
   `check` and `submit` without a suite run `check.sh auto`. Submission accepts auto, stable, all,
   affected, docs and scripts. Selection does not remove any
   other required checks. Use exact paths, including deletions and both sides of renames.
@@ -87,8 +89,9 @@ The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#aut
 
 ### Automatic local checks
 
-`./scripts/check.sh auto [--base <ref>] [--plan | --show]` runs
-[auto_check.py](internal/auto_check.py). The selection is the union of the package closure of
+`./scripts/check.sh auto [--base <ref>] [--plan | --show | --reuse]` runs
+[auto_check.py](internal/auto_check.py). The default runs every selected check. Use `--reuse`
+to accept a matching successful receipt with nonzero counts for test commands. The selection is the union of the package closure of
 [ci_affected.py](internal/ci_affected.py) and the class commands of
 [change-classes.json](config/change-classes.json). Documentation alone runs the documentation
 checks. Contracts, public API, generated files, dependencies, toolchain and TypeScript add their
@@ -146,6 +149,7 @@ deferred, or excluded selection. `availability`, the digest, and the evidence co
 | `./scripts/check.sh docs-prose [--paths <path>...]` | Partial feedback: global language check and selected links; does not check snippets |
 | `./scripts/check.sh docs-snippets` | Partial feedback: Rust documentation snippets and doctests; does not check language or links |
 | `./scripts/check.sh scripts` | Run repository-tool tests and policy gates |
+| `./scripts/check.sh scripts --policy-only` | Run tooling tests and policy gates without product builds or release-only checks |
 | `./scripts/check.sh kernel-suite [isolation] [--wasm]` | Local kernel isolation gate and short suite (about 10 s warm; never in CI or `all`) |
 | `./scripts/check.sh perf-gates` | Local allocation-count and slope gate of the B39 lane (about 23 minutes; never in CI or `all`) |
 | `./scripts/check.sh tooling-inventory` | Verify the complete internal script inventory |
@@ -302,6 +306,8 @@ that Docker mounts at `/native-build`. The glibc builder uses `RUNNER_TEMP` when
 `TMPDIR` or `/tmp`. Both builders remap the checkout, Cargo, and Rustup paths in compiler output.
 `scripts/release/build_native_host_alpine.sh` uses four Cargo build jobs by default; set
 `FLEKTOR_CARGO_BUILD_JOBS` to a positive integer when building in a memory-constrained container.
+The Alpine builders run only `rustc` with jemalloc, through `scripts/release/rustc_with_jemalloc.sh`,
+because the musl allocator slows the compiler down. The compiled binaries do not contain jemalloc.
 
 The source concentration ratchet reads `scripts/config/source-concentration.json`. It records
 production Rust files at or above the review threshold and fails when one grows or a new file

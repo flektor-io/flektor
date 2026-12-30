@@ -5,9 +5,12 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
 
 import yaml
 
@@ -39,7 +42,7 @@ PLUGIN_BUILD_SPEC.loader.exec_module(PLUGIN_BUILD)
 
 
 def simulate_release_jobs(
-    jobs: dict[str, dict], confirm: str, failed: frozenset[str] = frozenset()
+    jobs: dict[str, dict], confirm: str, failed: frozenset[str] = frozenset(), reuse_build_run_id: str = ""
 ) -> dict[str, str]:
     """Return each job result under the GitHub Actions rules for `needs` and `if`.
 
@@ -64,6 +67,7 @@ def simulate_release_jobs(
             condition = f"success() && ({condition})"
         condition = re.sub(r"needs(?:\.([\w-]+)|\['([\w-]+)'\])\.result", r"needs['\1\2']", condition)
         condition = condition.replace("inputs.confirm", "confirm")
+        condition = condition.replace("inputs.reuse_build_run_id", "reuse_build_run_id")
         condition = condition.replace("&&", " and ").replace("||", " or ")
         condition = re.sub(r"!(?!=)", " not ", condition)
         scope = {
@@ -73,6 +77,7 @@ def simulate_release_jobs(
             "failure": lambda: any(results[ancestor] == "failure" for ancestor in ancestors[name]),
             "success": lambda: succeeded,
             "confirm": confirm,
+            "reuse_build_run_id": reuse_build_run_id,
             "needs": {need: results[need] for need in needs},
         }
         selected = eval(" ".join(condition.split()), scope)
@@ -194,6 +199,56 @@ class ReleaseWorkflowTests(unittest.TestCase):
             },
         )
 
+    def test_registry_verification_waits_for_a_new_version(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+        script = next(
+            step["run"] for step in jobs["verify-published-artifacts"]["steps"]
+            if step.get("name") == "Download and verify the published SDK and native runtime artifacts"
+        )
+        declaration = next(line for line in script.splitlines() if line.startswith("fetch=("))
+        statuses = [404, 404, 200]
+        requests: list[int] = []
+
+        class Registry(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                status = statuses[len(requests)]
+                requests.append(status)
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(b"published")
+
+            def log_message(self, *_: object) -> None:
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Registry) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+
+            # Act
+            result = subprocess.run(
+                ["bash", "-euc", declaration.replace("--retry-delay 20", "--retry-delay 1")
+                 + f'\n"${{fetch[@]}}" http://127.0.0.1:{server.server_port}/package'],
+                check=True, capture_output=True, text=True,
+            )
+            server.shutdown()
+
+        # Assert
+        self.assertEqual(requests, statuses)
+        self.assertTrue(result.stdout.endswith("published"))
+        self.assertEqual(script.count('"${fetch[@]}"'), 5)
+        self.assertNotIn("curl", script.replace(declaration, ""))
+
+    def test_alpine_builds_compile_with_jemalloc(self) -> None:
+        for script in ("build_cli_alpine.sh", "build_native_host_alpine.sh", "build_plugin_sidecars_alpine.sh"):
+            with self.subTest(script=script):
+                # Act
+                text = (REPOSITORY_ROOT / "scripts/release" / script).read_text(encoding="utf-8")
+                packages = text[text.index("apk add"):].replace("\\\n", " ").splitlines()[0].split()
+
+                # Assert
+                self.assertIn("--env RUSTC_WRAPPER=/workspace/scripts/release/rustc_with_jemalloc.sh", text)
+                self.assertIn("jemalloc", packages)
+
     def test_release_manifest_contains_the_first_release_products(self) -> None:
         # Arrange
         manifests = json.loads(
@@ -291,7 +346,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         workflow_path = REPOSITORY_ROOT / ".github/workflows/release.yml"
         workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
         validate = workflow["jobs"]["validate"]
-        steps = validate["steps"]
+        steps = workflow["jobs"]["verify-validation-run"]["steps"]
+        self.assertIn("verify-validation-run", validate["needs"])
         version_checks = [
             index for index, step in enumerate(steps)
             if "release_version.py --check --tag \"$RELEASE_TAG\"" in step.get("run", "")
@@ -449,6 +505,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
             (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         )["jobs"]
         validation_only = {
+            "audit-candidate",
+            "native-sdk-smokes",
             "native-hosts",
             "build-cli",
             "build-plugin-sidecars",
@@ -641,9 +699,11 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("artifact-digests.json", proof_script)
         self.assertIn("release_candidate_digests.py verify", verify_script)
         for job_name in ("native-hosts", "build-cli", "build-plugin-sidecars"):
-            self.assertEqual(jobs[job_name]["if"], "inputs.confirm == 'VALIDATE'")
+            self.assertEqual(
+                jobs[job_name]["if"], "inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id == ''"
+            )
 
-        for job_name in ("validate", "native-sdk-smokes", "supply-chain", "publish-crates", "publish-npm"):
+        for job_name in ("validate", "supply-chain", "publish-crates", "publish-npm"):
             steps = jobs[job_name]["steps"]
             candidate_downloads = [
                 step for step in steps
@@ -682,7 +742,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         }
 
         # Assert
-        self.assertEqual(dispatched_commit_uses, {("supply-chain", "Read the size limits of the dispatched workflow")})
+        step_name = "Read the size limits of the dispatched workflow"
+        self.assertEqual(dispatched_commit_uses, {("validate", step_name), ("supply-chain", step_name)})
 
     def test_publish_accepts_only_the_tag_commit_or_a_later_commit_of_main(self) -> None:
         # Arrange
@@ -736,6 +797,239 @@ class ReleaseWorkflowTests(unittest.TestCase):
                     # Assert
                     self.assertEqual(result.returncode == 0, accepted, result.stderr)
 
+    def test_validation_with_earlier_builds_skips_only_the_build_jobs(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+        builds = {"native-hosts", "build-cli", "build-plugin-sidecars"}
+
+        # Act
+        results = simulate_release_jobs(jobs, "VALIDATE", reuse_build_run_id="7")
+        rejected = simulate_release_jobs(
+            jobs, "VALIDATE", failed=frozenset({"verify-validation-run"}), reuse_build_run_id="7"
+        )
+
+        # Assert
+        self.assertEqual({name for name in jobs if results[name] == "skipped"}, builds | PUBLICATION_JOBS)
+        self.assertNotIn("failure", results.values())
+        for name in ("validate", "package-plugin-artifacts", "supply-chain", "publish-validation-proof"):
+            self.assertEqual(rejected[name], "skipped", name)
+
+    def test_a_failed_build_stops_the_validation(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+
+        for failed in ("native-hosts", "build-cli", "build-plugin-sidecars", "package-plugin-artifacts", "supply-chain"):
+            with self.subTest(failed):
+                # Act
+                results = simulate_release_jobs(jobs, "VALIDATE", failed=frozenset({failed}))
+
+                # Assert
+                self.assertEqual(results["publish-validation-proof"], "skipped")
+
+    def test_every_build_download_reads_the_selected_run(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+
+        # Act
+        downloads = {
+            step["with"]["pattern"]: step["with"]
+            for name in ("validate", "package-plugin-artifacts")
+            for step in jobs[name]["steps"]
+            if step.get("uses") == DOWNLOAD_ARTIFACT_REF
+            and step.get("if") == "inputs.confirm == 'VALIDATE'"
+            and "pattern" in step["with"]
+        }
+
+        # Assert
+        self.assertEqual(
+            set(downloads), {"native-host-*", "native-process-host-*", "cli-build-*", "plugin-build-*"}
+        )
+        for inputs in downloads.values():
+            self.assertEqual(inputs["run-id"], "${{ inputs.reuse_build_run_id || github.run_id }}")
+            self.assertEqual(inputs["github-token"], "${{ inputs.reuse_build_run_id && github.token }}")
+
+    def test_validation_reuses_only_complete_builds_of_the_same_tag_and_commit(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+        steps = {step.get("name"): step for step in jobs["verify-validation-run"]["steps"]}
+        run = {
+            "path": ".github/workflows/release.yml",
+            "event": "workflow_dispatch",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_sha": "a" * 40,
+            "head_repository": {"full_name": "example/project"},
+        }
+        built = [
+            {"name": f"{jobs[name]['name'].split('${{')[0]}target)", "conclusion": "success"}
+            for name in ("native-hosts", "build-cli", "build-plugin-sidecars")
+        ]
+        built.append({"name": "Generate SBOMs and audit third-party licenses", "conclusion": "failure"})
+        failed_build = [{**built[0], "conclusion": "failure"}, *built[1:]]
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            environment = {
+                **os.environ,
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "PATH": f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}",
+                "RELEASE_TAG": "v9.9.9",
+                "GITHUB_REPOSITORY": "example/project",
+                "GITHUB_SERVER_URL": "https://example.invalid",
+                "GITHUB_RUN_ID": "7",
+                "RUNNER_TEMP": str(root / "temp"),
+                "FIXTURES": str(root / "fixtures"),
+                "GITHUB_OUTPUT": str(root / "output"),
+                "GITHUB_STEP_SUMMARY": str(root / "summary"),
+            }
+            for name in ("bin", "temp", "fixtures", "repository"):
+                (root / name).mkdir()
+            gh = root / "bin/gh"
+            gh.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                'case "$*" in\n'
+                '  *"/jobs?"*) cat "$FIXTURES/jobs.jsonl" ;;\n'
+                '  api*) cat "$FIXTURES/run.json" ;;\n'
+                '  *"--name release-build-source --dir "*) mkdir -p "${@: -1}"; cp "$FIXTURES/source.json" "${@: -1}/" ;;\n'
+                "  *) exit 1 ;;\n"
+                "esac\n",
+                encoding="utf-8",
+            )
+            gh.chmod(0o755)
+            repository = root / "repository"
+
+            def execute(script: str, **extra: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    ["bash", "-c", script],
+                    cwd=repository,
+                    env={**environment, **extra},
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+            prepared = execute(
+                "git init --quiet && git -c user.name=t -c user.email=t@example.invalid "
+                "-c commit.gpgsign=false commit --quiet --allow-empty --message tagged"
+            )
+            self.assertEqual(prepared.returncode, 0, prepared.stderr)
+            recorded = execute(steps["Record the source of the builds"]["run"])
+            self.assertEqual(recorded.returncode, 0, recorded.stderr)
+            source = json.loads(
+                (repository / "target/release-build-source/source.json").read_text(encoding="utf-8")
+            )
+            cases = {
+                "later failure": (run, built, source, "7", True),
+                "not a run ID": (run, built, source, "7/../8", False),
+                "another workflow": ({**run, "path": ".github/workflows/ci.yml"}, built, source, "7", False),
+                "another event": ({**run, "event": "push"}, built, source, "7", False),
+                "still running": ({**run, "status": "in_progress"}, built, source, "7", False),
+                "a fork": ({**run, "head_repository": {"full_name": "other/project"}}, built, source, "7", False),
+                "another tag": (run, built, {**source, "releaseTag": "v9.9.8"}, "7", False),
+                "another commit": (run, built, {**source, "sourceRevision": "b" * 40}, "7", False),
+                "another run": (run, built, source, "8", False),
+                "a failed build": (run, failed_build, source, "7", False),
+                "a missing build": (run, built[1:], source, "7", False),
+            }
+            for name, (run_record, job_records, source_record, run_id, accepted) in cases.items():
+                with self.subTest(name):
+                    fixtures = root / "fixtures"
+                    (fixtures / "run.json").write_text(json.dumps(run_record), encoding="utf-8")
+                    (fixtures / "jobs.jsonl").write_text(
+                        "".join(json.dumps(job) + "\n" for job in job_records), encoding="utf-8"
+                    )
+                    (fixtures / "source.json").write_text(json.dumps(source_record), encoding="utf-8")
+                    (root / "output").write_text("", encoding="utf-8")
+
+                    # Act
+                    result = execute(steps["Verify the earlier builds of this tag"]["run"], BUILD_RUN_ID=run_id)
+
+                    # Assert
+                    self.assertEqual(result.returncode == 0, accepted, result.stderr)
+                    output = (root / "output").read_text(encoding="utf-8")
+                    self.assertEqual(output, f"revision={'a' * 40}\n" if accepted else "")
+
+    def test_native_library_sizes_are_checked_before_packaging(self) -> None:
+        # Arrange
+        steps = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]["validate"]["steps"]
+        names = [step.get("name") for step in steps]
+        check = steps[names.index("Check the native library sizes before packaging")]["run"]
+        support = json.loads(
+            (REPOSITORY_ROOT / "sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8")
+        )
+        targets = [target for target in support["targets"] if target.get("release", True)]
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in (
+                "scripts/internal/artifact_sizes.py",
+                "sdk/metadata/inventory/native-host-support.json",
+            ):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes((REPOSITORY_ROOT / name).read_bytes())
+            budgets = root / "target/release-policy/scripts/config/size-budgets.json"
+            budgets.parent.mkdir(parents=True)
+            limits = {
+                f"bridge/{target['triple']}/universal": {
+                    "mode": "hard-ceiling",
+                    "limitsBytes": {"strippedBytes": 100, "gzipBytes": 100},
+                }
+                for target in targets
+            }
+            budgets.write_text(
+                json.dumps({"schemaVersion": 1, "toleranceRatio": 0.1, "artifacts": limits}), encoding="utf-8"
+            )
+            libraries = [
+                root / "target/native-host-artifacts" / f"native-host-{target['triple']}-universal" / target["library"]
+                for target in targets
+            ]
+            for library in libraries:
+                library.parent.mkdir(parents=True)
+
+            def execute() -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    ["bash", "-c", check],
+                    cwd=root,
+                    env={**os.environ, "RUNNER_TEMP": directory},
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+            # Act
+            for library in libraries:
+                library.write_bytes(b"0" * 100)
+            accepted = execute()
+            libraries[0].write_bytes(b"0" * 101)
+            oversized = execute()
+            libraries[0].unlink()
+            missing = execute()
+            budgets.write_text("{}", encoding="utf-8")
+            invalid = execute()
+
+        # Assert
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        for result in (oversized, missing):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"bridge/{targets[0]['triple']}/universal", result.stderr)
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertIn("schemaVersion", invalid.stdout)
+        self.assertLess(
+            names.index("Check the native library sizes before packaging"),
+            names.index("Install the TypeScript dependencies"),
+        )
+
     def test_release_size_gate_reads_the_limits_of_the_dispatched_workflow(self) -> None:
         # Arrange
         workflow = yaml.safe_load(
@@ -766,14 +1060,15 @@ class ReleaseWorkflowTests(unittest.TestCase):
         }
         for name in (
             "Stage native runtime profiles for all targets",
-            "Check and test publishable Rust SDKs",
+            "Check publishable Rust SDKs",
             "Validate TypeScript npm SDK",
             "Stage exact release artifact subjects",
         ):
             self.assertEqual(validate_steps[name].get("if"), "inputs.confirm == 'VALIDATE'")
 
-        self.assertEqual(jobs["package-plugin-artifacts"].get("if"), "inputs.confirm == 'VALIDATE'")
-        self.assertEqual(jobs["native-hosts"].get("if"), "inputs.confirm == 'VALIDATE'")
+        published = simulate_release_jobs(jobs, "PUBLISH")
+        for name in ("package-plugin-artifacts", "native-hosts", "build-cli", "build-plugin-sidecars"):
+            self.assertEqual(published[name], "skipped")
         supply_chain = jobs["supply-chain"]
         supply_steps = {step.get("name", ""): step for step in supply_chain["steps"]}
         for name in (
@@ -848,23 +1143,21 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(len(target_groups), 6)
         self.assertEqual(sum(map(len, target_groups)), 87)
         self.assertIn("Test, build, and stage every provider for the target", json.dumps(build))
-        self.assertIn("build_plugin_sidecars.py", script)
+        self.assertIn("build_plugin_sidecars.py", json.dumps(build))
         self.assertIn('"--test-threads=1"', script)
         self.assertEqual(
             next(step["with"]["name"] for step in build["steps"] if step.get("uses", "").startswith("actions/upload-artifact@")),
-            "plugin-build-${{ matrix.target }}",
+            "plugin-build-${{ matrix.artifact }}",
         )
 
         support = json.loads((REPOSITORY_ROOT / "sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
         released_native_targets = sum(target.get("release", True) for target in support["targets"])
-        matrix_count = (
-            released_native_targets
-            + released_native_targets
-            + released_native_targets
-            + len(catalog["targets"])
-        )
+        cli_targets = sum(target.get("release", True) and not target["triple"].endswith("-apple-darwin")
+                          for target in support["targets"])
+        windows_parts = 2
+        matrix_count = released_native_targets * 2 + cli_targets + len(catalog["targets"]) + windows_parts - 1
         estimated_validation_jobs = len(jobs) - 4 + matrix_count
-        self.assertEqual(estimated_validation_jobs, 44)
+        self.assertEqual(estimated_validation_jobs, 45)
         self.assertNotIn("for profile in support[\"profiles\"]", "\n".join(step.get("run", "") for step in jobs["prepare-native-matrix"]["steps"]))
 
         smoke_job = jobs["native-sdk-smokes"]
@@ -888,7 +1181,11 @@ class ReleaseWorkflowTests(unittest.TestCase):
         candidates = [step["with"]["name"] for step in steps if step.get("uses") == DOWNLOAD_ARTIFACT_REF]
 
         # Assert
-        self.assertEqual(candidates, ["release-sbom-inputs", "release-sbom-subjects"])
+        self.assertEqual(candidates, ["release-sbom-inputs"])
+        self.assertIn("inputs.confirm == 'VALIDATE'", jobs["native-sdk-smokes"]["if"])
+        self.assertIn("native-sdk-smokes", jobs["supply-chain"]["needs"])
+        self.assertIn("audit-candidate", jobs["supply-chain"]["needs"])
+        self.assertNotIn("native-sdk-smokes", jobs["publish-npm"]["needs"])
         self.assertFalse(any("bun " in step.get("run", "") for step in steps))
         self.assertIn("*-unknown-linux-musl)", smoke)
         self.assertIn("-alpine sh ./run.sh", smoke)
@@ -908,7 +1205,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
 
         # Act
-        names = [step.get("name") for step in jobs["validate"]["steps"]]
+        names = [step.get("name") for step in jobs["audit-candidate"]["steps"]]
         notices = names.index("Generate one runtime notice set for each target")
 
         # Assert
@@ -997,6 +1294,37 @@ class ReleaseWorkflowTests(unittest.TestCase):
         ])
         self.assertTrue(all("x86_64-unknown-linux-gnu" in command for command in sql_commands))
         self.assertEqual(len(sql_commands), 2)
+
+    def test_the_plugin_matrix_builds_every_package_once_on_each_target(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+        catalog = json.loads((REPOSITORY_ROOT / "plugins/manager/publication-catalog.json").read_text(encoding="utf-8"))
+        script = next(step["run"] for step in jobs["prepare-plugin-matrix"]["steps"] if step.get("id") == "matrix")
+        source = script.split("<<'PY' >> \"$GITHUB_OUTPUT\"\n", 1)[1].rsplit("PY", 1)[0]
+
+        # Act
+        result = subprocess.run(
+            [sys.executable, "-c", source], cwd=REPOSITORY_ROOT, check=True, capture_output=True, text=True,
+        )
+        matrix = json.loads(next(
+            line for line in result.stdout.splitlines() if line.startswith("targets=")
+        ).removeprefix("targets="))
+
+        # Assert
+        self.assertEqual(len({entry["artifact"] for entry in matrix}), len(matrix))
+        for target in {entry["target"] for entry in matrix}:
+            with self.subTest(target=target):
+                packages = PLUGIN_BUILD.packages_for_target(catalog, target)
+                parts = [entry["part"] for entry in matrix if entry["target"] == target]
+                built = [package for part in parts for package in PLUGIN_BUILD.packages_for_part(packages, part)]
+                self.assertEqual(built, packages)
+                self.assertEqual(len(parts), 2 if target.endswith("-windows-msvc") else 1)
+
+    def test_an_invalid_plugin_build_part_is_rejected(self) -> None:
+        packages = [{"packageId": name} for name in ("first", "second", "third")]
+        for part in ("", "1", "0/2", "3/2", "1/4", "-1/2", "one/2"):
+            with self.subTest(part=part), self.assertRaises(PLUGIN_BUILD.PluginBuildError):
+                PLUGIN_BUILD.packages_for_part(packages, part)
 
     def test_privileged_provider_tests_run_apart_from_the_release_binaries(self) -> None:
         # Arrange

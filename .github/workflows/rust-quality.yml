@@ -46,6 +46,7 @@ jobs:
       policy: ${{ steps.selection.outputs.policy }}
       ready: ${{ steps.selection.outputs.ready }}
       published_sdk: ${{ steps.selection.outputs.published_sdk }}
+      exhaustive_sdk_features: ${{ steps.selection.outputs.exhaustive_sdk_features }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,11 +73,22 @@ jobs:
             selection_args+=(--force-full)
           fi
           result="$(python3 scripts/internal/ci_affected.py "${selection_args[@]}")"
+          exhaustive_sdk_features=true
+          if [[ "$EVENT_NAME" == "pull_request" && "$FULL_SUITE_LABEL" != "true" ]]; then
+            exhaustive_sdk_features=false
+            changed="$(git diff --name-only --no-renames "$BASE...$HEAD" -- \
+              ':(glob)**/Cargo.toml' Cargo.toml Cargo.lock rust-toolchain.toml .cargo \
+              sdk/rust apps/loopback scripts/internal/check_sdk_features.sh)"
+            if [[ -n "$changed" ]]; then
+              exhaustive_sdk_features=true
+            fi
+          fi
           {
             echo "full_suite=$(jq -r '.full_suite' <<< "$result")"
             echo "cargo_packages=$(jq -c '.packages' <<< "$result")"
             echo "docs=$(jq -r '.docs' <<< "$result")"
             echo "docs_only=$(jq -r '.docs_only' <<< "$result")"
+            echo "exhaustive_sdk_features=$exhaustive_sdk_features"
             echo "policy=$(jq -r '.policy' <<< "$result")"
             # A draft runs the fast lanes. GitHub does not let anyone merge a draft.
             if [[ "$DRAFT" == "true" && "$FULL_SUITE_LABEL" != "true" ]]; then
@@ -125,12 +137,10 @@ jobs:
           bun install --frozen-lockfile
           bun run generate
       - name: Run repository guards
+        if: needs.changes.outputs.full_suite != 'true' && needs.changes.outputs.cargo_packages == '[]'
         run: ./scripts/check.sh guards
       - name: Run repository script tests
-        env:
-          FLEKTOR_SKIP_BUILD_TESTS: "1"
-          FLEKTOR_SKIP_RELEASE_CHECKS: "1"
-        run: ./scripts/check.sh scripts
+        run: ./scripts/check.sh scripts --policy-only
 
   sandbox-enforcement:
     name: Linux sandbox enforcement
@@ -255,7 +265,7 @@ jobs:
           version: 0.10.1
           toolchain: 1.100.1
       - name: Install cargo-hack
-        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
+        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static' && needs.changes.outputs.exhaustive_sdk_features == 'true'
         uses: ./.github/actions/cargo-tool
         with:
           tool: cargo-hack
@@ -328,7 +338,14 @@ jobs:
           bun run generate
       - name: Check SDK feature matrix
         if: needs.changes.outputs.full_suite == 'true' && needs.changes.outputs.ready == 'true' && matrix.part == 'static'
-        run: ./scripts/check.sh sdk-features --skip-no-default
+        env:
+          EXHAUSTIVE_FEATURES: ${{ needs.changes.outputs.exhaustive_sdk_features }}
+        run: |
+          args=(--skip-no-default)
+          if [[ "$EXHAUSTIVE_FEATURES" != "true" ]]; then
+            args+=(--profiles-only)
+          fi
+          ./scripts/check.sh sdk-features "${args[@]}"
       - name: Show memory monitor log
         if: always()
         run: tail -n 80 "$MEMORY_MONITOR_LOG" || true

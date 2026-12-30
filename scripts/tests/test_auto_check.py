@@ -62,11 +62,13 @@ class SelectionTests(unittest.TestCase):
             self.assertIn(name, public)
 
     def test_global_unknown_and_uncertain_scope_selects_the_full_suite(self):
-        self.assertEqual(labels("scripts/internal/a.py"), ["stable", "scripts"])
-        self.assertEqual(labels(".github/workflows/a.yml"), ["stable", "scripts", "security-static"])
+        self.assertEqual(labels("scripts/internal/plan_change.py"), ["stable", "scripts"])
+        self.assertEqual(labels("scripts/tests/test_timing.py"), ["scripts --policy-only"])
+        self.assertEqual(labels("scripts/tests/test_check_fast.sh"), ["scripts --policy-only"])
+        self.assertEqual(labels(".github/workflows/commit-lint.yml"), ["scripts --policy-only", "security-static"])
         self.assertEqual(labels("unknown/file"), ["stable"])
         self.assertEqual(labels("apps/cli/src/lib.rs", graph=None), ["stable"])
-        self.assertEqual(labels("scripts/a.py", "docs/a.md"), ["docs", "stable", "scripts"])
+        self.assertEqual(labels("scripts/a.py", "docs/a.md"), ["docs", "scripts --policy-only"])
 
 
 class ReceiptTests(unittest.TestCase):
@@ -131,6 +133,19 @@ class ReceiptTests(unittest.TestCase):
         status, output = self.auto("--show")
         self.assertEqual(status, 1)
         self.assertIn("Stale", output)
+
+    def test_submit_can_reuse_a_matching_receipt_and_rechecks_changed_environment(self):
+        self.write("notes.md")
+        with patch.object(auto_check, "run_command", return_value=("passed", 1)) as command:
+            self.assertEqual(self.auto()[0], 0)
+            self.assertIn("Reusing successful validation", self.auto("--reuse")[1])
+            self.assertEqual(command.call_count, 1)
+            with patch.dict(os.environ, {"RUSTFLAGS": "-D warnings"}):
+                self.assertEqual(self.auto("--reuse")[0], 0)
+            self.assertEqual(command.call_count, 2)
+            self.write("notes.md", "revised\n")
+            self.assertEqual(self.auto("--reuse")[0], 0)
+            self.assertEqual(command.call_count, 3)
 
     def test_a_later_revision_makes_the_receipt_stale(self):
         self.write("a.md")
