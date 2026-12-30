@@ -22,6 +22,11 @@ on:
         description: Successful VALIDATE run ID whose build artifacts PUBLISH must reuse
         required: false
         type: string
+      reuse_build_run_id:
+        description: Earlier VALIDATE run of the same tag whose native, CLI and plugin builds this VALIDATE reuses
+        required: false
+        default: ''
+        type: string
       bootstrap_plugin_registry:
         description: Allow sequence 1 only after confirming the public official index has never been deployed
         required: false
@@ -247,11 +252,66 @@ jobs:
             echo "::error::Could not verify existing release assets before publication."
             exit 1
           fi
+      - name: Verify the earlier builds of this tag
+        id: builds
+        if: inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+          BUILD_RUN_ID: ${{ inputs.reuse_build_run_id }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$BUILD_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::reuse_build_run_id must be a workflow run ID."
+            exit 1
+          fi
+          run_record="$RUNNER_TEMP/build-run.json"
+          jobs_record="$RUNNER_TEMP/build-jobs.jsonl"
+          source_root="$RUNNER_TEMP/build-source"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" > "$run_record"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | {name, conclusion}' > "$jobs_record"
+          gh run download "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name release-build-source --dir "$source_root"
+          python3 - "$run_record" "$jobs_record" "$source_root/source.json" \
+            "$RELEASE_TAG" "$(git rev-parse HEAD)" "$BUILD_RUN_ID" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          run = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          jobs = [json.loads(line) for line in Path(sys.argv[2]).read_text(encoding="utf-8").splitlines()]
+          source = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
+          if (
+              run.get("path", "").split("@", 1)[0] != ".github/workflows/release.yml"
+              or run.get("event") != "workflow_dispatch"
+              or run.get("status") != "completed"
+              or run.get("head_repository", {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]
+          ):
+              raise SystemExit("the reused builds must come from a completed run of the release workflow")
+          expected = {
+              "schema": "flektor.release-build-source/v1",
+              "releaseTag": sys.argv[4],
+              "sourceRevision": sys.argv[5],
+              "runId": int(sys.argv[6]),
+          }
+          if source != expected:
+              raise SystemExit("the reused builds do not match the release tag, commit and run")
+          for prefix in ("Build native runtime library (", "Build flektorctl (", "Build plugin packages ("):
+              conclusions = [job["conclusion"] for job in jobs if job["name"].startswith(prefix)]
+              if not conclusions or any(conclusion != "success" for conclusion in conclusions):
+                  raise SystemExit(f"every job named {prefix}...) must succeed in the reused run")
+          PY
+          python3 -c 'import json,sys; print("revision=" + json.load(open(sys.argv[1], encoding="utf-8"))["head_sha"])' \
+            "$run_record" >> "$GITHUB_OUTPUT"
+          echo "Reusing the builds of [run $BUILD_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID)." \
+            >> "$GITHUB_STEP_SUMMARY"
       - name: Require a validation workflow from the tag or from main
-        if: inputs.confirm == 'PUBLISH'
+        if: inputs.confirm == 'PUBLISH' || inputs.reuse_build_run_id != ''
         env:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
-          VALIDATION_REVISION: ${{ steps.validation.outputs.revision }}
+          VALIDATION_REVISION: ${{ steps.validation.outputs.revision || steps.builds.outputs.revision }}
         run: |
           set -euo pipefail
           source_revision="$(git rev-parse "${RELEASE_TAG}^{commit}")"
@@ -263,11 +323,40 @@ jobs:
             echo "::error::The validation workflow must come from the tag commit or from a later commit of main."
             exit 1
           fi
+      - name: Record the source of the builds
+        if: inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id == ''
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          mkdir -p target/release-build-source
+          python3 - "$RELEASE_TAG" "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          source = {
+              "schema": "flektor.release-build-source/v1",
+              "releaseTag": sys.argv[1],
+              "sourceRevision": sys.argv[2],
+              "runId": int(sys.argv[3]),
+          }
+          Path("target/release-build-source/source.json").write_text(
+              json.dumps(source, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id == ''
+        with:
+          name: release-build-source
+          path: target/release-build-source/
+          if-no-files-found: error
+          retention-days: 14
 
   native-hosts:
     name: Build native runtime library (${{ matrix.target }})
     needs: [prepare-native-matrix, verify-validation-run]
-    if: inputs.confirm == 'VALIDATE'
+    if: inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id == ''
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -403,7 +492,7 @@ jobs:
   build-cli:
     name: Build flektorctl (${{ matrix.target }})
     needs: [prepare-native-matrix, verify-validation-run]
-    if: inputs.confirm == 'VALIDATE'
+    if: inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id == ''
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -524,7 +613,8 @@ jobs:
       needs['prepare-native-matrix'].result == 'success' &&
       needs['verify-validation-run'].result == 'success' &&
       (
-        (inputs.confirm == 'VALIDATE' && needs['native-hosts'].result == 'success' && needs['build-cli'].result == 'success' && needs['audit-candidate'].result == 'success') ||
+        (inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id == '' && needs['native-hosts'].result == 'success' && needs['build-cli'].result == 'success' && needs['audit-candidate'].result == 'success') ||
+        (inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id != '' && needs['native-hosts'].result == 'skipped' && needs['build-cli'].result == 'skipped' && needs['audit-candidate'].result == 'success') ||
         (inputs.confirm == 'PUBLISH' && needs['native-hosts'].result == 'skipped' && needs['build-cli'].result == 'skipped')
       )
     runs-on: ubuntu-24.04
@@ -548,13 +638,54 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: native-host-*
+          run-id: ${{ inputs.reuse_build_run_id || github.run_id }}
+          github-token: ${{ inputs.reuse_build_run_id && github.token }}
           path: target/native-host-artifacts
           merge-multiple: false
+      - name: Read the size limits of the dispatched workflow
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: target/release-policy
+          sparse-checkout: scripts/config/size-budgets.json
+          sparse-checkout-cone-mode: false
+      - name: Check the native library sizes before packaging
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          set -euo pipefail
+          # Without --check, the report also lists the artifacts that later steps create.
+          python3 scripts/internal/artifact_sizes.py \
+            --profile release \
+            --budgets target/release-policy/scripts/config/size-budgets.json \
+            --output-dir target/native-size-report > "$RUNNER_TEMP/native-size.log" 2>&1 ||
+            { cat "$RUNNER_TEMP/native-size.log"; exit 1; }
+          python3 - target/native-size-report/artifact-sizes.json <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          failures = [name for name in report["notMeasured"] if name.startswith("bridge/")]
+          for name, artifact in report["artifacts"].items():
+              if not name.startswith("bridge/"):
+                  continue
+              for metric in ("strippedBytes", "gzipBytes"):
+                  budget = artifact["budget"][metric]
+                  print(f"{name} {metric}: {artifact['metrics'][metric]} of {budget['limitBytes']} bytes")
+                  if budget["status"] != "within tolerance":
+                      failures.append(f"{name} {metric}")
+          if failures:
+              raise SystemExit("native libraries without an accepted size: " + ", ".join(failures))
+          PY
       - name: Download all universal process Host builds
         if: inputs.confirm == 'VALIDATE'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: native-process-host-*
+          run-id: ${{ inputs.reuse_build_run_id || github.run_id }}
+          github-token: ${{ inputs.reuse_build_run_id && github.token }}
           path: target/native-process-host-artifacts
           merge-multiple: false
       - name: Download all CLI target builds
@@ -562,6 +693,8 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: cli-build-*
+          run-id: ${{ inputs.reuse_build_run_id || github.run_id }}
+          github-token: ${{ inputs.reuse_build_run_id && github.token }}
           path: target/cli-builds
           merge-multiple: true
       - name: Download the exact validated release candidate
@@ -787,7 +920,9 @@ jobs:
     name: SDK package and bridge smoke (${{ matrix.target }})
     needs: [prepare-native-matrix, native-hosts, validate]
     if: >-
+      !cancelled() &&
       inputs.confirm == 'VALIDATE' &&
+      needs['prepare-native-matrix'].result == 'success' &&
       needs.validate.result == 'success'
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -1000,7 +1135,7 @@ jobs:
   validate-release-signature:
     name: Validate Ed25519 release signature with an ephemeral key
     needs: [supply-chain]
-    if: inputs.confirm == 'VALIDATE'
+    if: ${{ !cancelled() && inputs.confirm == 'VALIDATE' && needs['supply-chain'].result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -1040,7 +1175,7 @@ jobs:
   publish-validation-proof:
     name: Record the successful release validation candidate
     needs: [validate-release-signature]
-    if: inputs.confirm == 'VALIDATE'
+    if: ${{ !cancelled() && inputs.confirm == 'VALIDATE' && needs['validate-release-signature'].result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -1854,7 +1989,7 @@ jobs:
   build-plugin-sidecars:
     name: Build plugin packages (${{ matrix.target }})
     needs: [prepare-plugin-matrix, verify-validation-run]
-    if: inputs.confirm == 'VALIDATE'
+    if: inputs.confirm == 'VALIDATE' && inputs.reuse_build_run_id == ''
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -1929,7 +2064,15 @@ jobs:
   package-plugin-artifacts:
     name: Package and inventory plugin releases
     needs: [prepare-plugin-matrix, build-plugin-sidecars, verify-validation-run]
-    if: inputs.confirm == 'VALIDATE'
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'VALIDATE' &&
+      needs['prepare-plugin-matrix'].result == 'success' &&
+      needs['verify-validation-run'].result == 'success' &&
+      (
+        (inputs.reuse_build_run_id == '' && needs['build-plugin-sidecars'].result == 'success') ||
+        (inputs.reuse_build_run_id != '' && needs['build-plugin-sidecars'].result == 'skipped')
+      )
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -1948,6 +2091,8 @@ jobs:
         if: inputs.confirm == 'VALIDATE'
         with:
           pattern: plugin-build-*
+          run-id: ${{ inputs.reuse_build_run_id || github.run_id }}
+          github-token: ${{ inputs.reuse_build_run_id && github.token }}
           path: dist/plugin-builds
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
