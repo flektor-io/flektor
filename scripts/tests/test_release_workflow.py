@@ -8,7 +8,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
 
 import yaml
 
@@ -196,6 +198,45 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 "FLEKTOR_SOURCE_REVISION",
             },
         )
+
+    def test_registry_verification_waits_for_a_new_version(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+        script = next(
+            step["run"] for step in jobs["verify-published-artifacts"]["steps"]
+            if step.get("name") == "Download and verify the published SDK and native runtime artifacts"
+        )
+        declaration = next(line for line in script.splitlines() if line.startswith("fetch=("))
+        statuses = [404, 404, 200]
+        requests: list[int] = []
+
+        class Registry(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                status = statuses[len(requests)]
+                requests.append(status)
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(b"published")
+
+            def log_message(self, *_: object) -> None:
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Registry) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+
+            # Act
+            result = subprocess.run(
+                ["bash", "-euc", declaration.replace("--retry-delay 20", "--retry-delay 1")
+                 + f'\n"${{fetch[@]}}" http://127.0.0.1:{server.server_port}/package'],
+                check=True, capture_output=True, text=True,
+            )
+            server.shutdown()
+
+        # Assert
+        self.assertEqual(requests, statuses)
+        self.assertTrue(result.stdout.endswith("published"))
+        self.assertEqual(script.count('"${fetch[@]}"'), 5)
+        self.assertNotIn("curl", script.replace(declaration, ""))
 
     def test_alpine_builds_compile_with_jemalloc(self) -> None:
         for script in ("build_cli_alpine.sh", "build_native_host_alpine.sh", "build_plugin_sidecars_alpine.sh"):

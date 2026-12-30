@@ -1699,6 +1699,8 @@ jobs:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
         run: |
           set -euo pipefail
+          # A registry accepts a publication some minutes before it serves the new version.
+          fetch=(curl --fail --silent --show-error --location --retry 30 --retry-delay 20 --retry-all-errors)
           sdk_version="$(python3 -c 'import json; print(json.load(open("sdk/metadata/inventory/native-host-support.json", encoding="utf-8"))["sdkVersion"])')"
           mkdir -p target/published/npm/unpacked target/published/rust target/published/native
           python3 scripts/internal/check_first_release_scope.py --published-cargo "$RELEASE_TAG" > "$RUNNER_TEMP/public-cargo.tsv"
@@ -1709,13 +1711,13 @@ jobs:
               exit 1
             fi
             crate="${crate_path##*/}"
-            curl --fail --silent --show-error --location \
+            "${fetch[@]}" \
               "https://static.crates.io/crates/${package_name}/${crate}" \
               --output "target/published/rust/${crate}"
             cmp "$crate_path" "target/published/rust/${crate}"
           done < "$RUNNER_TEMP/public-cargo.tsv"
           npm_metadata=target/published/npm/metadata.json
-          curl --fail --silent --show-error --location \
+          "${fetch[@]}" \
             "https://registry.npmjs.org/%40flektor-io%2Fsdk/${sdk_version}" \
             --output "$npm_metadata"
           npm_tarball_url="$(node -e 'const fs=require("fs"); const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(value.dist?.tarball ?? "")' "$npm_metadata")"
@@ -1724,7 +1726,7 @@ jobs:
             exit 1
           fi
           npm_tarball="target/published/npm/flektor-io-sdk-${sdk_version}.tgz"
-          curl --fail --silent --show-error --location "$npm_tarball_url" --output "$npm_tarball"
+          "${fetch[@]}" "$npm_tarball_url" --output "$npm_tarball"
           cmp "target/release-artifacts/typescript/flektor-io-sdk-${sdk_version}.tgz" "$npm_tarball"
           tar -xzf "$npm_tarball" -C target/published/npm/unpacked
           python3 - <<'PY' | while IFS= read -r package; do
@@ -1742,7 +1744,7 @@ jobs:
             npm_metadata="target/published/npm/${package_id}.json"
             encoded_package="${package/@/%40}"
             encoded_package="${encoded_package//\//%2f}"
-            curl --fail --silent --show-error --location \
+            "${fetch[@]}" \
               "https://registry.npmjs.org/${encoded_package}/${sdk_version}" \
               --output "$npm_metadata"
             package_tarball_url="$(node -e 'const fs=require("fs"); const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(value.dist?.tarball ?? "")' "$npm_metadata")"
@@ -1751,7 +1753,7 @@ jobs:
               exit 1
             fi
             package_tarball="target/published/npm/${package_filename}"
-            curl --fail --silent --show-error --location "$package_tarball_url" --output "$package_tarball"
+            "${fetch[@]}" "$package_tarball_url" --output "$package_tarball"
             cmp "target/release-artifacts/typescript/${package_filename}" "$package_tarball"
           done
       - name: Verify published runtime URLs anonymously
