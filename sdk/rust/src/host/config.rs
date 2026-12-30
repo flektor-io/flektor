@@ -29,7 +29,7 @@ use crate::host::capacity::{
 use crate::host::internal::HostServerOptions;
 use crate::host::{CapacityFindingSeverity, HostProfileSelection};
 use crate::plugins::api::ConnectorProfile;
-use crate::runtime::{RuntimeConfig, WorkflowRegistryLimits};
+use crate::runtime::{RemoteAuxiliaryPort, RuntimeConfig, WorkflowRegistryLimits};
 use flektor_contracts::domain::error::CoreError;
 use flektor_contracts::domain::{
     state::RetentionPolicy,
@@ -1953,7 +1953,7 @@ impl HostConfigNormalizer {
         let host_operators = envelope.host_operators.take();
         if !envelope.durability.is_stateless()
             && port_bridge.is_some()
-            && (host_operators.as_ref().is_none_or(Vec::is_empty) || !envelope.adapters.is_empty())
+            && !Self::keeps_host_durability(&envelope, host_operators.as_deref())
         {
             return Err(HostConfigError::policy_rejected("hostConfig.durability"));
         }
@@ -2070,6 +2070,17 @@ impl HostConfigNormalizer {
                 .insert(OriginRule::new(parsed.scheme(), host, parsed.port()));
         }
         Ok(policy)
+    }
+
+    /// Whether the bridge only adds operators or auxiliary ports to the persistence of the Host.
+    fn keeps_host_durability(
+        envelope: &HostConfigEnvelope,
+        host_operators: Option<&[Value]>,
+    ) -> bool {
+        if envelope.adapters.is_empty() {
+            return host_operators.is_some_and(|operators| !operators.is_empty());
+        }
+        RemoteAuxiliaryPort::from_wire_names(envelope.adapters.keys().map(String::as_str)).is_some()
     }
 
     fn port_bridge(

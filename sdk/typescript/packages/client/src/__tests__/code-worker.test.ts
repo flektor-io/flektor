@@ -488,3 +488,55 @@ test('replays the command of a boundary before the workflow waits again', async 
   });
   expect(calls).toBe(1);
 });
+
+test('writes only the log records that follow the replayed commands', async () => {
+  // Arrange
+  const invocationIdentity = identity();
+  const recorder = new ActivationCommandRecorder({
+    replayCommands: [],
+    invocationId: invocationIdentity.invocationId,
+    notifications: [],
+  });
+  recorder.run('charge');
+  const request: CodeInvocationRequest = {
+    identity: invocationIdentity,
+    activationId: invocationIdentity.invocationId,
+    workflowId: 'orders',
+    workflowVersion: '1.0.0',
+    documentDigest: `sha256:${'0'.repeat(64)}`,
+    manifestDigest: `sha256:${'1'.repeat(64)}`,
+    entrypoint: 'run',
+    language: 'typescript',
+    now: '2026-09-13T00:00:00Z',
+    input: codeInlineJson({}),
+    replayCommands: [...recorder.recordedCommands()],
+    notifications: [],
+    boundaryHistory: [],
+    versionHistory: [],
+    observedCursor: 0,
+    deadlineAt: null,
+    traceContext: null,
+    cancellationRequested: false,
+  };
+  const written: unknown[] = [];
+  const executor = new CodeActivationExecutor((record, invocation) => {
+    written.push([record.message, record.fields, invocation.workflowId]);
+  });
+
+  // Act
+  await executor.execute(
+    request as unknown as JsonObject,
+    new AbortController().signal,
+    { id: 'orders', version: '1.0.0' },
+    request.manifestDigest,
+    async (context) => {
+      await context.log('info', 'before');
+      context.run('charge');
+      await context.log('info', 'after', { total: 2 });
+      return null;
+    },
+  );
+
+  // Assert
+  expect(written).toEqual([['after', { total: 2 }, 'orders']]);
+});

@@ -54,7 +54,7 @@ use flektor_sdk::host::{
     OtlpSignalKind, PortBridgeProtocol,
 };
 use flektor_sdk::runtime::RuntimeBuilder;
-use flektor_sdk::runtime::{RemotePortBridgeConfig, RuntimeProfile};
+use flektor_sdk::runtime::{RemoteAuxiliaryPort, RemotePortBridgeConfig, RuntimeProfile};
 use rand::random;
 use serde::Deserialize;
 use serde_json::Value;
@@ -72,7 +72,6 @@ use tokio::runtime::Builder;
 use tokio::runtime::Handle as TokioRuntimeHandle;
 use tokio::sync::{oneshot, watch};
 use tokio::time::Instant as TokioInstant;
-#[cfg(feature = "service")]
 use tokio::time::timeout;
 
 // A private native Host owns its allocator; Linux service artifacts share this choice.
@@ -842,52 +841,32 @@ impl RemoteBridgeEndpoint {
         for package in parse_host_operators(host_operator_configs, &Arc::clone(&transport))? {
             builder = builder.install_connector(package);
         }
-        if durability_is_stateless && !host_operator_callback_only {
-            #[cfg(feature = "service")]
-            let capabilities = timeout(Duration::from_secs(10), transport.capabilities_detailed())
-                .await
-                .map_err(|_| "port bridge capability check timed out".to_owned())?
-                .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
-            #[cfg(not(feature = "service"))]
-            let capabilities = transport
-                .capabilities_detailed()
-                .await
-                .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
-            #[cfg(feature = "service")]
-            let asset_only = asset_only_bridge(host_config, &capabilities);
-            #[cfg(not(feature = "service"))]
-            let asset_only = false;
-            if asset_only {
-                #[cfg(feature = "service")]
-                {
-                    let health = timeout(Duration::from_secs(10), transport.health())
-                        .await
-                        .map_err(|_| "asset port bridge health check timed out".to_owned())?
-                        .map_err(|_| "asset port bridge health check failed".to_owned())?;
-                    if !health.ok {
-                        return Err("asset port bridge is not healthy".to_owned());
-                    }
-                    builder = builder.with_remote_asset_registry(transport);
-                }
-            } else if !declares_adapters(host_config) {
-                if capabilities
-                    .iter()
-                    .any(|capability| capability == "expressionFunctions")
-                {
-                    builder = builder.with_remote_expression_functions(transport);
-                }
-            } else {
-                let deployment_registry_enabled = capabilities
-                    .iter()
-                    .any(|capability| capability == "deploymentRegistry");
-                let config = RemotePortBridgeConfig::new(endpoint, 10_000)
-                    .with_optional_authorization(token)
-                    .with_deployment_registry_enabled(deployment_registry_enabled)
-                    .with_transport(transport);
-                builder = builder.with_remote_ports(config);
-            }
+        if host_operator_callback_only {
+            return Ok(builder);
         }
-        Ok(builder)
+        let auxiliary_ports = declared_auxiliary_ports(host_config);
+        if !durability_is_stateless && auxiliary_ports.as_ref().is_none_or(Vec::is_empty) {
+            return Ok(builder);
+        }
+        let capabilities = timeout(Duration::from_secs(10), transport.capabilities_detailed())
+            .await
+            .map_err(|_| "port bridge capability check timed out".to_owned())?
+            .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
+        let offers = |name: &str| capabilities.iter().any(|capability| capability == name);
+        if let Some(ports) = auxiliary_ports {
+            if offers("expressionFunctions") {
+                builder = builder.with_remote_expression_functions(Arc::clone(&transport));
+            }
+            if !ports.is_empty() {
+                builder = builder.with_remote_auxiliary_ports(transport, ports);
+            }
+            return Ok(builder);
+        }
+        let config = RemotePortBridgeConfig::new(endpoint, 10_000)
+            .with_optional_authorization(token)
+            .with_deployment_registry_enabled(offers("deploymentRegistry"))
+            .with_transport(transport);
+        Ok(builder.with_remote_ports(config))
     }
 }
 
@@ -914,22 +893,18 @@ fn validate_native_profile_capabilities(
     Ok(())
 }
 
-#[cfg(feature = "service")]
-fn asset_only_bridge(host_config: Option<&Value>, capabilities: &[String]) -> bool {
+/// The declared adapters, when every one of them works without the durable set.
+///
+/// The set is empty when the configuration declares no adapter. `None` means that at least one
+/// adapter needs the Host to move its persistence and queues to the bridge.
+fn declared_auxiliary_ports(host_config: Option<&Value>) -> Option<Vec<RemoteAuxiliaryPort>> {
     host_config
         .and_then(|config| config.get("adapters"))
         .and_then(Value::as_object)
-        .is_some_and(|adapters| adapters.len() == 1 && adapters.contains_key("assetResolverPort"))
-        && capabilities
-            .iter()
-            .any(|capability| capability == "assetResolverPort")
-}
-
-fn declares_adapters(host_config: Option<&Value>) -> bool {
-    host_config
-        .and_then(|config| config.get("adapters"))
-        .and_then(Value::as_object)
-        .is_some_and(|adapters| !adapters.is_empty())
+        .map_or_else(
+            || Some(Vec::new()),
+            |adapters| RemoteAuxiliaryPort::from_wire_names(adapters.keys().map(String::as_str)),
+        )
 }
 
 fn host_operator_bridge_is_callback_only(

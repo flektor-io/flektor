@@ -29,7 +29,7 @@ use crate::plugins::api::{
     CapabilityProvider, ConnectorPackage, ConnectorProfile, OperatorRegistration,
     SecretHandleResolver, StaticConnectorPackage,
 };
-use crate::runtime::{FlektorRuntime, RemotePortBridgeConfig, RuntimeBuilder};
+use crate::runtime::{FlektorRuntime, RemoteAuxiliaryPort, RemotePortBridgeConfig, RuntimeBuilder};
 use crate::{
     Flektor, FlektorError, HostOptions, NodeCachePolicyMode, ResponseLimits, Scope,
     SwappableEgressAuthorizer,
@@ -219,6 +219,7 @@ impl PortBridgeEndpoint {
         self,
         builder: RuntimeBuilder,
         max_body_bytes: u64,
+        auxiliary_ports: Vec<RemoteAuxiliaryPort>,
     ) -> Result<RuntimeBuilder, FlektorError> {
         let Self {
             endpoint,
@@ -238,6 +239,9 @@ impl PortBridgeEndpoint {
                     .with_optional_authorization(token.clone()),
             ),
         };
+        if !auxiliary_ports.is_empty() {
+            return Ok(builder.with_remote_auxiliary_ports(transport, auxiliary_ports));
+        }
         let config = RemotePortBridgeConfig::new(endpoint, 10_000)
             .with_optional_authorization(token)
             .with_transport(transport);
@@ -914,6 +918,11 @@ impl ManagedRuntimeBuild {
         let runtime_config = normalized.runtime;
         let node_cache_policy_enabled = options.cache.node_cache_policy == NodeCachePolicyMode::On;
         let remote_bridge = normalized.port_bridge;
+        let auxiliary_ports = RemoteAuxiliaryPort::from_wire_names(
+            options.plugins.adapters.keys().map(String::as_str),
+        )
+        .unwrap_or_default();
+        let has_durable_bridge = remote_bridge.is_some() && auxiliary_ports.is_empty();
         let managed_project_adapters = {
             #[cfg(feature = "plugin-manager")]
             {
@@ -924,7 +933,13 @@ impl ManagedRuntimeBuild {
                 false
             }
         };
-        storage.validate_port_bridge(remote_bridge.is_some(), managed_project_adapters)?;
+        storage.validate_port_bridge(has_durable_bridge || managed_project_adapters)?;
+        if remote_bridge.is_some() && managed_project_adapters {
+            return Err(FlektorError::Host(
+                "HostOptions and component project cannot both configure a remote PortBridge"
+                    .into(),
+            ));
+        }
         #[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
         let project_adapter_router = FlektorBuilder::remote_project_adapter_router(
             normalized_project.as_ref(),
@@ -961,7 +976,7 @@ impl ManagedRuntimeBuild {
             .with_node_cache_policy_enabled(node_cache_policy_enabled)
             .with_tenant_quota_defaults(tenant_quota_defaults)
             .with_default_organization(scope.organization.clone())
-            .with_remote_engine_membership(remote_bridge.is_some())
+            .with_remote_engine_membership(has_durable_bridge)
             .with_host_options_engine_config(
                 engine_config,
                 &host_options_paths,
@@ -984,7 +999,8 @@ impl ManagedRuntimeBuild {
         }
         .install_into(builder);
         if let Some(bridge) = remote_bridge {
-            builder = bridge.install_into(builder, server_limits.max_request_bytes)?;
+            builder =
+                bridge.install_into(builder, server_limits.max_request_bytes, auxiliary_ports)?;
         }
         #[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
         if let Some(router) = project_adapter_router {

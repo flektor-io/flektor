@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { defineCodeWorkflow } from '@flektor-io/code';
+import type { LogRecord } from '@flektor-io/contracts';
 import type { JsonObject } from '@flektor-io/types';
 import { Workflow } from '../authoring.js';
 import { Flektor } from '../session.js';
@@ -93,6 +94,53 @@ describe('TypeScript Code workflows called from a managed Host Graph', () => {
     } finally {
       await host.close();
     }
+  });
+
+  it('delivers each workflow log once to a lone log sink', async () => {
+    // Arrange
+    const records: LogRecord[] = [];
+    const host = await Flektor.create({
+      scope,
+      startupTimeoutMs: 20_000,
+      adapters: {
+        observability: {
+          logSink: {
+            emit: (_context, record) => {
+              records.push(record);
+            },
+          },
+        },
+      },
+    });
+    const registration = await host.register(
+      defineCodeWorkflow<JsonObject, { done: boolean }>({
+        id: 'logged-order',
+        version: codeVersion,
+        run: async (context) => {
+          await context.log('info', 'received', { total: 2 });
+          await context.sleep(10);
+          await context.log('warn', 'resumed');
+          return { done: true };
+        },
+      }),
+    );
+
+    // Act
+    const result = await host.run(registration, {});
+    await host.close();
+
+    // Assert
+    expect(result.status).toBe('succeeded');
+    expect(records).toMatchObject([
+      {
+        level: 'info',
+        message: 'received',
+        fields: { total: 2 },
+        workflowId: 'logged-order',
+        attributes: { executionId: result.executionId },
+      },
+      { level: 'warn', message: 'resumed', workflowId: 'logged-order' },
+    ]);
   });
 
   it('maps a registered child by workflow ID and version with terminal metadata', async () => {

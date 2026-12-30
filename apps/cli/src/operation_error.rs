@@ -126,6 +126,9 @@ pub enum OperationError {
     ComponentIncompatible,
     #[error("component project, lock, or cache validation failed")]
     ComponentInvalid,
+    /// The names come from the signed package, not from the project file.
+    #[error("component {package_id} needs permissions that the project does not grant")]
+    ComponentPermissionsMissing { package_id: String, missing: Value },
     #[error("the permissions of {} component(s) are not accepted on this machine", grants.len())]
     ComponentConsentRequired {
         grants: Vec<String>,
@@ -302,6 +305,7 @@ impl OperationError {
             | Self::Sidecar { .. }
             | Self::ComponentIncompatible
             | Self::ComponentInvalid
+            | Self::ComponentPermissionsMissing { .. }
             | Self::ComponentConsentRequired { .. }
             | Self::InvalidWorkflowDigest
             | Self::DecisionTableCoverage { .. }
@@ -367,6 +371,7 @@ impl OperationError {
             Self::ComponentTrust => "COMPONENT_UNTRUSTED",
             Self::ComponentIncompatible => "COMPONENT_INCOMPATIBLE",
             Self::ComponentInvalid => "COMPONENT_INVALID",
+            Self::ComponentPermissionsMissing { .. } => "COMPONENT_PERMISSIONS_MISSING",
             Self::ComponentConsentRequired { .. } => "COMPONENT_CONSENT_REQUIRED",
             Self::JsonPathNotFound => "JSONPATH_NOT_FOUND",
             Self::PluginChecks { .. } => "PLUGIN_CHECKS_FAILED",
@@ -397,6 +402,9 @@ impl OperationError {
             }
             Self::Sidecar { .. } => {
                 "If this is your plugin, run: flektorctl plugin test <project>".into()
+            }
+            Self::ComponentPermissionsMissing { missing, .. } => {
+                format!("Add them to \"permissions\" in the project file: {missing}")
             }
             Self::ComponentConsentRequired {
                 needs_terminal: true,

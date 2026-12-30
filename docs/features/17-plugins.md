@@ -315,8 +315,10 @@ explicit targets, checking version constraints and project grants before returni
 engine and ABI ranges of a package are compared with the contract version, not with the package
 version of the CLI or Host.
 `ComponentCache` stores exact signed indexes and `.tar.zst` bytes by SHA-256 in private directories;
-leases protect bytes held by a prepare operation from garbage collection. The Rust manager API is
-feature-gated and hidden behind the SDK facade. Network access belongs to the local
+leases protect bytes held by a prepare operation from garbage collection. Hosts that start at the
+same time can share one cache: they take turns to install packages and to record accepted index
+sequences. The Rust manager API is feature-gated and hidden behind the SDK facade.
+Network access belongs to the local
 `flektorctl components` command: `prepare` uses HTTPS with a 30-second request timeout, a 300-second
 per-index or artifact deadline, at most five redirects to approved origins, 8 MiB index and 64 MiB
 archive limits, and four concurrent downloads. The command spelling is `--bundle` because global

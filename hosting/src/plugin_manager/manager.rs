@@ -1016,14 +1016,23 @@ impl TrustLedger {
         }
     }
 
-    pub(crate) fn persist(&self, path: &Path) -> Result<(), PluginError> {
+    /// Stores this ledger together with what other Hosts accepted since it was loaded.
+    pub(crate) fn persist(&mut self, path: &Path) -> Result<(), PluginError> {
         self.persist_with_rename(path, |source, destination| fs::rename(source, destination))
     }
 
-    pub(crate) fn persist_with_rename<F>(&self, path: &Path, rename: F) -> Result<(), PluginError>
+    pub(crate) fn persist_with_rename<F>(
+        &mut self,
+        path: &Path,
+        rename: F,
+    ) -> Result<(), PluginError>
     where
         F: FnOnce(&Path, &Path) -> IoResult<()>,
     {
+        let _lock = InterprocessLock::acquire(&path.with_extension("lock"))?;
+        if path.exists() {
+            self.merge(Self::load(path)?)?;
+        }
         let bytes = serde_json::to_vec(self)?;
         let temporary = path.with_extension("tmp");
         let mut file = fs::File::create(&temporary)?;
@@ -1040,6 +1049,50 @@ impl TrustLedger {
             fs::File::open(parent)?.sync_all()?;
         }
         Ok(())
+    }
+
+    fn merge(&mut self, stored: Self) -> Result<(), PluginError> {
+        for (registry_id, sequence) in stored.sequences {
+            let stored_digest = stored.sequence_digests.get(&registry_id);
+            let own_sequence = self.sequences.get(&registry_id).copied();
+            if own_sequence.is_some_and(|own| own > sequence) {
+                continue;
+            }
+            if own_sequence == Some(sequence)
+                && let Some(own_digest) = self.sequence_digests.get(&registry_id)
+                && stored_digest.is_some_and(|digest| digest != own_digest)
+            {
+                return Err(PluginError::SequenceConflict { sequence });
+            }
+            if let Some(digest) = stored_digest {
+                self.sequence_digests
+                    .insert(registry_id.clone(), digest.clone());
+            } else if own_sequence != Some(sequence) {
+                self.sequence_digests.remove(&registry_id);
+            }
+            self.sequences.insert(registry_id, sequence);
+        }
+        self.revoked_roots.extend(stored.revoked_roots);
+        Ok(())
+    }
+}
+
+/// An exclusive lock between processes, released when it is dropped.
+#[derive(Debug)]
+pub(crate) struct InterprocessLock {
+    _file: fs::File,
+}
+
+impl InterprocessLock {
+    pub(crate) fn acquire(path: &Path) -> Result<Self, PluginError> {
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)?;
+        file.lock()?;
+        Ok(Self { _file: file })
     }
 }
 

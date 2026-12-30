@@ -5604,6 +5604,7 @@
             },
             "right": {},
             "rules": {
+              "description": "Each rule names a column and either equals or tolerance.",
               "type": "array"
             }
           },
@@ -8193,6 +8194,6 @@
       }
     }
   },
-  "x-flektor-catalog-digest": "sha256:cde3ecf11614ae1a26256249280a2c6ba74d75a1d269ccbd9e8d5e4c2a8d4baa",
+  "x-flektor-catalog-digest": "sha256:c99b4f595e2194e6c3874ecc18745ddfd2fa8e9056a13fcc2ef8077c9a2efe77",
   "x-flektor-missing-input-schema-count": 0
 }

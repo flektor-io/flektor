@@ -23,7 +23,7 @@ impl PluginTrustStore {
     ) -> Result<Self, PluginError> {
         let path = path.into();
         let ledger = if path.exists() {
-            let ledger = TrustLedger::load(&path)?;
+            let mut ledger = TrustLedger::load(&path)?;
             ledger.persist(&path)?;
             ledger
         } else {

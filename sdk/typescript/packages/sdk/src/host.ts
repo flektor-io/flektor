@@ -86,6 +86,7 @@ export interface LoopbackHost {
 
 export interface ManagedPortBridge {
   readonly endpoint: string;
+  readonly logSink?: LogSink;
   hostOperatorMetrics?(): readonly HostOperatorMetric[];
   close(): Promise<void>;
 }
@@ -169,6 +170,22 @@ class LocalPortBridgeServerHandler implements PortBridgeServerHandler {
   }
 }
 
+class PortBridgeLogSink implements LogSink {
+  constructor(private readonly bridge: () => PortBridge) {}
+
+  async emit(...[context, record]: Parameters<LogSink['emit']>): Promise<void> {
+    const reply = await this.bridge().invoke({
+      version: '1',
+      callId: randomUUID(),
+      port: 'logSink',
+      operation: 'emit',
+      args: [record],
+      context,
+    });
+    if (!reply.ok) throw reply.error;
+  }
+}
+
 function perf11Trace(stage: string): void {
   if (process.env.FLEKTOR_BENCH_ATTRIBUTION !== '1') return;
   const timestampNanos = Math.round(
@@ -218,10 +235,14 @@ export async function startPortBridge(
       providers.set(name, value);
     }
   }
+  const logSink =
+    providers.has('logSink') || fallback?.ports?.includes('logSink')
+      ? new PortBridgeLogSink(() => bridge)
+      : undefined;
   const operatorRuntime = createHostOperatorRuntime(
     hostOperators,
     secretResolver,
-    providers.get('logSink') as LogSink | undefined,
+    logSink,
   );
   if (operatorRuntime !== undefined) {
     if (providers.has('hostOperator'))
@@ -298,6 +319,7 @@ export async function startPortBridge(
   let closePromise: Promise<void> | undefined;
   return {
     endpoint: `http://127.0.0.1:${address.port}`,
+    ...(logSink === undefined ? {} : { logSink }),
     ...(operatorRuntime === undefined
       ? {}
       : { hostOperatorMetrics: operatorRuntime.metrics }),

@@ -27,7 +27,10 @@ pub fn descriptor() -> OperatorDescriptor {
                 "left": {},
                 "right": {},
                 "keys": {"type": "array"},
-                "rules": {"type": "array"},
+                "rules": {
+                    "type": "array",
+                    "description": "Each rule names a column and either equals or tolerance."
+                },
                 "options": {
                     "type": "object",
                     "properties": {
@@ -61,6 +64,17 @@ pub fn descriptor() -> OperatorDescriptor {
             retention_seconds: Some(604_800),
         },
         effect: Some(EffectDeclaration::fixed(EffectClass::Pure)),
+        error_codes: [
+            "ARTIFACT_SIZE_MISMATCH",
+            "DUPLICATE_KEY",
+            "INVALID_BUDGET",
+            "INVALID_KEY",
+            "INVALID_RULE",
+            "TOO_LARGE",
+            "TOO_MANY_ROWS",
+        ]
+        .map(|code| ["FLEKTOR.RECONCILE.", code].concat())
+        .into(),
         ..Default::default()
     }
 }

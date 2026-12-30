@@ -26181,6 +26181,78 @@
         "surface.rust.api.3da80798a6071b83"
       ],
       [
+        "rust",
+        "method",
+        "",
+        "pub const fn flektor_sdk::runtime::RemoteAuxiliaryPort::wire_name(self) -> &'static str",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.runtime",
+        "surface.rust.api.0a2a3601779e117d"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub enum flektor_sdk::runtime::RemoteAuxiliaryPort",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.runtime",
+        "surface.rust.api.e695ffcfcb96f5a2"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::clone(&self) -> flektor_sdk::runtime::RemoteAuxiliaryPort",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.runtime",
+        "surface.rust.api.3aaa2420809be72b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::eq(&self, &flektor_sdk::runtime::RemoteAuxiliaryPort) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.runtime",
+        "surface.rust.api.d7c560b0a2918b18"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.runtime",
+        "surface.rust.api.467e0b0256065afa"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::from_wire_name(&str) -> core::option::Option<Self>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.runtime",
+        "surface.rust.api.0511f17d1dd91c84"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::runtime::RemoteAuxiliaryPort::from_wire_names<'a>(impl core::iter::traits::collect::IntoIterator<Item = &'a str>) -> core::option::Option<alloc::vec::Vec<Self>>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.runtime",
+        "surface.rust.api.f35b62bb6c4be859"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::runtime::RuntimeBuilder::with_remote_auxiliary_ports(self, alloc::sync::Arc<dyn flektor_contracts::port_bridge::PortBridgeTransport>, alloc::vec::Vec<flektor_sdk::runtime::RemoteAuxiliaryPort>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.runtime",
+        "surface.rust.api.9a8325b096d3553e"
+      ],
+      [
         "typescript",
         "function",
         "",

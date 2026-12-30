@@ -31,7 +31,9 @@ pub use project::{
     ComponentRegistry, ComponentRegistrySourcePolicy, ComponentRuntime, ComponentRuntimeProfile,
     ComponentSignedMetadata, ComponentTrustKey, LockedArtifactMode,
 };
-pub use resolver::{ComponentConsentRequest, ComponentResolution, ComponentResolver};
+pub use resolver::{
+    ComponentConsentRequest, ComponentResolution, ComponentResolveError, ComponentResolver,
+};
 pub use state::{PackagePinIdentity, PinUsageError, PinUsageQuery, PluginPins, PluginSignature};
 
 pub use manager::{

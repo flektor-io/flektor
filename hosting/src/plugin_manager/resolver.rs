@@ -1,6 +1,7 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use semver::{Version, VersionReq};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use thiserror::Error;
 
 use crate::plugin_manager::project::{
     ComponentLock, ComponentLockPackage, ComponentLockRuntime, ComponentProject,
@@ -11,6 +12,32 @@ use crate::plugin_manager::{
     PluginConsent, PluginConsentKey, PluginConsentStore, PluginError, PluginIndexEntry,
     PluginPackageType, PluginPermissions, VerifiedPluginIndex,
 };
+
+/// Why the components of a project could not be resolved.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum ComponentResolveError {
+    /// The signed package needs permissions that the project does not grant.
+    #[error("component {package_id} requires grants absent from target {target}")]
+    MissingPermissions {
+        package_id: String,
+        target: String,
+        missing: Box<PluginPermissions>,
+    },
+    #[error(transparent)]
+    Plugin(#[from] PluginError),
+}
+
+impl From<ComponentResolveError> for PluginError {
+    fn from(error: ComponentResolveError) -> Self {
+        match error {
+            ComponentResolveError::Plugin(error) => error,
+            missing @ ComponentResolveError::MissingPermissions { .. } => {
+                Self::Invalid(missing.to_string())
+            }
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct ComponentConsentRequest {
@@ -99,6 +126,31 @@ impl ComponentResolver {
         engine_version: &str,
         protocol_version: &str,
     ) -> Result<ComponentResolution, PluginError> {
+        Self::try_resolve(
+            project,
+            targets,
+            indexes,
+            consent_store,
+            engine_version,
+            protocol_version,
+        )
+        .map_err(PluginError::from)
+    }
+
+    /// Resolves the project like [`Self::resolve`], and reports the permissions that it lacks.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComponentResolveError::MissingPermissions`] when a selected package needs a
+    /// permission that the project does not grant, and the plugin error of every other failure.
+    pub fn try_resolve(
+        project: &ComponentProject,
+        targets: &[String],
+        indexes: &[VerifiedPluginIndex],
+        consent_store: &PluginConsentStore,
+        engine_version: &str,
+        protocol_version: &str,
+    ) -> Result<ComponentResolution, ComponentResolveError> {
         project.validate()?;
         let has_local_packages = !project.packages.is_empty()
             || project
@@ -108,7 +160,8 @@ impl ComponentResolver {
         if targets.is_empty() || indexes.is_empty() || !has_local_packages {
             return Err(PluginError::Invalid(
                 "component resolution requires packages, targets, and verified registries".into(),
-            ));
+            )
+            .into());
         }
         let engine = Version::parse(engine_version)
             .map_err(|_| PluginError::Invalid("engine version is invalid".into()))?;
@@ -121,7 +174,8 @@ impl ComponentResolver {
         }) {
             return Err(PluginError::Invalid(
                 "component targets must be unique valid identifiers".into(),
-            ));
+            )
+            .into());
         }
         let mut unique_registries = BTreeSet::new();
         if indexes
@@ -130,7 +184,8 @@ impl ComponentResolver {
         {
             return Err(PluginError::Invalid(
                 "component resolution received duplicate registries".into(),
-            ));
+            )
+            .into());
         }
 
         let granted_permissions = project.permissions.as_plugin_permissions().normalized()?;
@@ -275,7 +330,7 @@ impl ComponentResolver {
         engine_version: &'index Version,
         protocol_version: &'index Version,
         grants: &'index NormalizedPluginPermissions,
-    ) -> Result<BTreeMap<String, SelectedPackage<'index>>, PluginError> {
+    ) -> Result<BTreeMap<String, SelectedPackage<'index>>, ComponentResolveError> {
         let mut pending = project
             .packages
             .iter()
@@ -348,7 +403,7 @@ impl ComponentResolver {
     fn resolve_pending<'index>(
         context: &ResolverContext<'index>,
         mut state: ResolverState<'index>,
-    ) -> Result<BTreeMap<String, SelectedPackage<'index>>, PluginError> {
+    ) -> Result<BTreeMap<String, SelectedPackage<'index>>, ComponentResolveError> {
         let Some(step) = state.pending.pop() else {
             return Ok(state.selected);
         };
@@ -365,7 +420,8 @@ impl ComponentResolver {
             if existing.registry != request.registry || !request.requirement.matches(&version) {
                 return Err(PluginError::Invalid(
                     "component dependency version or registry requirements conflict".into(),
-                ));
+                )
+                .into());
             }
             if request
                 .required_type
@@ -373,12 +429,13 @@ impl ComponentResolver {
             {
                 return Err(PluginError::Invalid(
                     "adapter package must have adapter package type".into(),
-                ));
+                )
+                .into());
             }
             if state.active.contains(&request.package_id) {
-                return Err(PluginError::Invalid(
-                    "component dependencies contain a cycle".into(),
-                ));
+                return Err(
+                    PluginError::Invalid("component dependencies contain a cycle".into()).into(),
+                );
             }
             return Self::resolve_pending(context, state);
         }
@@ -423,14 +480,15 @@ impl ComponentResolver {
             Some(error) => error,
             None => PluginError::PackageUnavailable {
                 package_id: request.package_id,
-            },
+            }
+            .into(),
         })
     }
 
     fn select_candidates<'index>(
         request: &PendingPackage,
         context: &ResolverContext<'index>,
-    ) -> Result<Vec<SelectedPackage<'index>>, PluginError> {
+    ) -> Result<Vec<SelectedPackage<'index>>, ComponentResolveError> {
         let mut candidates = Vec::new();
         for (index, packages) in context.indexes.iter().zip(&context.by_package) {
             if index.registry_id() != request.registry {
@@ -469,7 +527,8 @@ impl ComponentResolver {
                 if artifacts.next().is_some() {
                     return Err(PluginError::AmbiguousArtifact {
                         package_id: entry.package_id.clone(),
-                    });
+                    }
+                    .into());
                 }
                 Self::validate_permissions(
                     &entry.package_id,
@@ -484,7 +543,8 @@ impl ComponentResolver {
         if candidates.is_empty() {
             return Err(PluginError::PackageUnavailable {
                 package_id: request.package_id.clone(),
-            });
+            }
+            .into());
         }
         Ok(candidates
             .into_iter()
@@ -545,35 +605,15 @@ impl ComponentResolver {
         target: &str,
         required: &PluginPermissions,
         grants: &NormalizedPluginPermissions,
-    ) -> Result<(), PluginError> {
-        let required = required.normalized()?;
-        let all_granted = required
-            .network
-            .iter()
-            .all(|item| grants.network.contains(item))
-            && required
-                .filesystem_read
-                .iter()
-                .all(|item| grants.filesystem_read.contains(item))
-            && required
-                .filesystem_write
-                .iter()
-                .all(|item| grants.filesystem_write.contains(item))
-            && required
-                .environment
-                .iter()
-                .all(|item| grants.environment.contains(item))
-            && required
-                .secrets
-                .iter()
-                .all(|item| grants.secrets.contains(item))
-            && (!required.subprocess || grants.subprocess);
-        if !all_granted {
-            return Err(PluginError::Invalid(format!(
-                "component {package_id} requires grants absent from target {target}"
-            )));
+    ) -> Result<(), ComponentResolveError> {
+        match required.normalized()?.missing_from(grants) {
+            Some(missing) => Err(ComponentResolveError::MissingPermissions {
+                package_id: package_id.to_owned(),
+                target: target.to_owned(),
+                missing: Box::new(missing),
+            }),
+            None => Ok(()),
         }
-        Ok(())
     }
 }
 
