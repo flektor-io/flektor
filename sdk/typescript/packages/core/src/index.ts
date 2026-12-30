@@ -42,6 +42,7 @@ export { defineHostOperator, validateHostOperators } from './host-operators.js';
 export type {
   DefinedHostOperator,
   HostOperatorContext,
+  HostOperatorLogger,
   HostOperatorDefinition,
   HostOperatorDescriptor,
   HostOperatorEffect,

@@ -76,6 +76,7 @@ export { defineHostOperator, HostOperatorError } from './host-operators.js';
 export type {
   DefinedHostOperator,
   HostOperatorContext,
+  HostOperatorLogger,
   HostOperatorDefinition,
   HostOperatorDescriptor,
   HostOperatorEffect,

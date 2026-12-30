@@ -50,6 +50,10 @@ An operation has the `at_least_once` effect until you declare another `effect`. 
 throw `HostOperatorError` with a code and a message. The [examples](../../examples/README.md) show
 retries, compensation, events, and schedules.
 
+To record what an operation does, call `context.logger` (`debug`, `info`, `warn`, or `error`). The
+records go to `adapters.observability.logSink`; without a sink they are discarded, and a failing
+sink does not fail the operation. Built-in `core.*` operators do not write log records.
+
 ## How the local runtime loads
 
 The host-free Kernel API is available from the `@flektor-io/sdk/kernel` subpath. The SDK installs the

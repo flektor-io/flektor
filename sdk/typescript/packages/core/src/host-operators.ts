@@ -8,6 +8,13 @@ import type { HostOperatorFailure } from './host-operator-errors.js';
 export type HostOperatorEffect =
   'idempotent' | 'idempotent_by_key' | 'at_least_once';
 
+export type HostOperatorLogger = {
+  debug(message: string, fields?: JsonObject): Promise<void>;
+  info(message: string, fields?: JsonObject): Promise<void>;
+  warn(message: string, fields?: JsonObject): Promise<void>;
+  error(message: string, fields?: JsonObject): Promise<void>;
+};
+
 export type HostOperatorContext = {
   readonly executionId: string;
   readonly invocationId: string;
@@ -18,6 +25,8 @@ export type HostOperatorContext = {
   readonly signal: AbortSignal;
   readonly secretHandles: readonly string[];
   resolveSecret(handle: string): Promise<Uint8Array | undefined>;
+  /** Writes to the Host log sink. Without a sink the record is discarded. */
+  readonly logger: HostOperatorLogger;
 };
 
 export type HostOperatorSecretResolver = (

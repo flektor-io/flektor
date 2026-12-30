@@ -41011,6 +41011,51 @@
         "sdk/typescript/packages/sdk/src/runtime-api.ts",
         "integration.runtime.BundledConnectorName",
         "surface.typescript.runtime.BundledConnectorName"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.HostOperatorLogger",
+        "sdk/typescript/packages/core/src/host-operators.ts",
+        "integration.root.HostOperatorLogger",
+        "surface.typescript.root.HostOperatorLogger"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.HostOperatorLogger",
+        "debug",
+        "sdk/typescript/packages/core/src/host-operators.ts",
+        "integration.root.HostOperatorLogger.debug",
+        "surface.typescript.root.HostOperatorLogger.debug"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.HostOperatorLogger",
+        "info",
+        "sdk/typescript/packages/core/src/host-operators.ts",
+        "integration.root.HostOperatorLogger.info",
+        "surface.typescript.root.HostOperatorLogger.info"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.HostOperatorLogger",
+        "warn",
+        "sdk/typescript/packages/core/src/host-operators.ts",
+        "integration.root.HostOperatorLogger.warn",
+        "surface.typescript.root.HostOperatorLogger.warn"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.HostOperatorLogger",
+        "error",
+        "sdk/typescript/packages/core/src/host-operators.ts",
+        "integration.root.HostOperatorLogger.error",
+        "surface.typescript.root.HostOperatorLogger.error"
       ]
     ],
     "scope": {
