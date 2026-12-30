@@ -27,6 +27,12 @@ All RFCs target 0.2.0.
 | --- | --- | --- |
 | [0010](0010-workflow-observability.md) | Operator logs, runtime events, and node inputs and outputs | None |
 
+## Distribution
+
+| RFC | Subject | Depends on |
+| --- | --- | --- |
+| [0011](0011-publish-cli.md) | Install `flektorctl` from crates.io or npm | None |
+
 ## Owner decisions
 
 Taken on 2026-12-30:
