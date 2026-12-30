@@ -96,11 +96,14 @@ of the 1.0 product surface. `flektorctl` adds protected contexts, offline valida
 `flektor-sdk`, operation aliases, and commands for `ControlService` RPCs; watch events in JSON mode
 are emitted as NDJSON. Local diagnostics do not open or inspect an execution database.
 
-The runtime sends workflow log records to the configured `LogSink` through
-`RuntimePorts::emit_log`. No built-in operation, connector or Code API calls it yet, so a sink
-receives records only from an embedding application that does; use `RuntimeEventSink` to follow the
-progress of an execution. The stateless managed Host and `flektorctl dev` default to a structured
-standard-error sink; production composition still requires an explicit sink. Sink errors are best-effort and do not fail execution. For
+A TypeScript Code workflow writes to the configured `LogSink` with `context.log`. Each record carries
+`workflowId`, and the execution, invocation, node, and attempt as `attributes`. A resumed workflow
+skips the messages before its last recorded command; a message between that command and the wait can
+arrive again. These records do not pass through the Host, so its minimum log level does not apply to
+them. A Rust application writes through `RuntimePorts::emit_log`. Built-in operators and connectors
+write no log records; use `RuntimeEventSink` to follow an execution. The stateless managed Host and `flektorctl dev` default to a structured
+standard-error sink; production composition still requires an explicit sink. Sink errors are
+best-effort and do not fail execution. For
 `RuntimeEvent`, the runtime prefers the durable outbox when available; if enqueue fails or is
 unavailable and the sink also fails or is not configured, it increments
 `flektor_runtime_event_delivery_failure_total` once. It also counts a fail-closed discard once when

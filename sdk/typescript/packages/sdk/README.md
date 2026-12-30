@@ -424,9 +424,11 @@ await app.close();
 ```
 
 The `persistence` and `queue` adapters commit together, so configuring one of them requires all
-four and their guarantees in `capabilities`. No built-in operation writes to `logSink` yet; use
+four and their guarantees in `capabilities`. `logSink` receives what a Code workflow writes with
+`context.log('info', 'Order received', { orderId })`; built-in operations write nothing to it. Use
 `runtimeEventSink` to follow an execution. Its events arrive in the background, sometimes after the
 result, and `close()` waits for them.
+
 Simulation helpers are non-normative test tools and are not a production persistence, replay, or
 scheduling profile. Graph documents reference operators by stable identity and do not embed
 provider SDKs, credentials, or connector implementation packages.

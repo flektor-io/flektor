@@ -106,6 +106,7 @@ import type {
 import { AdapterComposer } from '@flektor-io/runtime/adapter-composition';
 import type { AdapterBundle, RemoteAdapter } from './adapter-bundle.js';
 import { adapterCapabilities, flattenAdapterBundle } from './adapter-bundle.js';
+import { CodeLogDelivery } from './code-log-delivery.js';
 import {
   createManagedHostToken,
   createManagedPortBridgeToken,
@@ -124,6 +125,7 @@ import {
   LOOPBACK_DEFAULT_STOP_DEADLINE_MS,
   LOOPBACK_MAX_STARTUP_TIMEOUT_MS,
   LOOPBACK_MAX_STOP_DEADLINE_MS,
+  type LogSink,
 } from '@flektor-io/contracts';
 import { FlektorError, preflightDocument, WorkflowRef } from '@flektor-io/core';
 import type { JsonObject, JsonValue } from '@flektor-io/types';
@@ -1293,6 +1295,7 @@ export namespace SessionRuntimeFactory {
           },
           startupSignal,
           responseLimits,
+          portBridge?.logSink,
         ),
         startupSignal,
         (lateRuntime) => lateRuntime.close(),
@@ -1339,6 +1342,7 @@ export namespace SessionRuntimeFactory {
     options: FlektorConnection,
     signal?: AbortSignal,
     responseLimits: ResponseLimits = new ResponseLimits(),
+    logSink?: LogSink,
   ): Promise<Worker> {
     const { ConnectRpcTransport, FlektorControlClient, FlektorEngineClient } =
       await import('@flektor-io/client');
@@ -1418,6 +1422,13 @@ export namespace SessionRuntimeFactory {
         resultClient,
         session,
         new FlektorControlClient(engineTransport),
+        {
+          resultWaits: new ResultWaitRegistry(),
+          closed: false,
+          ...(logSink === undefined
+            ? {}
+            : { codeLogs: new CodeLogDelivery(logSink) }),
+        },
       );
     } catch (error) {
       if (signal?.aborted)
@@ -1600,6 +1611,7 @@ function waitForManagedStartup<T>(
 type RemoteRuntimeState = {
   readonly resultWaits: ResultWaitRegistry;
   codeWorkers?: CodeActivationWorkerManager;
+  readonly codeLogs?: CodeLogDelivery;
   closed: boolean;
   closePromise?: Promise<void>;
 };
@@ -2585,9 +2597,17 @@ class RemoteRuntime implements Worker {
     );
     this.shared.closePromise = Promise.all([
       this.resultWaits.settle(this.closeTimeoutMs, pending),
-      this.shared.codeWorkers?.close() ?? Promise.resolve(),
+      this.closeCodeWorkers(),
     ]).then(() => undefined);
     return this.shared.closePromise;
+  }
+
+  private async closeCodeWorkers(): Promise<void> {
+    try {
+      await this.shared.codeWorkers?.close();
+    } finally {
+      await this.shared.codeLogs?.settle();
+    }
   }
 
   private async codeActivationManager(): Promise<CodeActivationWorkerManager> {
@@ -2595,7 +2615,10 @@ class RemoteRuntime implements Worker {
       const { CodeActivationWorkerManager } = await import(
         './code-activation-worker.js'
       );
-      this.shared.codeWorkers ??= new CodeActivationWorkerManager(this.engine);
+      this.shared.codeWorkers ??= new CodeActivationWorkerManager(
+        this.engine,
+        this.shared.codeLogs?.write,
+      );
     }
     return this.shared.codeWorkers;
   }

@@ -16,6 +16,7 @@ import {
 import {
   FlektorPortError,
   type JsonValue,
+  type LogSink,
   type PortCallContext,
   type PortWireError,
   type PortWireReply,
@@ -83,6 +84,7 @@ export interface LoopbackHost {
 
 export interface ManagedPortBridge {
   readonly endpoint: string;
+  readonly logSink?: LogSink;
   hostOperatorMetrics?(): readonly HostOperatorMetric[];
   close(): Promise<void>;
 }
@@ -163,6 +165,22 @@ class LocalPortBridgeServerHandler implements PortBridgeServerHandler {
         ? {}
         : { correlationId: error.correlationId }),
     };
+  }
+}
+
+class PortBridgeLogSink implements LogSink {
+  constructor(private readonly bridge: PortBridge) {}
+
+  async emit(...[context, record]: Parameters<LogSink['emit']>): Promise<void> {
+    const reply = await this.bridge.invoke({
+      version: '1',
+      callId: context.requestId,
+      port: 'logSink',
+      operation: 'emit',
+      args: [record],
+      context,
+    });
+    if (!reply.ok) throw reply.error;
   }
 }
 
@@ -248,6 +266,10 @@ export async function startPortBridge(
           new Set(providers.keys()),
           fallbackOnError,
         );
+  const logSink =
+    providers.has('logSink') || fallback?.ports?.includes('logSink')
+      ? new PortBridgeLogSink(bridge)
+      : undefined;
   const handler = new LocalPortBridgeServerHandler(
     bridge,
     tokenBytes,
@@ -294,6 +316,7 @@ export async function startPortBridge(
   let closePromise: Promise<void> | undefined;
   return {
     endpoint: `http://127.0.0.1:${address.port}`,
+    ...(logSink === undefined ? {} : { logSink }),
     ...(operatorRuntime === undefined
       ? {}
       : { hostOperatorMetrics: operatorRuntime.metrics }),
