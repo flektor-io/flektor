@@ -30,9 +30,9 @@ import {
 ```
 
 The Code extension is Extended and is imported from `@flektor-io/sdk/code`. Experimental TypeScript
-authoring tools are Incubating and live at `@flektor-io/sdk/unstable/authoring`; the separate
-`@flektor-io/authoring` package remains a pre-release compatibility alias until the first registry
-release. All SDK exports are labeled in the versioned [support inventory](../../../../contracts/1.0.0/sdk-capability-matrix.json).
+authoring tools are Incubating and live at `@flektor-io/sdk/unstable/authoring`. All SDK exports are
+labeled in the versioned [support
+inventory](../../../../contracts/1.0.0/sdk-capability-matrix.json).
 
 The `executions` family exposes `signal`, `query`, `update`, and `updateResult`; an
 `ExecutionHandle` exposes `signal`, `query`, and `update` for its execution. Signal/update receipts
@@ -160,7 +160,7 @@ The repository's managed-Host conformance test verifies PostgreSQL recovery thro
 event, closes and reopens the Host, then publishes the event and verifies the same execution
 completes. Enable it with `FLEKTOR_RUN_DURABLE_TYPESCRIPT_CONFORMANCE=1`, staged local runtime
 assets, and `FLEKTOR_DATABASE_URL` pointing to a disposable PostgreSQL database. TLS verification
-uses the configured PostgreSQL certificate settings. Flektor 0.1.0 has no SQLite backend.
+uses the configured PostgreSQL certificate settings. Flektor has no SQLite backend.
 
 The six runtime targets and published runtime floors are:
 
@@ -173,7 +173,7 @@ The six runtime targets and published runtime floors are:
 | Linux ARM64 (musl)   | musl 1.x            |
 | Windows x86-64       | Windows Server 2025 |
 
-Local Host startup on macOS Intel and Windows ARM64 is unsupported in SDK 0.1.0; remote
+Local Host startup on macOS Intel and Windows ARM64 is unsupported; remote
 `Flektor.connect` remains available on those platforms. Windows ARM64 emulation through an x64 Node
 process is not a supported configuration. The Windows x64 runtime package requires a build and
 installed-package smoke on Windows before release.

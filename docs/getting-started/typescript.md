@@ -1,11 +1,11 @@
 # Get started with TypeScript
 
-Use this guide to set up a standalone TypeScript project when the SDK and your platform's runtime
-are listed as published in [release availability](../reference/release-availability.md).
+Use this guide to set up a standalone TypeScript project with `@flektor-io/sdk` from npm. Check that
+[release availability](../reference/release-availability.md) lists a runtime for your platform.
 To build the SDK from a checkout and run a workflow with approval and compensation, follow the
 [order fulfillment walkthrough](../../examples/order-fulfillment/README.md#run-it-in-memory).
 
-Public npm installation is pending release. Until then,
+To try a version before its publication,
 [run this guide with local candidate artifacts](#run-it-with-local-candidate-artifacts).
 
 The same program runs in Bun or in Node.js. Choose one; neither needs the other.
@@ -51,7 +51,7 @@ The scope names the organization, project, and environment. It is required.
 
 ## Run it with Bun
 
-This is a registry command, pending publication. Install the SDK from the registry, then run the file. There is no build step:
+Install the SDK from the registry, then run the file. There is no build step:
 
 ```sh
 bun add @flektor-io/sdk
@@ -62,7 +62,7 @@ The expected output is `{"orderId":42,"status":"processed"}`, and the process ex
 
 ## Run it with Node.js
 
-These are registry commands, pending publication:
+Install the SDK from the registry, then run the file:
 
 ```sh
 npm init --yes
@@ -80,8 +80,8 @@ for supported platforms and payload behavior.
 ## Build it for Node.js
 
 The [example project](../../examples/quickstart/typescript/) contains the same program as
-`src/main.ts`, so you can add types. Its `package.json` names the registry version, so `npm install`
-is pending publication. From `examples/quickstart/typescript`:
+`src/main.ts`, so you can add types. Its `package.json` names the registry version. From
+`examples/quickstart/typescript`:
 
 ```sh
 npm install
@@ -93,9 +93,9 @@ The output is the same. Bun only builds the example here; Node.js runs it.
 
 ## Run it with local candidate artifacts
 
-Use this path until the packages are published. It was verified on Linux x64 with glibc. A builder
-packs two files from a checkout: the SDK and the native runtime package of the target. The consumer
-project then needs only those files, Node.js or Bun, and access to the npm registry for the
+Use this path to try a checkout before its publication. It was verified on Linux x64 with glibc. A
+builder packs two files from a checkout: the SDK and the native runtime package of the target. The
+consumer project then needs only those files, Node.js or Bun, and access to the npm registry for the
 third-party dependencies. It needs no checkout and no Rust.
 
 ### Build the artifacts
@@ -127,8 +127,8 @@ Node.js:
 ```sh
 npm init --yes
 npm install \
-  "$FLEKTOR_ARTIFACTS/typescript/flektor-io-sdk-0.1.0.tgz" \
-  "$FLEKTOR_ARTIFACTS/typescript/flektor-io-runtime-linux-x64-gnu-0.1.0.tgz"
+  "$FLEKTOR_ARTIFACTS"/typescript/flektor-io-sdk-*.tgz \
+  "$FLEKTOR_ARTIFACTS"/typescript/flektor-io-runtime-linux-x64-gnu-*.tgz
 node src/main.mjs
 ```
 
@@ -136,13 +136,13 @@ With Bun:
 
 ```sh
 bun add \
-  "$FLEKTOR_ARTIFACTS/typescript/flektor-io-sdk-0.1.0.tgz" \
-  "$FLEKTOR_ARTIFACTS/typescript/flektor-io-runtime-linux-x64-gnu-0.1.0.tgz"
+  "$FLEKTOR_ARTIFACTS"/typescript/flektor-io-sdk-*.tgz \
+  "$FLEKTOR_ARTIFACTS"/typescript/flektor-io-runtime-linux-x64-gnu-*.tgz
 bun run src/main.ts
 ```
 
 The expected output is `{"orderId":42,"status":"processed"}` and the exit status is 0, which includes
-a clean session close. To return to the registry after publication, delete `package.json`, the lock
+a clean session close. To return to the published packages, delete `package.json`, the lock
 file and `node_modules`, then use the registry commands.
 
 If this shorter path fails, run the verifier command again. It is the supported check of the same
@@ -155,7 +155,7 @@ only with `Flektor.connect`:
 
 | What you see | Cause | Remedy |
 | --- | --- | --- |
-| `NATIVE_BRIDGE_LIBRARY_MISSING`, "is not installed" | The native runtime package is absent | Install its packed file again, or without `--omit=optional` after publication |
+| `NATIVE_BRIDGE_LIBRARY_MISSING`, "is not installed" | The native runtime package is absent | Install again without `--omit=optional`, or install its packed file again |
 | Code `16`, "the server rejected the credentials of this connection" | The server rejects the token | Send the token that the server expects |
 | Code `14`, "RPC transport failed" | No server answers at the endpoint | Start the server and check the address |
 

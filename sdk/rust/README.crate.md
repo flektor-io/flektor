@@ -90,7 +90,7 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Support
 
-The 0.1.0 SDK API follows the versioned Flektor contracts. The crate supports the workspace
+The SDK API follows the versioned Flektor contracts. The crate supports the workspace
 minimum Rust version, currently Rust 1.95.0. Report reproducible defects and security concerns in
 the [Flektor repository](https://github.com/flektor-io/flektor).
 
