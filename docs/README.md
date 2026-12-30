@@ -19,6 +19,7 @@ steps, conditional approval, retries, compensation, and recovery after a restart
   Use [SDK API references](api/README.md), [SDK differences](reference/sdk-differences.md),
   [feature status](reference/status.md), and [release availability](reference/release-availability.md)
   to choose a supported integration.
+- [RFCs](rfc/README.md) hold proposals that are not implemented yet.
 - [Security](security/plugin-trust-model.md) covers plugin trust and [supply chain](security/supply-chain.md).
   Report vulnerabilities through the [security policy](../SECURITY.md).
 - [Engineering architecture](../ARCHITECTURE.md),
