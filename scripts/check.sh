@@ -236,12 +236,17 @@ run_source_guards() {
   run_step "first-party license manifests" python3 "$internal/check_license_manifests.py"
 }
 
+run_fuzz_visibility_check() {
+  # The check runs Cargo offline, so an empty cache would fail it.
+  run_step "locked Cargo dependencies" cargo fetch --locked
+  run_step "fuzz module is unavailable to normal consumers" python3 "$internal/check_fuzz_module_visibility.py"
+}
+
 run_stable_static() {
   run_source_guards
   run_step "unused Cargo dependencies" cargo machete --skip-target-dir --skip connectors/messaging/provider/vendor
   run_step "Rust formatting" cargo fmt --all -- --check
-  run_step "fuzz module is unavailable to normal consumers" \
-    python3 "$internal/check_fuzz_module_visibility.py"
+  run_fuzz_visibility_check
   run_step "workspace Clippy (all targets and features)" \
     cargo clippy --workspace --exclude flektor-app-benchmarks --exclude rdkafka \
       --all-targets --all-features --locked --no-deps -- -D warnings
@@ -345,7 +350,7 @@ run_affected_package_checks() {
 run_repository_guards() {
   run_source_guards
   run_step "published Rust package owners" python3 "$internal/check_published_packages.py"
-  run_step "fuzz module is unavailable to normal consumers" python3 "$internal/check_fuzz_module_visibility.py"
+  run_fuzz_visibility_check
 }
 
 run_affected_static_checks() {
