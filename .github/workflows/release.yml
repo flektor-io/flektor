@@ -100,6 +100,7 @@ jobs:
         if: inputs.confirm == 'VALIDATE'
         run: echo "VALIDATE builds the release candidate in this run."
       - name: Verify and download the successful VALIDATE proof
+        id: validation
         if: inputs.confirm == 'PUBLISH'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,24 +119,24 @@ jobs:
           source_revision="$(git rev-parse "${RELEASE_TAG}^{commit}")"
           run_record="$RUNNER_TEMP/release-validation-run.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VALIDATION_RUN_ID" > "$run_record"
-          python3 - "$run_record" "$source_revision" <<'PY'
+          python3 - "$run_record" <<'PY'
           import json
           import os
           import sys
           from pathlib import Path
 
           run = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-          expected_sha = sys.argv[2]
           if (
               run.get("path", "").split("@", 1)[0] != ".github/workflows/release.yml"
               or run.get("event") != "workflow_dispatch"
               or run.get("status") != "completed"
               or run.get("conclusion") != "success"
-              or run.get("head_sha") != expected_sha
               or run.get("head_repository", {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]
           ):
-              raise SystemExit("validation run must be a successful release workflow for this tag commit")
+              raise SystemExit("validation run must be a successful run of the release workflow")
           PY
+          validation_revision="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["head_sha"])' "$run_record")"
+          echo "revision=$validation_revision" >> "$GITHUB_OUTPUT"
           validation_attempt="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["run_attempt"])' "$run_record")"
           proof_name="release-validation-${RELEASE_TAG}"
           proof_root="$RUNNER_TEMP/release-validation-proof"
@@ -226,6 +227,23 @@ jobs:
             echo "::error::Could not verify existing release assets before publication."
             exit 1
           fi
+      - name: Require a validation workflow from the tag or from main
+        if: inputs.confirm == 'PUBLISH'
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+          VALIDATION_REVISION: ${{ steps.validation.outputs.revision }}
+        run: |
+          set -euo pipefail
+          source_revision="$(git rev-parse "${RELEASE_TAG}^{commit}")"
+          if [[ "$VALIDATION_REVISION" == "$source_revision" ]]; then
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "$source_revision" "$VALIDATION_REVISION" ||
+            ! git merge-base --is-ancestor "$VALIDATION_REVISION" refs/remotes/origin/main; then
+            echo "::error::The validation workflow must come from the tag commit or from a later commit of main."
+            exit 1
+          fi
+
   native-hosts:
     name: Build native runtime library (${{ matrix.target }})
     needs: [prepare-native-matrix, verify-validation-run]
@@ -262,10 +280,10 @@ jobs:
         if: endsWith(matrix.target, '-unknown-linux-musl')
         env:
           TARGET: ${{ matrix.target }}
-        run: scripts/release/build_native_host_alpine.sh "$TARGET" universal "$GITHUB_SHA"
+        run: scripts/release/build_native_host_alpine.sh "$TARGET" universal "$(git rev-parse HEAD)"
       - name: Build and test GNU Linux targets on the glibc 2.28 baseline
         if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-gnu')
-        run: scripts/release/build_native_host_glibc.sh "$TARGET" universal "$GITHUB_SHA"
+        run: scripts/release/build_native_host_glibc.sh "$TARGET" universal "$(git rev-parse HEAD)"
         env:
           TARGET: ${{ matrix.target }}
       - name: Install Rust toolchain and target
@@ -283,11 +301,13 @@ jobs:
           TARGET: ${{ matrix.target }}
       - name: Build release bridge library
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl') && !endsWith(matrix.target, '-unknown-linux-gnu')
-        run: cargo build -p flektor-app-loopback --lib --no-default-features --features universal --target "$TARGET" --release --locked
+        run: |
+          FLEKTOR_SOURCE_REVISION="$(git rev-parse HEAD)"
+          export FLEKTOR_SOURCE_REVISION
+          cargo build -p flektor-app-loopback --lib --no-default-features --features universal --target "$TARGET" --release --locked
         env:
           TARGET: ${{ matrix.target }}
           CARGO_TARGET_DIR: ${{ github.workspace }}/target/native-host-build/${{ matrix.target }}/universal
-          FLEKTOR_SOURCE_REVISION: ${{ github.sha }}
       - name: Strip, sign and verify macOS bridge library
         if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-apple-darwin')
         env:
@@ -306,12 +326,13 @@ jobs:
       - name: Build release process Host executable
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl') && !endsWith(matrix.target, '-unknown-linux-gnu')
         run: |
+          FLEKTOR_SOURCE_REVISION="$(git rev-parse HEAD)"
+          export FLEKTOR_SOURCE_REVISION
           cargo build -p flektor-app-process-launcher --bin flektor-process-host --target "$TARGET" --release --locked
           cargo test -p flektor-app-process-launcher --test managed_process --target "$TARGET" --release --locked -- --nocapture
         env:
           TARGET: ${{ matrix.target }}
           CARGO_TARGET_DIR: ${{ github.workspace }}/target/native-host-build/${{ matrix.target }}/universal
-          FLEKTOR_SOURCE_REVISION: ${{ github.sha }}
           FLEKTOR_LOOPBACK_LIBRARY: ${{ github.workspace }}/target/native-host-build/${{ matrix.target }}/universal/${{ matrix.target }}/release/${{ matrix.library }}
       - name: Enforce the glibc 2.28 symbol floor
         if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-gnu')
@@ -839,6 +860,15 @@ jobs:
           actual="$(find target/release-artifacts/plugins -maxdepth 1 -type f -name '*.tar.zst' | wc -l | tr -d ' ')"
           test "$actual" = "$expected"
           python3 scripts/internal/check_first_release_scope.py --staged target/release-artifacts
+      - name: Read the size limits of the dispatched workflow
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: target/release-policy
+          sparse-checkout: scripts/config/size-budgets.json
+          sparse-checkout-cone-mode: false
       - name: Install pinned Brotli encoder
         if: inputs.confirm == 'VALIDATE'
         working-directory: ${{ runner.temp }}
@@ -856,6 +886,7 @@ jobs:
             --profile release \
             --artifact-root target/release-artifacts \
             --extra-root target/size-inputs \
+            --budgets target/release-policy/scripts/config/size-budgets.json \
             --check \
             --output-dir target/size-report
           mkdir -p target/release-artifacts/reports
@@ -1001,6 +1032,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p target/release-validation
+          SOURCE_REVISION="$(git rev-parse HEAD)"
+          export SOURCE_REVISION
           python3 - <<'PY'
           import json
           import os
@@ -1010,7 +1043,7 @@ jobs:
               "schema": "flektor.release-validation/v1",
               "mode": "VALIDATE",
               "releaseTag": os.environ["RELEASE_TAG"],
-              "sourceRevision": os.environ["GITHUB_SHA"],
+              "sourceRevision": os.environ["SOURCE_REVISION"],
               "runId": int(os.environ["GITHUB_RUN_ID"]),
               "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
           }
@@ -1023,7 +1056,7 @@ jobs:
             --root target/release-artifacts \
             --output target/release-validation/artifact-digests.json \
             --release-tag "$RELEASE_TAG" \
-            --source-revision "$GITHUB_SHA"
+            --source-revision "$SOURCE_REVISION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-validation-${{ env.RELEASE_TAG }}

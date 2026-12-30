@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -607,7 +610,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("cli/", (REPOSITORY_ROOT / "scripts/config/size-budgets.json").read_text(encoding="utf-8"))
         self.assertIn("plugin/", (REPOSITORY_ROOT / "scripts/config/size-budgets.json").read_text(encoding="utf-8"))
 
-    def test_publish_reuses_build_artifacts_from_a_successful_same_commit_validation(self) -> None:
+    def test_publish_reuses_build_artifacts_from_a_successful_validation_of_the_tag(self) -> None:
         # Arrange
         workflow = yaml.safe_load(
             (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
@@ -630,9 +633,9 @@ class ReleaseWorkflowTests(unittest.TestCase):
             {"actions": "read", "contents": "read"},
         )
         self.assertIn("run.get(\"conclusion\") != \"success\"", verification_script)
-        self.assertIn("run.get(\"head_sha\") != expected_sha", verification_script)
+        self.assertIn('"sourceRevision": sys.argv[3]', verification_script)
         self.assertIn('"mode": "VALIDATE"', proof_script)
-        self.assertIn('"sourceRevision": os.environ["GITHUB_SHA"]', proof_script)
+        self.assertIn('"sourceRevision": os.environ["SOURCE_REVISION"]', proof_script)
         self.assertIn('"runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"])', proof_script)
         self.assertIn("release_candidate_digests.py create", proof_script)
         self.assertIn("artifact-digests.json", proof_script)
@@ -662,6 +665,93 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 ),
                 job_name,
             )
+
+    def test_validation_from_main_records_and_builds_the_tagged_commit(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+
+        # Act
+        dispatched_commit_uses = {
+            (job_name, step.get("name"))
+            for job_name, job in jobs.items()
+            for step in job.get("steps", [])
+            if re.search(r"GITHUB_SHA|github\.sha", json.dumps(step))
+        }
+
+        # Assert
+        self.assertEqual(dispatched_commit_uses, {("supply-chain", "Read the size limits of the dispatched workflow")})
+
+    def test_publish_accepts_only_the_tag_commit_or_a_later_commit_of_main(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        step = next(
+            step
+            for step in workflow["jobs"]["verify-validation-run"]["steps"]
+            if step.get("name") == "Require a validation workflow from the tag or from main"
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            repository = Path(directory)
+
+            def git(*arguments: str) -> str:
+                return subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *arguments],
+                    cwd=repository,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout.strip()
+
+            def commit(message: str) -> str:
+                git("commit", "--allow-empty", "--message", message)
+                return git("rev-parse", "HEAD")
+
+            git("init", "--initial-branch", "main")
+            before = commit("before")
+            tagged = commit("tagged")
+            git("tag", "--no-sign", "v9.9.9")
+            later = commit("later")
+            git("update-ref", "refs/remotes/origin/main", later)
+            git("checkout", "--quiet", "-b", "side", tagged)
+            unmerged = commit("unmerged")
+
+            expected = {before: False, tagged: True, later: True, unmerged: False, "f" * 40: False}
+            for revision, accepted in expected.items():
+                with self.subTest(revision=revision):
+                    # Act
+                    result = subprocess.run(
+                        ["bash", "-c", step["run"]],
+                        cwd=repository,
+                        env={**os.environ, "RELEASE_TAG": "v9.9.9", "VALIDATION_REVISION": revision},
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+
+                    # Assert
+                    self.assertEqual(result.returncode == 0, accepted, result.stderr)
+
+    def test_release_size_gate_reads_the_limits_of_the_dispatched_workflow(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        steps = {step.get("name"): step for step in workflow["jobs"]["supply-chain"]["steps"]}
+
+        # Act
+        limits = steps["Read the size limits of the dispatched workflow"]["with"]
+        gate = steps["Measure release artifacts and enforce size budgets"]["run"]
+
+        # Assert
+        self.assertEqual(limits["ref"], "${{ github.sha }}")
+        self.assertEqual(limits["sparse-checkout"], "scripts/config/size-budgets.json")
+        self.assertIn(f"--budgets {limits['path']}/scripts/config/size-budgets.json", gate)
+        self.assertIn("--check", gate)
 
     def test_publish_mode_never_rebuilds_release_subjects(self) -> None:
         workflow = yaml.safe_load(

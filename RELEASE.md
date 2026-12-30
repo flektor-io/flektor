@@ -36,7 +36,8 @@ tag. It has two stages:
 
 1. `VALIDATE` builds the release artifacts, runs their checks, verifies sizes, and creates signed
    inventory evidence. It does not publish packages or make a GitHub Release public.
-2. `PUBLISH` requires the successful validation run ID for the same tag commit. It reuses that run's
+2. `PUBLISH` requires the successful validation run ID for the same tag. The validation workflow must
+   come from the tag commit or from a later commit of `main`. It reuses that run's
    artifacts, signs the inventory, and verifies the complete set in the draft. Only then it makes the
    GitHub Release public, publishes the registry packages, and deploys the signed connector index.
 
