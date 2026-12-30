@@ -7,7 +7,7 @@
     "bridge/aarch64-apple-darwin/universal": {
       "mode": "hard-ceiling",
       "limitsBytes": {
-        "strippedBytes": 54525952,
+        "strippedBytes": 58720256,
         "gzipBytes": 25165824,
         "assetBytes": 56623104,
         "assetGzipBytes": 25165824

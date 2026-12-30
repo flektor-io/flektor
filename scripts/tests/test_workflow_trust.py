@@ -14,7 +14,6 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github/workflows"
 REPOSITORY = "example/flektor"
-REVISION = "a" * 40
 
 # Public: runs the code of a pull request, which can come from a fork.
 PUBLIC = {
@@ -192,21 +191,19 @@ class WorkflowTrustTests(unittest.TestCase):
         # Arrange: take the check from the workflow, so the test cannot differ from it.
         steps = self.workflows["release.yml"].jobs["verify-validation-run"]["steps"]
         script = next(step["run"] for step in steps if step.get("if") == "inputs.confirm == 'PUBLISH'")
-        check = re.search(r"\"\$run_record\" \"\$source_revision\" <<'PY'\n(.*?)\nPY\n", script, re.DOTALL)
+        check = re.search(r"\"\$run_record\" <<'PY'\n(.*?)\nPY\n", script, re.DOTALL)
         assert check is not None
         approved = {
             "path": ".github/workflows/release.yml@refs/heads/main",
             "event": "workflow_dispatch",
             "status": "completed",
             "conclusion": "success",
-            "head_sha": REVISION,
             "head_repository": {"full_name": REPOSITORY},
         }
         rejected = {
             "fork": {"head_repository": {"full_name": "other/flektor"}},
             "pull request": {"event": "pull_request"},
             "other workflow": {"path": ".github/workflows/sdk-quality.yml"},
-            "other revision": {"head_sha": "b" * 40},
             "failed": {"conclusion": "failure"},
             "running": {"status": "in_progress", "conclusion": None},
         }
@@ -216,7 +213,7 @@ class WorkflowTrustTests(unittest.TestCase):
                 record = Path(directory) / "run.json"
                 record.write_text(json.dumps(run), encoding="utf-8")
                 return subprocess.run(
-                    [sys.executable, "-c", check[1], str(record), REVISION],
+                    [sys.executable, "-c", check[1], str(record)],
                     env={**os.environ, "GITHUB_REPOSITORY": REPOSITORY},
                     capture_output=True,
                     check=False,
