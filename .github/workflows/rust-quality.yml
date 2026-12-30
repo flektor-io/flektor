@@ -306,6 +306,8 @@ jobs:
             ${{ runner.os }}-rust-1.100.1-${{ matrix.part }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain.toml') }}-
       - name: "Cargo cache restore: ${{ steps.cargo-cache.outputs.cache-hit == 'true' && 'exact' || steps.cargo-cache.outputs.cache-hit == 'false' && 'prefix' || 'miss' }}"
         run: "true"
+      - name: Fetch Cargo dependencies for the offline checks
+        run: cargo fetch --locked
       - name: Run repository validation
         if: needs.changes.outputs.full_suite == 'true'
         run: ./scripts/check.sh
