@@ -26163,6 +26163,24 @@
         "surface.rust.api.567020326e5db44d"
       ],
       [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::runtime::RuntimeBuilder::with_activated_plugins(self, flektor_host::plugin_host::activation::ActivatedPluginSet, alloc::vec::Vec<alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::capability::CapabilityProvider>>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.runtime",
+        "surface.rust.api.9c90c3c46664b566"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub use flektor_sdk::plugins::ComponentBootstrapOptions",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.plugins",
+        "surface.rust.api.3da80798a6071b83"
+      ],
+      [
         "typescript",
         "function",
         "",
@@ -40975,6 +40993,24 @@
         "sdk/typescript/packages/sdk/src/testing/handler.ts",
         "integration.testing.HandlerReply",
         "surface.typescript.testing.HandlerReply"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.BundledConnector",
+        "sdk/typescript/packages/sdk/src/runtime-api.ts",
+        "integration.runtime.BundledConnector",
+        "surface.typescript.runtime.BundledConnector"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.BundledConnectorName",
+        "sdk/typescript/packages/sdk/src/runtime-api.ts",
+        "integration.runtime.BundledConnectorName",
+        "surface.typescript.runtime.BundledConnectorName"
       ]
     ],
     "scope": {

@@ -34,7 +34,7 @@ class Check:
 def gates(tag: str) -> dict[str, list[str]]:
     """Return the read-only checks of the manual runbook that need no build output."""
     scripts = {
-        "version": ["release_version.py", "--check", "--tag", tag, "--first-release"],
+        "version": ["release_version.py", "--check", "--tag", tag],
         "scope": ["check_first_release_scope.py"],
         "Rust API baseline": ["compatibility_baseline.py", "--for-release-tag", tag],
         "protobuf baseline": ["compatibility_baseline.py", "--surface", "protobuf", "--for-release-tag", tag],

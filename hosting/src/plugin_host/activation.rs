@@ -4,22 +4,27 @@ use std::net::{SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tokio::task::spawn_blocking as TaskSpawnBlocking;
 use tokio::time::Instant as TimeInstant;
 use tokio::time::sleep as TimeSleep;
 use tokio::time::sleep_until as TimeSleepUntil;
 use tokio::time::timeout_at as TimeTimeoutAt;
 
 use crate::plugin_manager::{
-    COMPONENT_RUNNER_PACKAGE_ID, ComponentEnvironmentRequirements, ComponentOperatingSystem,
-    PluginArtifactLane, PluginPackageManifest, VerifiedInstalledPlugin,
+    COMPONENT_RUNNER_PACKAGE_ID, ComponentBootstrapOptions, ComponentEnvironmentRequirements,
+    ComponentOperatingSystem, PluginArtifactLane, PluginError, PluginPackageManifest,
+    PreparedComponent, VerifiedInstalledPlugin,
 };
 use async_trait::async_trait;
 use flektor_plugin_sdk::{
-    BackendDescriptor, CapabilityInvocationContext, CapabilityInvocationRequest, CapabilityInvoker,
-    CapabilityRequirement, ComponentExecutionPolicy, ConnectorError, ConnectorErrorKind,
-    ConnectorOperatorDefinition, ConnectorPackage, ConnectorPackageManifest, ConnectorServices,
-    ExecutionMode, Invocation, OperatorDescriptor, OperatorError, OperatorHandler, OperatorOutput,
-    StaticConnectorPackage, VerifiedPluginInstall, capability_schema_digests,
+    BackendDescriptor, CAPABILITY_INVALID, CAPABILITY_MISSING, CAPABILITY_PROVIDER_FAILED,
+    CAPABILITY_SCHEMA_INCOMPATIBLE, CAPABILITY_UNAUTHORIZED, CapabilityInvocationContext,
+    CapabilityInvocationRequest, CapabilityInvoker, CapabilityRequirement,
+    ComponentExecutionPolicy, ConnectorError, ConnectorErrorKind, ConnectorOperatorDefinition,
+    ConnectorPackage, ConnectorPackageManifest, ConnectorServices, EGRESS_DENIED,
+    EGRESS_UNAVAILABLE, ExecutionMode, Invocation, OperatorDescriptor, OperatorError,
+    OperatorHandler, OperatorOutput, StaticConnectorPackage, VerifiedPluginInstall,
+    capability_schema_digests,
 };
 use serde_json::Value;
 use thiserror::Error;
@@ -34,6 +39,17 @@ use crate::plugin_host::{
     PluginLifecycleStatus, PluginProcessSupervisor, PluginSecurityMode, SidecarTrust,
     SupervisorConfig, SupervisorError,
 };
+
+/// Failures that the Host itself reports to a connector through the capability callback.
+const HOST_CAPABILITY_ERROR_CODES: [&str; 7] = [
+    CAPABILITY_INVALID,
+    CAPABILITY_MISSING,
+    CAPABILITY_PROVIDER_FAILED,
+    CAPABILITY_SCHEMA_INCOMPATIBLE,
+    CAPABILITY_UNAUTHORIZED,
+    EGRESS_DENIED,
+    EGRESS_UNAVAILABLE,
+];
 
 #[derive(Debug, Error)]
 pub enum PluginActivationError {
@@ -204,7 +220,93 @@ pub struct ActivatedPluginSet {
     packages: Vec<(VerifiedInstalledPlugin, StaticConnectorPackage)>,
 }
 
+/// Failure to start the components of a project.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum ComponentActivationError {
+    #[error(transparent)]
+    Preparation(#[from] PluginError),
+    #[error(transparent)]
+    Activation(#[from] PluginActivationError),
+    #[error("component activation startup deadline exceeded")]
+    DeadlineExceeded,
+    #[error("component preparation task failed")]
+    Interrupted,
+}
+
+impl TryFrom<PreparedComponent> for PluginActivationSpec {
+    type Error = PluginActivationError;
+
+    fn try_from(component: PreparedComponent) -> Result<Self, Self::Error> {
+        match component {
+            PreparedComponent::Native(component) => {
+                let (installed, executable, receipt) = (*component).into_parts();
+                let manifest = installed.manifest().clone();
+                Self::verified_native(installed, executable, receipt, manifest)
+            }
+            PreparedComponent::Wasm(component) => {
+                let (
+                    installed,
+                    component_path,
+                    component_receipt,
+                    runner,
+                    runner_receipt,
+                    runner_metadata_json,
+                ) = (*component).into_parts();
+                let manifest = installed.manifest().clone();
+                Self::verified_wasm(
+                    installed,
+                    component_path,
+                    component_receipt,
+                    runner,
+                    runner_receipt,
+                    runner_metadata_json,
+                    manifest,
+                )
+            }
+        }
+    }
+}
+
 impl ActivatedPluginSet {
+    /// Verifies and starts the locked packages of a component project.
+    ///
+    /// Returns `None` when the options name no project or the project selects no package.
+    pub async fn start_components(
+        options: &ComponentBootstrapOptions,
+        deadline: TimeInstant,
+    ) -> Result<Option<Self>, ComponentActivationError> {
+        let preparation_deadline = deadline.into_std();
+        let options = options.clone();
+        let preparation =
+            TaskSpawnBlocking(move || options.prepare_components_until(preparation_deadline));
+        let prepared = TimeTimeoutAt(deadline, preparation)
+            .await
+            .map_err(|_| ComponentActivationError::DeadlineExceeded)?
+            .map_err(|_| ComponentActivationError::Interrupted)??;
+        if prepared.is_empty() {
+            return Ok(None);
+        }
+        let specs = prepared
+            .into_iter()
+            .map(PluginActivationSpec::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Some(
+            PluginActivation::start_until(specs, PluginSecurityMode::EnforceSha256, deadline)
+                .await?,
+        ))
+    }
+
+    /// The verified connector packages, in activation order.
+    pub fn packages(&self) -> impl Iterator<Item = &ConnectorPackageManifest> {
+        self.packages.iter().map(|(_, package)| package.manifest())
+    }
+
+    /// The owner of the started processes.
+    pub fn supervisor(&self) -> &Arc<PluginProcessSupervisor> {
+        &self.supervisor
+    }
+
     /// Returns all validated connector factories and the supervisor that owns their processes.
     pub fn into_parts(
         self,
@@ -755,10 +857,15 @@ struct ActivationCapabilityProvider {
 }
 
 impl ActivationCapabilityProvider {
+    /// Resolves the operation and digests that the provider declares for a capability.
+    ///
+    /// The operation of a callback names the transport action, so it only identifies the provider
+    /// operation when the provider publishes no descriptor.
     fn capability_contract(
         invoker: &dyn CapabilityInvoker,
         capability: &str,
-    ) -> Result<(String, String, String), tonic::Status> {
+        transport_operation: &str,
+    ) -> Result<(String, String, String, String), tonic::Status> {
         if let Some(descriptor) = invoker
             .capability_descriptor(capability)
             .filter(|descriptor| descriptor.name == capability)
@@ -767,6 +874,7 @@ impl ActivationCapabilityProvider {
                 tonic::Status::failed_precondition("capability descriptor is invalid")
             })?;
             return Ok((
+                descriptor.operation.clone(),
                 descriptor.request_schema_digest.clone(),
                 descriptor.response_schema_digest.clone(),
                 descriptor.digest.clone(),
@@ -777,6 +885,7 @@ impl ActivationCapabilityProvider {
                 tonic::Status::failed_precondition("capability schema digest is unavailable")
             })?;
         Ok((
+            transport_operation.to_owned(),
             request_digest.to_owned(),
             response_digest.to_owned(),
             String::new(),
@@ -797,8 +906,12 @@ impl HostCapabilityProvider for ActivationCapabilityProvider {
         let services = &context.services;
         let input = serde_json::from_slice(&request.payload)
             .map_err(|_| tonic::Status::invalid_argument("capability input is invalid"))?;
-        let (request_schema_digest, response_schema_digest, descriptor_digest) =
-            Self::capability_contract(services.capabilities.as_ref(), &request.capability)?;
+        let (operation, request_schema_digest, response_schema_digest, descriptor_digest) =
+            Self::capability_contract(
+                services.capabilities.as_ref(),
+                &request.capability,
+                &request.operation,
+            )?;
         let metadata = context
             .organization_id
             .as_ref()
@@ -822,7 +935,7 @@ impl HostCapabilityProvider for ActivationCapabilityProvider {
         };
         let capability_request = CapabilityInvocationRequest {
             capability: request.capability,
-            operation: request.operation.clone(),
+            operation,
             descriptor_digest,
             request_schema_digest,
             response_schema_digest,
@@ -1017,7 +1130,8 @@ impl RemoteOperatorHandler {
         }
         if let Some(payload) = response.fail
             && let Ok(error) = serde_json::from_slice::<OperatorError>(&payload)
-            && descriptor.error_codes.contains(&error.code)
+            && (descriptor.error_codes.contains(&error.code)
+                || HOST_CAPABILITY_ERROR_CODES.contains(&error.code.as_str()))
             && !error.code.trim().is_empty()
         {
             let mut sanitized =
@@ -1068,7 +1182,7 @@ mod tests {
     use async_trait::async_trait;
     use flektor_plugin_sdk::{
         CapabilityDescriptor, CapabilityInvoker, CapabilitySecretMode, ConnectorErrorKind,
-        OperatorDescriptor, OperatorError,
+        EGRESS_DENIED, OperatorDescriptor, OperatorError,
     };
     use serde_json::Value;
     use std::collections::BTreeSet;
@@ -1114,11 +1228,11 @@ mod tests {
     }
 
     #[test]
-    fn custom_capability_uses_its_declared_schema_digests() {
+    fn custom_capability_uses_its_declared_operation_and_schema_digests() {
         // Arrange
         let descriptor = CapabilityDescriptor {
             name: "flektor.custom.action.v1".into(),
-            operation: "invoke".into(),
+            operation: "custom.action".into(),
             descriptor_version: "1.0.0".into(),
             label: "Custom action".into(),
             description: "Test capability".into(),
@@ -1143,11 +1257,16 @@ mod tests {
         let invoker = CustomCapabilityInvoker(descriptor.clone());
 
         // Act
-        let (request_digest, response_digest, descriptor_digest) =
-            ActivationCapabilityProvider::capability_contract(&invoker, "flektor.custom.action.v1")
-                .expect("custom capability contract");
+        let (operation, request_digest, response_digest, descriptor_digest) =
+            ActivationCapabilityProvider::capability_contract(
+                &invoker,
+                "flektor.custom.action.v1",
+                "invoke",
+            )
+            .expect("custom capability contract");
 
         // Assert
+        assert_eq!(operation, descriptor.operation);
         assert_eq!(request_digest, descriptor.request_schema_digest);
         assert_eq!(response_digest, descriptor.response_schema_digest);
         assert_eq!(descriptor_digest, descriptor.digest);
@@ -1199,5 +1318,25 @@ mod tests {
         assert_eq!(error.retry_after_seconds, Some(3));
         assert_eq!(error.message, "external connector invocation failed");
         assert!(!error.to_string().contains("secret endpoint"));
+    }
+
+    #[test]
+    fn remote_operator_keeps_the_code_of_a_failure_reported_by_the_host() {
+        // Arrange
+        let response = ExecuteNodeResponse {
+            fail: Some(
+                serde_json::to_vec(&OperatorError::new(EGRESS_DENIED, "secret endpoint"))
+                    .expect("failure should encode"),
+            ),
+            ..ExecuteNodeResponse::default()
+        };
+
+        // Act
+        let error = RemoteOperatorHandler::output(response, &OperatorDescriptor::default())
+            .expect_err("remote fail event should remain an operator error");
+
+        // Assert
+        assert_eq!(error.code, EGRESS_DENIED);
+        assert_eq!(error.message, "external connector invocation failed");
     }
 }

@@ -53,7 +53,7 @@ use flektor_host::host::{HostBuilder, StderrLogSink};
     not(target_arch = "wasm32")
 ))]
 use flektor_host::plugin_host::{
-    PluginInstanceIdentity, PluginLifecycleStatus, PluginProcessSupervisor,
+    ActivatedPluginSet, PluginInstanceIdentity, PluginLifecycleStatus, PluginProcessSupervisor,
 };
 #[cfg(all(
     feature = "protocol",
@@ -130,6 +130,15 @@ use flektor_contracts::port_bridge;
 #[cfg(feature = "protocol")]
 use flektor_host::protocol_impl::RemoteOperatorClient;
 use flektor_runtime::execution::SystemClock;
+
+/// Services that the Host resolves from its own ports.
+#[cfg(all(
+    feature = "protocol",
+    feature = "plugin-host",
+    feature = "plugin-manager",
+    not(target_arch = "wasm32")
+))]
+const HOST_OWNED_SERVICES: [&str; 4] = ["secrets", "artifacts", "telemetry", "state_store"];
 #[cfg(feature = "protocol")]
 struct RemoteAssetBridgeLifecycle {
     transport: Arc<dyn PortBridgeTransport>,
@@ -194,6 +203,13 @@ pub struct RuntimeBuilder {
         not(target_arch = "wasm32")
     ))]
     verified_plugin_connectors: Vec<(VerifiedInstalledPlugin, Box<dyn ConnectorPackage>)>,
+    #[cfg(all(
+        feature = "protocol",
+        feature = "plugin-host",
+        feature = "plugin-manager",
+        not(target_arch = "wasm32")
+    ))]
+    activated_providers: Vec<Arc<dyn CapabilityProvider>>,
     #[cfg(all(
         feature = "protocol",
         feature = "plugin-host",
@@ -265,6 +281,13 @@ impl RuntimeBuilder {
                 not(target_arch = "wasm32")
             ))]
             verified_plugin_connectors: Vec::new(),
+            #[cfg(all(
+                feature = "protocol",
+                feature = "plugin-host",
+                feature = "plugin-manager",
+                not(target_arch = "wasm32")
+            ))]
+            activated_providers: Vec::new(),
             #[cfg(all(
                 feature = "protocol",
                 feature = "plugin-host",
@@ -422,28 +445,27 @@ impl RuntimeBuilder {
         self
     }
 
+    /// Installs the packages that a component project started and the providers that the Host
+    /// offers them. The runtime owns their processes from here on.
     #[cfg(all(
         feature = "protocol",
         feature = "plugin-host",
         feature = "plugin-manager",
         not(target_arch = "wasm32")
     ))]
-    pub(crate) fn install_verified_plugin_connector(
+    #[must_use]
+    pub fn with_activated_plugins(
         mut self,
-        installed: VerifiedInstalledPlugin,
-        package: Box<dyn ConnectorPackage>,
+        plugins: ActivatedPluginSet,
+        providers: Vec<Arc<dyn CapabilityProvider>>,
     ) -> Self {
-        self.verified_plugin_connectors.push((installed, package));
-        self
-    }
-
-    #[cfg(all(
-        feature = "protocol",
-        feature = "plugin-host",
-        feature = "plugin-manager",
-        not(target_arch = "wasm32")
-    ))]
-    pub(crate) fn plugin_supervisor(mut self, supervisor: Arc<PluginProcessSupervisor>) -> Self {
+        let (packages, supervisor) = plugins.into_parts();
+        self.verified_plugin_connectors.extend(
+            packages
+                .into_iter()
+                .map(|(installed, package)| (installed, Box::new(package) as _)),
+        );
+        self.activated_providers.extend(providers);
         self.plugin_status_provider = Some(Arc::new(SupervisorPluginStatusProvider {
             identities: supervisor.instance_identities(),
             supervisor: Arc::clone(&supervisor),
@@ -451,6 +473,85 @@ impl RuntimeBuilder {
         self.resources
             .push(Arc::new(PluginSupervisorResource { supervisor }));
         self
+    }
+
+    /// Binds the capabilities of the activated packages and resolves their external services.
+    ///
+    /// A sidecar reaches such a service only through its declared capabilities, so the service is
+    /// available exactly when the Host provides all of them.
+    #[cfg(all(
+        feature = "protocol",
+        feature = "plugin-host",
+        feature = "plugin-manager",
+        not(target_arch = "wasm32")
+    ))]
+    fn bind_activated_services(
+        &mut self,
+        runtime_config: &Arc<RuntimeConfigManager>,
+    ) -> Result<(), CoreError> {
+        let mut provided = self
+            .capabilities
+            .iter()
+            .map(|binding| binding.capability().to_owned())
+            .collect::<BTreeSet<_>>();
+        let limits = ConnectorLimitPolicy::new(Arc::clone(runtime_config));
+        for (_, package) in &self.verified_plugin_connectors {
+            for requirement in &package.manifest().capability_requirements {
+                if provided.contains(&requirement.name) {
+                    continue;
+                }
+                let binding = connector_profile::bind_requirement(
+                    requirement,
+                    &self.activated_providers,
+                    self.egress_authorizer.is_some(),
+                    &limits,
+                )
+                .map_err(connector_profile::startup_error)?;
+                if let Some(binding) = binding {
+                    provided.insert(requirement.name.clone());
+                    self.capabilities.push(binding);
+                }
+            }
+        }
+        let mut services = BTreeSet::new();
+        for (_, package) in &self.verified_plugin_connectors {
+            let manifest = package.manifest();
+            if manifest.capability_requirements.is_empty() {
+                continue;
+            }
+            let missing = manifest
+                .capability_requirements
+                .iter()
+                .map(|requirement| requirement.name.as_str())
+                .filter(|name| !provided.contains(*name))
+                .collect::<Vec<_>>();
+            for service in &manifest.required_services {
+                if HOST_OWNED_SERVICES.contains(&service.as_str())
+                    || self
+                        .connector_services
+                        .iter()
+                        .any(|(name, _)| name == service)
+                {
+                    continue;
+                }
+                if !missing.is_empty() {
+                    return Err(CoreError::CapabilityUnavailable {
+                        capability: format!(
+                            "{} for package {}: this Host has no provider for them",
+                            missing.join(", "),
+                            manifest.package_id
+                        ),
+                    });
+                }
+                services.insert(service.clone());
+            }
+        }
+        self.connector_services.extend(
+            services
+                .into_iter()
+                .map(|name| (name, Arc::new(()) as Arc<dyn Any + Send + Sync>)),
+        );
+        Ok(())
     }
 
     #[cfg(feature = "runtime")]
@@ -760,6 +861,13 @@ impl RuntimeBuilder {
             self.capabilities = profile_bindings.capabilities;
             self.unavailable_optional_capabilities = profile_bindings.unavailable_optional;
         }
+        #[cfg(all(
+            feature = "protocol",
+            feature = "plugin-host",
+            feature = "plugin-manager",
+            not(target_arch = "wasm32")
+        ))]
+        self.bind_activated_services(&runtime_config)?;
         if self.worker_activation_port.is_some()
             && self
                 .in_process_adapters

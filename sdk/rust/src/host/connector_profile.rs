@@ -1,4 +1,11 @@
 use crate::host::connector_limits::ConnectorLimitPolicy;
+#[cfg(all(
+    feature = "protocol",
+    feature = "plugin-host",
+    feature = "plugin-manager",
+    not(target_arch = "wasm32")
+))]
+use crate::plugins::api::CapabilityRequirement;
 use crate::plugins::api::{
     CAPABILITY_INVALID, CAPABILITY_MISSING, CAPABILITY_PROVIDER_FAILED,
     CAPABILITY_SCHEMA_INCOMPATIBLE, CAPABILITY_UNAUTHORIZED, CapabilityDescriptor,
@@ -47,6 +54,50 @@ pub fn startup_error(error: OperatorError) -> CoreError {
     )
     .with_origin("flektor.connector-profile", error.code)
     .into_error()
+}
+
+/// Binds one package requirement to the first provider that offers exactly its contract.
+#[cfg(all(
+    feature = "protocol",
+    feature = "plugin-host",
+    feature = "plugin-manager",
+    not(target_arch = "wasm32")
+))]
+pub(crate) fn bind_requirement(
+    requirement: &CapabilityRequirement,
+    providers: &[Arc<dyn CapabilityProvider>],
+    host_egress_configured: bool,
+    limits: &ConnectorLimitPolicy,
+) -> Result<Option<CapabilityBinding>, OperatorError> {
+    let Some((provider, descriptor)) = providers.iter().find_map(|provider| {
+        let descriptor = provider.catalog().capability(&requirement.name)?;
+        Some((provider, descriptor))
+    }) else {
+        return Ok(None);
+    };
+    if descriptor.request_schema_digest != requirement.request_schema_digest
+        || descriptor.response_schema_digest != requirement.response_schema_digest
+    {
+        return Err(OperatorError::capability_schema_incompatible(
+            &requirement.name,
+        ));
+    }
+    if descriptor.egress && !host_egress_configured {
+        return Err(OperatorError::new(
+            EGRESS_DENIED,
+            "connector package requires host-authorized egress",
+        ));
+    }
+    CapabilityBinding::with_schema_digests(
+        &requirement.name,
+        &requirement.request_schema_digest,
+        &requirement.response_schema_digest,
+        Arc::new(HealthyProvider {
+            provider: Arc::clone(provider),
+            limits: Some(limits.clone()),
+        }),
+    )
+    .map(Some)
 }
 
 pub(crate) async fn bind_profile(

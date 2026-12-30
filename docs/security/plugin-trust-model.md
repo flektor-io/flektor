@@ -33,7 +33,13 @@ configuration cannot assert verified trust in production mode.
 
 On `TrustedOnly` platforms, a consent record contains a no-isolation disclosure for its target
 platform. A persisted consent without that disclosure is not reused for a sidecar installation on
-`TrustedOnly`. Permission-hash acceptance alone does not replace the interactive acknowledgement.
+`TrustedOnly`. Permission-hash acceptance alone does not replace the interactive acknowledgement. On
+macOS and Windows, `flektorctl components prepare` therefore asks for confirmation in a terminal
+when the target is the local platform. Without a terminal it stops with
+`COMPONENT_CONSENT_REQUIRED`. The answer is stored for later runs on that machine.
+
+Selecting a bundled connector by name grants the permissions that the connector declares. It does
+not grant network access: the Host still denies every origin outside `egressOrigins`.
 
 For first-party connectors, consent scope is declared by `consentPermissions` in
 `contracts/1.0.0/first-party-connector-catalog.json` and copied into the signed publication catalog.

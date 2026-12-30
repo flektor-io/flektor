@@ -7,6 +7,10 @@
 //! UTF-8; calls are thread-safe at the handle boundary; `stop` is idempotent. Rust panics are
 //! contained at every exported entry point and become a non-zero status plus an error buffer.
 
+#[cfg(feature = "service")]
+use crate::bundled_connectors::BundledConnector;
+#[cfg(feature = "service")]
+use crate::connector_profile::FirstPartyProviders;
 #[cfg(feature = "graph-code")]
 use async_trait::async_trait;
 use chrono::Utc;
@@ -19,6 +23,8 @@ use flektor_contracts::ports::{
     WorkerActivationPort, WorkerActivationResult,
 };
 use flektor_contracts::ports::{AdminRole, EgressAuthorizer, EgressPolicyControlPort, ScopeGrant};
+#[cfg(feature = "components")]
+use flektor_host::plugin_host::ActivatedPluginSet;
 use flektor_host::plugin_manager::ComponentBootstrapOptions;
 #[cfg(feature = "graph-code")]
 use flektor_host::protocol_impl::WorkerActivationBroker;
@@ -65,6 +71,7 @@ use tikv_jemallocator::Jemalloc;
 use tokio::runtime::Builder;
 use tokio::runtime::Handle as TokioRuntimeHandle;
 use tokio::sync::{oneshot, watch};
+use tokio::time::Instant as TokioInstant;
 #[cfg(feature = "service")]
 use tokio::time::timeout;
 
@@ -77,6 +84,8 @@ pub const FLEKTOR_LOOPBACK_HOST_ABI_VERSION: u32 = 2;
 pub const FLEKTOR_LOOPBACK_HOST_ABI_MINOR: u32 = 4;
 pub const FLEKTOR_CORE_BRIDGE_ID: &str = "flektor.core-bridge";
 mod admin;
+#[cfg(feature = "service")]
+mod bundled_connectors;
 mod config;
 #[cfg(feature = "conformance")]
 pub mod conformance;
@@ -219,6 +228,13 @@ struct LoopbackOptions {
     /// evolve their typed HostOptions without adding a second native entry point.
     #[serde(default)]
     host_config: Option<Value>,
+    /// Connectors that ship inside this Host and that the application selected by name.
+    #[cfg(feature = "service")]
+    #[serde(default)]
+    bundled_connectors: Vec<BundledConnector>,
+    #[cfg(not(feature = "service"))]
+    #[serde(default)]
+    bundled_connectors: Vec<Value>,
     #[serde(default)]
     port_bridge_endpoint: Option<String>,
     #[serde(default)]
@@ -305,6 +321,7 @@ fn start_thread(options: LoopbackOptions) -> Result<ReadyHost, (i32, String)> {
             .startup_timeout_ms
             .unwrap_or(DEFAULT_STARTUP_TIMEOUT_MS),
     );
+    let startup_deadline = TokioInstant::now() + timeout;
     let error_tx = ready_tx.clone();
     let startup_options = options;
     let thread = thread::Builder::new()
@@ -330,7 +347,8 @@ fn start_thread(options: LoopbackOptions) -> Result<ReadyHost, (i32, String)> {
                             transport_limits,
                             admin_options,
                             egress_control,
-                        ) = build_control(&startup_options, token.clone()).await?;
+                        ) = build_control(&startup_options, token.clone(), startup_deadline)
+                            .await?;
                         let mut server = HostServer::from_embedded_control(control, token.clone())
                             .map_err(|error| error.to_string())?
                             .with_options(server_options)
@@ -491,6 +509,7 @@ pub(crate) fn cancel_startup(id: &str) -> Result<(), (i32, String)> {
 async fn build_control(
     options: &LoopbackOptions,
     token: String,
+    startup_deadline: TokioInstant,
 ) -> Result<
     (
         Arc<EmbeddedControlHost>,
@@ -661,6 +680,24 @@ async fn build_control(
                 capability: "conformance profile".into(),
             }));
         }
+    }
+    // Startup owns these processes: when it fails, dropping the Host runtime ends them.
+    #[cfg(feature = "components")]
+    if let Some(plugins) =
+        ActivatedPluginSet::start_components(&options.bootstrap, startup_deadline)
+            .await
+            .map_err(|error| error.to_string())?
+    {
+        #[cfg(feature = "service")]
+        let providers = FirstPartyProviders {
+            secrets: Some(Arc::new(EnvSecretHandles::default())),
+            egress: Some(Arc::clone(&authorizer) as _),
+        }
+        .for_activated(&plugins)
+        .map_err(profile_startup_error)?;
+        #[cfg(not(feature = "service"))]
+        let providers = Vec::new();
+        builder = builder.with_activated_plugins(plugins, providers);
     }
     if let Some(bridge) = bridge {
         builder = RemoteBridgeEndpoint {

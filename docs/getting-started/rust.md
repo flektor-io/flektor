@@ -1,11 +1,10 @@
 # Get started with Rust
 
-Use this guide to set up a standalone Rust project when `flektor-sdk` is listed as published in
-[release availability](../reference/release-availability.md). To run a workflow from a checkout
-and explore approval, retries, and compensation, use the
-[order fulfillment scenarios](../../examples/order-fulfillment/README.md#run-the-scenarios-from-a-checkout).
+Use this guide to set up a standalone Rust project with `flektor-sdk` from crates.io. To run a
+workflow from a checkout and explore approval, retries, and compensation, use the [order fulfillment
+scenarios](../../examples/order-fulfillment/README.md#run-the-scenarios-from-a-checkout).
 
-Nothing is published yet. Until then,
+To try a version before its publication,
 [run this guide with local candidate artifacts](#run-it-with-local-candidate-artifacts).
 
 ## Requirements and installation
@@ -64,8 +63,8 @@ The managed Host runs locally in memory and needs no database.
 
 ## Run it with local candidate artifacts
 
-Use this path until the packages are published. It was verified on Linux x64. A builder packs the
-crates from a checkout. The consumer project then needs only the packed files, the
+Use this path to try a checkout before its publication. It was verified on Linux x64. A builder
+packs the crates from a checkout. The consumer project then needs only the packed files, the
 [requirements](#requirements-and-installation) above, a C compiler and access to crates.io for the
 third-party dependencies. It needs no checkout.
 
@@ -96,14 +95,15 @@ mkdir -p vendor .cargo
 for crate in "$FLEKTOR_ARTIFACTS"/rust/*.crate; do tar -xzf "$crate" -C vendor; done
 echo '[patch.crates-io]' > .cargo/config.toml
 for name in plugin-sdk contracts core runtime host sdk; do
-  echo "flektor-$name = { path = \"vendor/flektor-$name-0.1.0\" }" >> .cargo/config.toml
+  echo "flektor-$name = { path = \"$(echo vendor/flektor-$name-[0-9]*)\" }" >> .cargo/config.toml
 done
 cargo run
 ```
 
-`Cargo.toml` stays as it is for the registry. After publication, delete `.cargo/config.toml`,
-`vendor` and `Cargo.lock`. The expected output is `{"orderId":42,"status":"processed"}` and the exit
-status is 0, which includes a clean session close.
+`Cargo.toml` stays as it is for the registry. To return to the published crates, delete
+`.cargo/config.toml`, `vendor` and `Cargo.lock`. The expected output is
+`{"orderId":42,"status":"processed"}` and the exit status is 0, which includes a clean session
+close.
 
 If this shorter path fails, run the verifier command again. It is the supported check of the same
 program.

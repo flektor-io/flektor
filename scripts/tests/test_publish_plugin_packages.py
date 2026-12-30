@@ -5,7 +5,6 @@ import json
 import sys
 import tarfile
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
 
@@ -220,8 +219,6 @@ class PublishPluginPackagesTests(unittest.TestCase):
         catalog = publish_plugin_packages.load_catalog(
             ROOT / "plugins/manager/publication-catalog.json"
         )
-        workspace = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
-        self.assertEqual(workspace["workspace"]["package"]["version"], "0.1.0")
 
         # Act
         publish_plugin_packages.validate_provider_package_versions(catalog)

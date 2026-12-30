@@ -18,8 +18,8 @@ use url::Url;
 
 use super::bootstrap::{ComponentBootstrap, PreparedComponent};
 use crate::plugin_manager::manager::{
-    ConsentPlatform, PluginAdapterServiceDescriptor, PluginConsentKey, PluginConsentStore,
-    PluginError, PluginPermissions,
+    PluginAdapterServiceDescriptor, PluginConsentKey, PluginConsentStore, PluginError,
+    PluginPermissions,
 };
 pub use crate::plugins::api::ComponentExecutionPolicy;
 
@@ -967,11 +967,11 @@ impl ComponentLock {
                 package_major,
                 permission_digest.as_str(),
             )?;
-            let local_consent = consent_store.find_component_grants(
+            let local_consent = consent_store.find_component(
                 &package.registry,
                 &consent_key,
                 &grants_digest,
-                ConsentPlatform::current(),
+                &package.target,
             )?;
             if package.consent_ref != consent_ref || local_consent.is_none() {
                 return Err(PluginError::Invalid(
@@ -2189,11 +2189,12 @@ mod tests {
         let approved_store = PluginConsentStore::new(approved_directory.path());
         for package in &lock.packages {
             let major = Version::parse(&package.version).expect("version").major;
-            let consent = PluginConsent::approved_for_component_grants(
+            let consent = PluginConsent::approved_for_component(
                 PluginConsentKey::new(package.id.clone(), major, permission_digest.clone())
                     .expect("consent key"),
                 package.registry.clone(),
                 package.grants_digest.clone(),
+                &package.target,
             )
             .expect("local consent");
             approved_store
@@ -2202,7 +2203,7 @@ mod tests {
         }
         let wrong_directory = tempdir().expect("wrong scope consent directory");
         let wrong_store = PluginConsentStore::new(wrong_directory.path());
-        let wrong_scope = PluginConsent::approved_for_component_grants(
+        let wrong_scope = PluginConsent::approved_for_component(
             PluginConsentKey::new(
                 lock.packages[0].id.clone(),
                 Version::parse(&lock.packages[0].version)
@@ -2213,6 +2214,7 @@ mod tests {
             .expect("consent key"),
             lock.packages[0].registry.clone(),
             format!("sha256:{}", "0".repeat(64)),
+            &lock.packages[0].target,
         )
         .expect("consent for another grant scope");
         wrong_store

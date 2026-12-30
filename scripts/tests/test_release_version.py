@@ -216,32 +216,6 @@ class ReleaseVersionsTests(unittest.TestCase):
         self.assertIn('-version = "1.2.3"', result.stdout)
         self.assertIn('+version = "2.0.0"', result.stdout)
 
-    def test_first_release_alias_checks_the_initial_version(self) -> None:
-        # Arrange
-        self.versions.set("0.1.0")
-        script = REPOSITORY_ROOT / "scripts/internal/release_version.py"
-
-        # Act
-        result = subprocess.run(
-            [
-                sys.executable,
-                str(script),
-                "--check",
-                "--tag",
-                "v0.1.0",
-                "--first-release",
-                "--root",
-                str(self.repository.root),
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-
-        # Assert
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Release manifests agree on 0.1.0.", result.stdout)
-
     def test_registry_rejects_a_selector_that_the_checker_does_not_implement(self) -> None:
         # Arrange
         registry = self.repository.root / "scripts/internal/release-manifests.json"
@@ -299,29 +273,49 @@ class ReleaseVersionsTests(unittest.TestCase):
         # Assert
         self.assertEqual({path: path.read_bytes() for path in paths}, before)
 
-    def test_first_release_requires_zero_point_one_without_legacy_guides(self) -> None:
+    def test_set_moves_the_runtime_pins_and_the_native_inventories(self) -> None:
         # Arrange
-        current_errors = self.versions.check(first_release=True)
-        self.versions.set("0.1.0")
-        initial_version_errors = self.versions.check(first_release=True)
-        self.versions.set("0.2.0")
+        root = self.repository.root
+        package = root / "sdk/typescript/packages/sdk/package.json"
+        contents = json.loads(package.read_text(encoding="utf-8"))
+        contents["optionalDependencies"] = {"@flektor-io/runtime-darwin-arm64": "1.2.3"}
+        package.write_text(json.dumps(contents, indent=2), encoding="utf-8")
+        support = root / "sdk/metadata/inventory/native-host-support.json"
+        support.parent.mkdir(parents=True, exist_ok=True)
+        support.write_text(json.dumps({"sdkVersion": "1.2.3", "targets": []}), encoding="utf-8")
+        catalog = root / "plugins/manager/publication-catalog.json"
+        catalog.parent.mkdir(parents=True, exist_ok=True)
+        catalog.write_text(json.dumps({"packages": [{"version": "1.2.3"}, {"version": "0.9.0"}]}), encoding="utf-8")
 
         # Act
-        wrong_first_version_errors = self.versions.check(first_release=True)
-        changelog_path = self.repository.root / "CHANGELOG.md"
-        changelog_path.write_text(
-            "# Changelog\n\n## 0.2.0\n\nNo migration link.\n",
-            encoding="utf-8",
-        )
-        release_notes = ReleaseNotesBuilder(self.repository.root).render("0.2.0")
+        self.versions.set("1.2.4")
 
         # Assert
-        self.assertTrue(any("must use version 0.1.0" in error for error in current_errors))
-        self.assertEqual(initial_version_errors, [])
-        self.assertTrue(
-            any("must use version 0.1.0" in error for error in wrong_first_version_errors)
-        )
-        self.assertNotIn("migration guide", release_notes.lower())
+        pins = json.loads(package.read_text(encoding="utf-8"))["optionalDependencies"]
+        versions = [entry["version"] for entry in json.loads(catalog.read_text(encoding="utf-8"))["packages"]]
+        self.assertEqual(pins, {"@flektor-io/runtime-darwin-arm64": "1.2.4"})
+        self.assertEqual(json.loads(support.read_text(encoding="utf-8"))["sdkVersion"], "1.2.4")
+        self.assertEqual(versions, ["1.2.4", "0.9.0"])
+        self.assertEqual(self.versions.check(), [])
+
+    def test_check_reports_a_stale_runtime_pin_and_a_stale_native_inventory(self) -> None:
+        # Arrange
+        root = self.repository.root
+        package = root / "sdk/typescript/packages/sdk/package.json"
+        contents = json.loads(package.read_text(encoding="utf-8"))
+        contents["optionalDependencies"] = {"@flektor-io/runtime-darwin-arm64": "1.2.2"}
+        package.write_text(json.dumps(contents, indent=2), encoding="utf-8")
+        support = root / "sdk/metadata/inventory/native-host-support.json"
+        support.parent.mkdir(parents=True, exist_ok=True)
+        support.write_text(json.dumps({"sdkVersion": "1.2.2", "targets": []}), encoding="utf-8")
+
+        # Act
+        errors = self.versions.check()
+
+        # Assert
+        self.assertEqual(len(errors), 2)
+        self.assertIn("@flektor-io/runtime-darwin-arm64 uses 1.2.2; expected 1.2.3", errors[0])
+        self.assertIn("sdkVersion uses 1.2.2; expected 1.2.3", errors[1])
 
     def test_manifest_list_covers_every_published_product_and_paths_exist(self) -> None:
         # Arrange

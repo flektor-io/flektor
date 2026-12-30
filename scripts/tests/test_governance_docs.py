@@ -77,7 +77,8 @@ class GovernanceDocumentationTests(unittest.TestCase):
         self.assertTrue((ROOT / ".github/WORKFLOWS.md").is_file())
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertLess(readme.index("Bun"), readme.index("Node.js"))
-        self.assertIn("Pre-release", readme)
+        self.assertIn("npm install @flektor-io/sdk", readme)
+        self.assertIn("cargo add flektor-sdk", readme)
 
     def test_release_requires_fallback_even_when_github_is_configured(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

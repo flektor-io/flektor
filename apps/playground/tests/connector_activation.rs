@@ -20,10 +20,12 @@ use zstd::stream::encode_all as StreamEncodeAll;
 
 use async_trait::async_trait;
 use chrono::{Duration as ChronoDuration, Utc};
+use flektor_contracts::ports::{ScopeGrant, SwappableEgressAuthorizer};
+use flektor_host::embedded_host::ScopedControlCredential;
 use flektor_host::host::HostBuilder;
 use flektor_host::plugin_host::{
-    PluginActivation, PluginActivationSpec, PluginLifecycleStatus, PluginProcessSupervisor,
-    PluginSecurityMode,
+    ActivatedPluginSet, PluginActivation, PluginActivationSpec, PluginLifecycleStatus,
+    PluginProcessSupervisor, PluginSecurityMode,
 };
 use flektor_host::plugin_manager::{
     ConsentDisclosure, NativePluginPackageInput, PluginArtifact, PluginArtifactLane,
@@ -32,22 +34,29 @@ use flektor_host::plugin_manager::{
     PluginPermissions, PluginProvenance, PluginTrustStore, PluginVersionRef, RootStatus, TrustRoot,
     VerifiedPluginIndex,
 };
+use flektor_host::remote_definition::SystemEgressResolver;
 use flektor_hosting_testkit::{
     FaultBehavior, FaultyHttpServer, FixtureS3Server, S3FixtureCredentials,
 };
 use flektor_plugin_sdk::{
-    CapabilityInvocationRequest, CapabilityInvoker, ComponentExecutionPolicy, ConnectorPackage,
-    ConnectorServices, DescriptorDigest, EffectClass, EffectDeclaration, HTTP_REQUEST_CAPABILITY,
-    Invocation, OperatorDescriptor, OperatorError, S3_TRANSFER_CAPABILITY, SecretHandleResolver,
-    StaticConnectorPackage,
+    CapabilityInvocationRequest, CapabilityInvoker, CapabilityProvider, ComponentExecutionPolicy,
+    ConnectorPackage, ConnectorServices, DescriptorDigest, EffectClass, EffectDeclaration,
+    HTTP_GRAPHQL_CAPABILITY, HTTP_REQUEST_CAPABILITY, Invocation, OperatorDescriptor,
+    OperatorError, S3_TRANSFER_CAPABILITY, SecretHandleResolver, StaticConnectorPackage,
 };
 use flektor_provider_aws_s3::AwsS3Provider;
 use flektor_provider_http::HttpProvider;
-use flektor_sdk::{EgressPolicy, OriginRule};
+use flektor_sdk::host::AdminRole;
+use flektor_sdk::host::native::HostServer;
+use flektor_sdk::runtime::RuntimeBuilder;
+use flektor_sdk::{EgressPolicy, Flektor, OriginRule, Scope};
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use tokio::sync::Mutex as AsyncMutex;
 use url::Url;
+
+static SIDECAR_TURN: AsyncMutex<()> = AsyncMutex::const_new(());
 
 const REGISTRY_ID: &str = "connector-activation-test-registry";
 const ASSET_NAME: &str = "activation-sidecar.tar.zst";
@@ -435,18 +444,24 @@ fn fixture_egress_policy(endpoint: &str) -> Result<Vec<u8>, Box<dyn ErrorError>>
     Ok(serde_json::to_vec(&policy)?)
 }
 
-async fn activate_fixture(
+async fn start_fixture(
     fixture: SignedSidecarFixture,
     cache_root: &PathPath,
-) -> Result<(StaticConnectorPackage, Arc<PluginProcessSupervisor>), Box<dyn ErrorError>> {
+) -> Result<ActivatedPluginSet, Box<dyn ErrorError>> {
     let spec = prepare_fixture(fixture, cache_root)?;
-    let activated = PluginActivation::start(
+    Ok(PluginActivation::start(
         vec![spec],
         PluginSecurityMode::EnforceSha256,
         Duration::from_secs(30),
     )
-    .await?;
-    let (packages, supervisor) = activated.into_parts();
+    .await?)
+}
+
+async fn activate_fixture(
+    fixture: SignedSidecarFixture,
+    cache_root: &PathPath,
+) -> Result<(StaticConnectorPackage, Arc<PluginProcessSupervisor>), Box<dyn ErrorError>> {
+    let (packages, supervisor) = start_fixture(fixture, cache_root).await?.into_parts();
     let (_, package) = packages
         .into_iter()
         .next()
@@ -507,6 +522,7 @@ fn activation_invocation(
 async fn verified_native_package_activates_factory_and_stops_on_host_shutdown()
 -> Result<(), Box<dyn ErrorError>> {
     // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
     let fixture = signed_sidecar_fixture();
     let temporary = tempfile::tempdir()?;
     let installer = PluginInstaller::new(temporary.path().join("installed"));
@@ -577,6 +593,7 @@ async fn verified_native_package_activates_factory_and_stops_on_host_shutdown()
 async fn activation_failure_on_second_package_rolls_back_started_processes()
 -> Result<(), Box<dyn ErrorError>> {
     // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
     let nonce = format!("{}-{}", ProcessId(), Utc::now().timestamp_micros());
     let first_package_id = format!("connector-activation.rollback.first.{nonce}");
     let second_package_id = format!("connector-activation.rollback.second.{nonce}");
@@ -618,17 +635,119 @@ async fn activation_failure_on_second_package_rolls_back_started_processes()
 }
 
 #[tokio::test]
-async fn first_party_http_and_s3_run_from_verified_sidecar_artifacts()
+async fn an_activated_http_package_runs_a_workflow_through_the_host_provider()
 -> Result<(), Box<dyn ErrorError>> {
     // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
     let temporary = tempfile::tempdir()?;
-    let http_definition = http_package();
-    let http_fixture = signed_provider_fixture(
-        &http_definition,
+    let activated = start_fixture(http_sidecar_fixture(), temporary.path()).await?;
+    let http_server = FaultyHttpServer::start(vec![(
+        "/artifact".into(),
+        FaultBehavior::Respond {
+            status: 200,
+            body: b"through the host provider".to_vec(),
+        },
+    )])
+    .await?;
+    let url = http_server.url("/artifact")?;
+    let policy = serde_json::from_slice::<EgressPolicy>(&fixture_egress_policy(&url)?)?;
+    let provider: Arc<dyn CapabilityProvider> = Arc::new(
+        HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])?
+            .into_capability_provider()?,
+    );
+    let runtime = RuntimeBuilder::new()
+        .egress_authorizer(Arc::new(SwappableEgressAuthorizer::new(
+            policy,
+            SystemEgressResolver,
+        )))
+        .with_activated_plugins(activated, vec![provider])
+        .build()
+        .await?;
+    let token = "a".repeat(64);
+    let host = HostServer::new(runtime, token.clone())?
+        .with_scope_credentials(vec![ScopedControlCredential::static_token(
+            token.clone(),
+            vec![ScopeGrant {
+                organization: "local".into(),
+                project: None,
+                environment: None,
+                role: AdminRole::WorkflowUser,
+            }],
+        )?])?
+        .start()
+        .await?;
+    let app = Flektor::connect(host.connection(Scope::new("local", "billing", "test"))).await?;
+    let registration = app
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "activated-http", "entry": ["request"]},
+            "nodes": [
+                {"id": "request", "operation": "FLEKTOR.HTTP:REQUEST", "input": {
+                    "url": url, "method": "GET", "response": {"mode": "envelope"}
+                }},
+                {"id": "end", "operation": "core.end", "input": {
+                    "status": "@node.request.output.statusCode",
+                    "body": "@node.request.output.body"
+                }}
+            ],
+            "edges": [{"from": "request", "to": "end"}]
+        }))
+        .await?;
+
+    // Act
+    let result = app.run(&registration, json!({})).await?;
+    app.close().await?;
+    host.stop().await?;
+    http_server.shutdown().await?;
+
+    // Assert
+    assert_eq!(result.error, None);
+    assert_eq!(
+        result.output,
+        Some(json!({"status": 200, "body": "through the host provider"}))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_activated_http_package_without_a_provider_names_the_package_and_capability()
+-> Result<(), Box<dyn ErrorError>> {
+    // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
+    let temporary = tempfile::tempdir()?;
+    let activated = start_fixture(http_sidecar_fixture(), temporary.path()).await?;
+
+    // Act
+    let error = RuntimeBuilder::new()
+        .with_activated_plugins(activated, Vec::new())
+        .build()
+        .await
+        .err()
+        .ok_or_else(|| IoError::other("HTTP has no provider"))?;
+
+    // Assert
+    let message = error.to_string();
+    assert!(message.contains("flektor-http"), "{message}");
+    assert!(message.contains(HTTP_REQUEST_CAPABILITY), "{message}");
+    Ok(())
+}
+
+fn http_sidecar_fixture() -> SignedSidecarFixture {
+    signed_provider_fixture(
+        &http_package(),
         PathBuf::from(env!("CARGO_BIN_EXE_connector_http_sidecar")),
         "flektor-http.tar.zst",
         &[],
-    );
+    )
+}
+
+#[tokio::test]
+async fn first_party_http_and_s3_run_from_verified_sidecar_artifacts()
+-> Result<(), Box<dyn ErrorError>> {
+    // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
+    let temporary = tempfile::tempdir()?;
+    let http_fixture = http_sidecar_fixture();
     let s3_definition = s3_package();
     let s3_fixture = signed_provider_fixture(
         &s3_definition,

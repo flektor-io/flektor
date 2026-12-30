@@ -57,6 +57,7 @@ export interface LoopbackHostOptions {
   token?: string;
   managedScope?: Scope;
   hostConfig?: JsonObject;
+  bundledConnectors?: JsonObject[];
   listener?: JsonObject;
   portBridgeEndpoint?: string;
   portBridgeToken?: string;

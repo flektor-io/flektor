@@ -20,13 +20,18 @@ use flektor_data_validation::DataValidationConnector;
 #[cfg(feature = "service")]
 use flektor_decision_table::DecisionTableConnector;
 #[cfg(feature = "service")]
+use flektor_host::plugin_host::ActivatedPluginSet;
+#[cfg(feature = "service")]
+use flektor_plugin_sdk::CapabilityProvider;
+#[cfg(feature = "service")]
 use flektor_plugin_sdk::EGRESS_UNAVAILABLE;
 use flektor_plugin_sdk::{
     CAPABILITY_INVALID, ConnectorProfile, OperatorError, SecretHandleResolver,
 };
 #[cfg(feature = "service")]
 use flektor_plugin_sdk::{
-    HTTP_GRAPHQL_CAPABILITY, HTTP_REQUEST_CAPABILITY, StaticConnectorPackage,
+    CapabilityInvokerProvider, CapabilityProviderCatalog, HTTP_GRAPHQL_CAPABILITY,
+    HTTP_REQUEST_CAPABILITY, StaticConnectorPackage,
 };
 #[cfg(feature = "service")]
 use flektor_provider_cache as cache_provider;
@@ -38,6 +43,8 @@ use flektor_provider_http as http_provider;
 use flektor_provider_http::HttpProvider;
 use flektor_sdk::host::connector_profile_startup_error;
 use flektor_sdk::runtime::RuntimeBuilder;
+#[cfg(feature = "service")]
+use serde_json::Value;
 
 #[cfg(feature = "service")]
 const HTTP_PACKAGE: &str = "flektor-http";
@@ -109,7 +116,7 @@ fn install_packages(
 }
 
 #[cfg(feature = "service")]
-fn first_party_package(
+pub(crate) fn first_party_package(
     profile: &ConnectorProfile,
     package_id: &str,
 ) -> Result<StaticConnectorPackage, CoreError> {
@@ -128,6 +135,71 @@ fn first_party_package(
     }
 }
 
+/// The secrets and the egress policy that this Host lends to its first-party providers.
+#[cfg(feature = "service")]
+#[derive(Default)]
+pub(crate) struct FirstPartyProviders {
+    pub(crate) secrets: Option<Arc<dyn SecretHandleResolver>>,
+    pub(crate) egress: Option<Arc<dyn EgressAuthorizer>>,
+}
+
+#[cfg(feature = "service")]
+impl FirstPartyProviders {
+    /// The capabilities that the provider of a package offers, when the package needs one.
+    pub(crate) fn catalog(
+        &self,
+        package_id: &str,
+    ) -> Result<Option<CapabilityProviderCatalog>, CoreError> {
+        match package_id {
+            HTTP_PACKAGE => Ok(Some(self.http(None)?.catalog().clone())),
+            CACHE_PACKAGE => RedisCacheProvider::capability_catalog()
+                .map(Some)
+                .map_err(|_| CoreError::InvalidCommand {
+                    reason: "Redis cache provider catalog is invalid".into(),
+                }),
+            _ => Ok(None),
+        }
+    }
+
+    /// The providers for the packages that a component project started.
+    pub(crate) fn for_activated(
+        &self,
+        plugins: &ActivatedPluginSet,
+    ) -> Result<Vec<Arc<dyn CapabilityProvider>>, CoreError> {
+        let needs_http = plugins.packages().any(|manifest| {
+            manifest
+                .required_services
+                .iter()
+                .any(|service| service == HTTP_SERVICE)
+        });
+        if !needs_http {
+            return Ok(Vec::new());
+        }
+        Ok(vec![Arc::new(self.http(None)?)])
+    }
+
+    fn http(&self, settings: Option<&Value>) -> Result<CapabilityInvokerProvider, CoreError> {
+        let mut provider = HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])
+            .map_err(connector_profile_startup_error)?;
+        if let Some(secrets) = &self.secrets {
+            provider = provider.with_secrets(Arc::clone(secrets));
+        }
+        if let Some(settings) = settings {
+            provider = provider
+                .configured(settings)
+                .map_err(connector_profile_startup_error)?;
+        }
+        if let Some(authorizer) = &self.egress {
+            provider = provider.with_egress_authorizer(Arc::clone(authorizer));
+        }
+        provider
+            .into_capability_provider()
+            .map_err(|_| CoreError::InvalidCommand {
+                reason: "HTTP provider catalog is invalid".into(),
+            })
+    }
+}
+
 #[cfg(feature = "service")]
 fn install_providers(
     mut builder: RuntimeBuilder,
@@ -142,24 +214,11 @@ fn install_providers(
             .any(|binding| binding.provider.id == provider_id)
     };
     if binds(HTTP_PROVIDER) {
-        let mut provider = HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])
-            .map_err(connector_profile_startup_error)?
-            .with_secrets(Arc::clone(&secrets));
-        if let Some(settings) = profile.provider_settings.get(HTTP_PACKAGE) {
-            provider = provider
-                .configured(settings)
-                .map_err(connector_profile_startup_error)?;
-        }
-        if let Some(authorizer) = &egress {
-            provider = provider.with_egress_authorizer(Arc::clone(authorizer));
-        }
-        let provider =
-            provider
-                .into_capability_provider()
-                .map_err(|_| CoreError::InvalidCommand {
-                    reason: "HTTP provider catalog is invalid".into(),
-                })?;
-        let provider = Arc::new(provider);
+        let providers = FirstPartyProviders {
+            secrets: Some(Arc::clone(&secrets)),
+            egress: egress.clone(),
+        };
+        let provider = Arc::new(providers.http(profile.provider_settings.get(HTTP_PACKAGE))?);
         builder = builder
             .with_connector_service(
                 HTTP_SERVICE,

@@ -5,10 +5,9 @@ use flektor_host::plugin_manager::{
     ComponentArtifactIdentity, ComponentCache, ComponentCacheError, ComponentConsentRequest,
     ComponentLock, ComponentLockPackage, ComponentProject, ComponentRegistry,
     ComponentRegistrySourcePolicy, ComponentResolution, ComponentResolver, ComponentTrustKey,
-    ConsentPlatform, LockedArtifactMode, PluginArtifact, PluginArtifactLane, PluginConsent,
-    PluginConsentKey, PluginConsentStore, PluginError, PluginIndexEntry, PluginInstaller,
-    PluginPackageType, PluginPermissions, PluginTrustStore, RootStatus, TrustRoot,
-    VerifiedPluginIndex,
+    LockedArtifactMode, PluginArtifact, PluginArtifactLane, PluginConsentKey, PluginConsentStore,
+    PluginError, PluginIndexEntry, PluginInstaller, PluginPackageType, PluginPermissions,
+    PluginTrustStore, RootStatus, TrustRoot, VerifiedPluginIndex,
 };
 use flektor_host::transport_impl::CONTRACT_VERSION;
 use futures::{StreamExt, TryStreamExt, stream};
@@ -18,7 +17,8 @@ use semver::{Version, VersionReq};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::env::var_os as EnvVarOs;
-use std::io::{self, IsTerminal, Write};
+use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::str::from_utf8 as StrFromUtf8;
 use std::sync::Arc;
@@ -30,6 +30,8 @@ use tokio::time::{Instant, timeout, timeout_at};
 use url::Url;
 
 use crate::operation_error::OperationError;
+use crate::session::Session;
+use crate::ui::console::{Confirmation, Console};
 
 const MAX_INDEX_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: u64 = 64 * 1024 * 1024;
@@ -401,9 +403,12 @@ impl ComponentNetwork {
     }
 }
 
-pub async fn execute(command: ComponentCommand) -> Result<Value, OperationError> {
+pub async fn execute(
+    session: &mut Session<'_, '_>,
+    command: ComponentCommand,
+) -> Result<Value, OperationError> {
     match command {
-        ComponentCommand::Prepare(args) => ComponentCommands::prepare(args).await,
+        ComponentCommand::Prepare(args) => ComponentCommands::prepare(session, args).await,
         ComponentCommand::Verify(args) => ComponentCommands::verify(args).await,
     }
 }
@@ -411,7 +416,10 @@ pub async fn execute(command: ComponentCommand) -> Result<Value, OperationError>
 struct ComponentCommands;
 
 impl ComponentCommands {
-    async fn prepare(args: ComponentPrepareArgs) -> Result<Value, OperationError> {
+    async fn prepare(
+        session: &mut Session<'_, '_>,
+        args: ComponentPrepareArgs,
+    ) -> Result<Value, OperationError> {
         if args.update && args.offline || args.targets.is_empty() || args.targets.len() > 32 {
             return Err(Self::failure());
         }
@@ -446,10 +454,11 @@ impl ComponentCommands {
             let consent_store = PluginConsentStore::new(consent_root.clone());
             let resolution =
                 Self::resolve(&project, &args.targets, indexes, &consent_store).await?;
-            Self::approve_missing_consents(
-                &resolution,
+            Self::approve_consents(
+                session.console,
+                &resolution.consent_requests,
                 &args.accepted_grants,
-                consent_root.clone(),
+                consent_store,
             )
             .await?;
             Self::write_lock_after_validation(
@@ -474,9 +483,11 @@ impl ComponentCommands {
         let consent_store = PluginConsentStore::new(consent_root.clone());
         let indexes = Self::verify_lock_indexes(&project, &lock, &cache_root).await?;
         let specs = Self::validate_lock_metadata(&project, &lock, &indexes)?;
-        Self::approve_locked_consents(
-            &project,
-            &specs,
+        let requests =
+            Self::locked_consent_requests(&project, &specs, consent_store.clone()).await?;
+        Self::approve_consents(
+            session.console,
+            &requests,
             &args.accepted_grants,
             consent_store.clone(),
         )
@@ -659,56 +670,69 @@ impl ComponentCommands {
         .await
     }
 
-    async fn approve_missing_consents(
-        resolution: &ComponentResolution,
+    /// Asks for every missing approval, then saves them together.
+    ///
+    /// The questions stay on the command's own task because the console owns standard input.
+    async fn approve_consents(
+        console: &mut Console<'_>,
+        requests: &[ComponentConsentRequest],
         accepted_grants: &[String],
-        consent_root: PathBuf,
+        consent_store: PluginConsentStore,
     ) -> Result<(), OperationError> {
-        if resolution.consent_requests.is_empty() {
-            return Ok(());
-        }
-        let requests = resolution.consent_requests.clone();
-        let accepted = accepted_grants.iter().cloned().collect::<BTreeSet<_>>();
-        Self::blocking(move || {
-            let mut approved = Vec::with_capacity(requests.len());
-            let interactive = io::stdin().is_terminal();
-            for request in &requests {
-                if accepted.contains(&request.grants_digest) {
-                    approved.push(request);
+        let mut consents = Vec::with_capacity(requests.len());
+        let mut unapproved = Vec::new();
+        for request in requests {
+            let hash_is_enough =
+                request.disclosure().is_none() && accepted_grants.contains(&request.grants_digest);
+            if !hash_is_enough {
+                // The permissions are part of the consent, so --quiet does not hide them.
+                console.raw_message(&Self::consent_summary(request));
+                if !console.terminal.interactive {
+                    unapproved.push(request);
                     continue;
                 }
-                if !interactive || !Self::confirm_grants(request)? {
-                    return Err(Self::failure());
+                let accepted = console.confirm(&Confirmation {
+                    title: "Accept this component with the permissions shown above",
+                    details: &[],
+                    typed: None,
+                })?;
+                if !accepted {
+                    return Err(OperationError::Declined);
                 }
-                approved.push(request);
             }
-            let consent_store = PluginConsentStore::new(consent_root);
-            for request in approved {
-                let consent = PluginConsent::approved_for_component_grants(
-                    request.key.clone(),
-                    request.registry.clone(),
-                    request.grants_digest.clone(),
-                )
-                .map_err(Self::plugin_error)?;
-                consent_store.save(&consent).map_err(Self::plugin_error)?;
+            consents.push(request.approve().map_err(Self::plugin_error)?);
+        }
+        if !unapproved.is_empty() {
+            return Err(OperationError::ComponentConsentRequired {
+                needs_terminal: unapproved
+                    .iter()
+                    .any(|request| request.disclosure().is_some()),
+                grants: unapproved
+                    .into_iter()
+                    .map(|request| request.grants_digest.clone())
+                    .collect(),
+            });
+        }
+        Self::blocking(move || {
+            for consent in &consents {
+                consent_store.save(consent).map_err(Self::plugin_error)?;
             }
             Ok(())
         })
         .await
     }
 
-    async fn approve_locked_consents(
+    async fn locked_consent_requests(
         project: &ComponentProject,
         specs: &[ComponentArtifactSpec],
-        accepted_grants: &[String],
         consent_store: PluginConsentStore,
-    ) -> Result<(), OperationError> {
+    ) -> Result<Vec<ComponentConsentRequest>, OperationError> {
         let project = project.clone();
         let specs = specs.to_vec();
-        let accepted = accepted_grants.iter().cloned().collect::<BTreeSet<_>>();
         Self::blocking(move || {
             let permissions = Self::project_permissions(&project);
             let permissions_hash = permissions.normalized_hash().map_err(Self::plugin_error)?;
+            let mut requests = Vec::new();
             for spec in &specs {
                 let package = &spec.package;
                 let version = Version::parse(&package.version).map_err(|_| Self::failure())?;
@@ -719,11 +743,11 @@ impl ComponentCommands {
                 )
                 .map_err(Self::plugin_error)?;
                 if consent_store
-                    .find_component_grants(
+                    .find_component(
                         &package.registry,
                         &key,
                         &package.grants_digest,
-                        ConsentPlatform::current(),
+                        &package.target,
                     )
                     .map_err(Self::plugin_error)?
                     .is_some()
@@ -744,7 +768,7 @@ impl ComponentCommands {
                     .iter()
                     .find(|artifact| artifact.asset_name == spec.asset_name)
                     .ok_or_else(Self::failure)?;
-                let request = ComponentConsentRequest {
+                requests.push(ComponentConsentRequest {
                     registry: package.registry.clone(),
                     key,
                     grants_digest: package.grants_digest.clone(),
@@ -753,35 +777,20 @@ impl ComponentCommands {
                     version: package.version.clone(),
                     target: package.target.clone(),
                     permissions: artifact.permissions.clone(),
-                };
-                if !accepted.contains(&request.grants_digest)
-                    && (!io::stdin().is_terminal() || !Self::confirm_grants(&request)?)
-                {
-                    return Err(Self::failure());
-                }
-                let consent = PluginConsent::approved_for_component_grants(
-                    request.key,
-                    request.registry,
-                    request.grants_digest,
-                )
-                .map_err(Self::plugin_error)?;
-                consent_store.save(&consent).map_err(Self::plugin_error)?;
+                });
             }
-            Ok(())
+            Ok(requests)
         })
         .await
     }
 
-    fn confirm_grants(request: &ComponentConsentRequest) -> Result<bool, OperationError> {
-        let mut stderr = io::stderr().lock();
-        writeln!(
-            stderr,
-            "Grant component {}@{} for target {}?",
-            request.package_id, request.version, request.target
-        )
-        .map_err(|_| Self::failure())?;
-        writeln!(stderr, "Normalized grants: {}", request.grants_digest)
-            .map_err(|_| Self::failure())?;
+    fn consent_summary(request: &ComponentConsentRequest) -> String {
+        let mut lines = vec![
+            format!("Component: {}@{}", request.package_id, request.version),
+            format!("Target: {}", request.target),
+            "Permissions:".to_owned(),
+        ];
+        let header = lines.len();
         for (name, values) in [
             ("network", &request.permissions.network),
             ("filesystem read", &request.permissions.filesystem_read),
@@ -790,19 +799,20 @@ impl ComponentCommands {
             ("secrets", &request.permissions.secrets),
         ] {
             if !values.is_empty() {
-                writeln!(stderr, "  {name}: {}", values.join(", ")).map_err(|_| Self::failure())?;
+                lines.push(format!("  {name}: {}", values.join(", ")));
             }
         }
         if request.permissions.subprocess {
-            writeln!(stderr, "  subprocess: enabled").map_err(|_| Self::failure())?;
+            lines.push("  subprocess: enabled".into());
         }
-        write!(stderr, "Continue? [y/N] ").map_err(|_| Self::failure())?;
-        stderr.flush().map_err(|_| Self::failure())?;
-        let mut answer = String::new();
-        io::stdin()
-            .read_line(&mut answer)
-            .map_err(|_| Self::failure())?;
-        Ok(matches!(answer.trim(), "y" | "Y" | "yes" | "YES"))
+        if lines.len() == header {
+            lines.push("  none".into());
+        }
+        lines.push(format!("Grants hash: {}", request.grants_digest));
+        if let Some(disclosure) = request.disclosure() {
+            lines.push(disclosure.statement().into());
+        }
+        lines.join("\n")
     }
 
     async fn verify_lock_indexes(
@@ -1276,28 +1286,29 @@ impl ComponentCommands {
         })
     }
 
-    fn default_cache_path() -> PathBuf {
-        EnvVarOs("XDG_CACHE_HOME")
+    fn user_directory(
+        variable: impl Fn(&'static str) -> Option<OsString>,
+        configured: &'static str,
+        default: &str,
+    ) -> PathBuf {
+        variable(configured)
             .map(PathBuf::from)
             .or_else(|| {
-                EnvVarOs("HOME")
-                    .map(PathBuf::from)
-                    .map(|home| home.join(".cache"))
+                variable("HOME")
+                    .or_else(|| variable("USERPROFILE"))
+                    .map(|home| PathBuf::from(home).join(default))
             })
             .unwrap_or_else(|| PathBuf::from(".flektor"))
+    }
+
+    fn default_cache_path() -> PathBuf {
+        Self::user_directory(EnvVarOs, "XDG_CACHE_HOME", ".cache")
             .join("flektor")
             .join("components")
     }
 
     fn default_consent_path() -> PathBuf {
-        EnvVarOs("XDG_STATE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| {
-                EnvVarOs("HOME")
-                    .map(PathBuf::from)
-                    .map(|home| home.join(".local").join("state"))
-            })
-            .unwrap_or_else(|| PathBuf::from(".flektor"))
+        Self::user_directory(EnvVarOs, "XDG_STATE_HOME", ".local/state")
             .join("flektor")
             .join("component-consent")
     }
@@ -1345,7 +1356,9 @@ mod tests {
     use ring::signature::Ed25519KeyPair as SignatureEd25519KeyPair;
     use std::collections::BTreeSet;
     use std::env::temp_dir as EnvTempDir;
+    use std::ffi::OsString;
     use std::io::ErrorKind;
+    use std::path::PathBuf;
     use std::process::id as ProcessId;
     use std::slice::from_ref as SliceFromRef;
     use std::sync::Arc;
@@ -1357,10 +1370,10 @@ mod tests {
     use flektor_contracts::tls;
     use flektor_host::plugin_manager::{
         ComponentCacheError, ComponentExecutionPolicy, ComponentLockPackage, ComponentProject,
-        ComponentSignedMetadata, ConsentPlatform, LockedArtifactMode, PluginArtifact,
-        PluginArtifactLane, PluginArtifactMode, PluginConsentKey, PluginConsentStore, PluginError,
-        PluginIndex, PluginIndexEntry, PluginPackageMetadata, PluginPackageType, PluginPermissions,
-        PluginProvenance, PluginTrustStore, RootStatus, TrustRoot, VerifiedPluginIndex,
+        ComponentSignedMetadata, LockedArtifactMode, PluginArtifact, PluginArtifactLane,
+        PluginArtifactMode, PluginConsentStore, PluginError, PluginIndex, PluginIndexEntry,
+        PluginPackageMetadata, PluginPackageType, PluginPermissions, PluginProvenance,
+        PluginTrustStore, RootStatus, TrustRoot, VerifiedPluginIndex,
     };
     use ring::signature::KeyPair;
     use serde_json::Value;
@@ -1379,6 +1392,36 @@ mod tests {
     use crate::host_error::CliExitCode;
     use crate::operation_error::OperationError;
     use crate::operations::{Cli, CliCommand};
+    use crate::ui::console::Console;
+    use crate::ui::terminal::Terminal;
+
+    #[test]
+    fn user_directory_uses_the_windows_profile_without_a_home_variable() {
+        // Arrange
+        let variable = |name| (name == "USERPROFILE").then(|| OsString::from("profile"));
+
+        // Act
+        let directory = ComponentCommands::user_directory(variable, "XDG_CACHE_HOME", ".cache");
+
+        // Assert
+        assert_eq!(directory, PathBuf::from("profile").join(".cache"));
+    }
+
+    #[test]
+    fn user_directory_prefers_the_configured_directory_and_then_home() {
+        // Arrange
+        let all = |name| Some(OsString::from(name));
+        let without_configured = |name| (name != "XDG_CACHE_HOME").then(|| OsString::from(name));
+
+        // Act
+        let configured = ComponentCommands::user_directory(all, "XDG_CACHE_HOME", ".cache");
+        let home =
+            ComponentCommands::user_directory(without_configured, "XDG_CACHE_HOME", ".cache");
+
+        // Assert
+        assert_eq!(configured, PathBuf::from("XDG_CACHE_HOME"));
+        assert_eq!(home, PathBuf::from("HOME").join(".cache"));
+    }
 
     fn fixture_network() -> ComponentNetwork {
         fixture_network_with_timeout(Duration::from_secs(30))
@@ -1637,17 +1680,21 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn prepare_records_only_the_explicit_destination_local_grants_hash() {
-        // Arrange
+    struct ConsentRun {
+        outcome: Result<(), OperationError>,
+        messages: String,
+        recorded: bool,
+    }
+
+    async fn approve_consent(
+        target: &str,
+        interactive: bool,
+        answer: &str,
+        accepted_grants: &[&str],
+    ) -> ConsentRun {
         let project = consent_test_project();
-        let spec = consent_artifact_spec();
-        let grants_digest = spec.package.grants_digest.clone();
-        let permissions_hash = PluginPermissions::default()
-            .normalized_hash()
-            .expect("normalized project permissions");
-        let key =
-            PluginConsentKey::new("demo.connector", 1, permissions_hash).expect("consent key");
+        let mut spec = consent_artifact_spec();
+        spec.package.target = target.into();
         let directory = EnvTempDir().join(format!(
             "flektor-component-consent-{}-{}",
             ProcessId(),
@@ -1655,23 +1702,113 @@ mod tests {
         ));
         fs::create_dir_all(&directory).expect("create consent store directory");
         let consent_store = PluginConsentStore::new(&directory);
-
-        // Act
-        let result = ComponentCommands::approve_locked_consents(
+        let requests = ComponentCommands::locked_consent_requests(
             &project,
-            &[spec],
-            SliceFromRef(&grants_digest),
+            SliceFromRef(&spec),
+            consent_store.clone(),
+        )
+        .await
+        .expect("missing approvals");
+        let accepted_grants = accepted_grants
+            .iter()
+            .map(|hash| match *hash {
+                "exact" => spec.package.grants_digest.clone(),
+                other => other.to_owned(),
+            })
+            .collect::<Vec<_>>();
+        let (mut out, mut messages) = (Vec::new(), Vec::new());
+        let mut input = answer.as_bytes();
+        let terminal = Terminal {
+            interactive,
+            ..Terminal::piped()
+        };
+        let mut console = Console::new(terminal, &mut out, &mut messages, &mut input);
+        let outcome = ComponentCommands::approve_consents(
+            &mut console,
+            &requests,
+            &accepted_grants,
             consent_store.clone(),
         )
         .await;
-        let consent = consent_store
-            .find_component_grants("official", &key, &grants_digest, ConsentPlatform::current())
-            .expect("read local consent");
+        let remaining =
+            ComponentCommands::locked_consent_requests(&project, &[spec], consent_store)
+                .await
+                .expect("remaining approvals");
+        fs::remove_dir_all(directory).expect("remove consent store directory");
+        assert_eq!(requests.len(), 1);
+        ConsentRun {
+            outcome,
+            messages: String::from_utf8(messages).expect("text"),
+            recorded: remaining.is_empty(),
+        }
+    }
+
+    const FOREIGN_TARGET: &str = if cfg!(target_os = "macos") {
+        "x86_64-pc-windows-msvc"
+    } else {
+        "aarch64-apple-darwin"
+    };
+
+    #[tokio::test]
+    async fn the_exact_grants_hash_approves_a_component_without_a_terminal() {
+        // Act
+        let exact = approve_consent(FOREIGN_TARGET, false, "", &["exact"]).await;
+        let other = approve_consent(FOREIGN_TARGET, false, "", &["sha256:other"]).await;
 
         // Assert
-        assert!(result.is_ok());
-        assert!(consent.is_some());
-        fs::remove_dir_all(directory).expect("remove consent store directory");
+        assert!(exact.outcome.is_ok() && exact.recorded);
+        assert!(!other.recorded);
+        let error = other.outcome.expect_err("another hash approves nothing");
+        assert_eq!(error.code(), "COMPONENT_CONSENT_REQUIRED");
+        assert!(
+            error
+                .hint()
+                .is_some_and(|hint| hint.contains("--accept-grants-hash sha256:"))
+        );
+        assert!(other.messages.contains("Component: demo.connector@"));
+    }
+
+    #[tokio::test]
+    async fn a_person_accepts_or_declines_a_component_in_the_terminal() {
+        // Act
+        let accepted = approve_consent(FOREIGN_TARGET, true, "y\n", &[]).await;
+        let declined = approve_consent(FOREIGN_TARGET, true, "\n", &[]).await;
+
+        // Assert
+        assert!(accepted.outcome.is_ok() && accepted.recorded);
+        assert!(matches!(declined.outcome, Err(OperationError::Declined)));
+        assert!(!declined.recorded);
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[tokio::test]
+    async fn a_host_without_isolation_needs_the_interactive_acknowledgement() {
+        // Arrange
+        let target = if cfg!(target_os = "macos") {
+            "aarch64-apple-darwin"
+        } else {
+            "x86_64-pc-windows-msvc"
+        };
+
+        // Act
+        let by_hash = approve_consent(target, false, "", &["exact"]).await;
+        let by_person = approve_consent(target, true, "y\n", &["exact"]).await;
+
+        // Assert
+        assert!(!by_hash.recorded);
+        assert!(matches!(
+            by_hash.outcome,
+            Err(OperationError::ComponentConsentRequired {
+                needs_terminal: true,
+                ..
+            })
+        ));
+        assert!(by_person.outcome.is_ok() && by_person.recorded);
+        assert!(
+            by_person
+                .messages
+                .contains("no resource or filesystem isolation")
+        );
     }
 
     fn artifact_spec(package_id: &str, index: Arc<VerifiedPluginIndex>) -> ComponentArtifactSpec {

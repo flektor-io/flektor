@@ -6,6 +6,6 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
-    "@flektor-io/sdk": "0.1.0"
+    "@flektor-io/sdk": "^0.1.0"
   }
 }

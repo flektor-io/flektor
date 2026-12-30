@@ -8,7 +8,7 @@
         {
           "scope": {
             "name": "flektor-sdk",
-            "version": "0.1.0"
+            "version": "<version>"
           },
           "spans": [
             {

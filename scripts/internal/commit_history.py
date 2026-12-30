@@ -101,6 +101,16 @@ class CommitHistory:
         )
         return [revision for revision in result.stdout.splitlines() if revision]
 
+    def touching(self, path: Path, revision_range: str) -> list[str]:
+        result = subprocess.run(
+            ["git", "rev-list", revision_range, "--", path.as_posix()],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return result.stdout.split()
+
     def resolve(self, revision: str) -> str:
         result = subprocess.run(
             ["git", "rev-parse", "--verify", revision],

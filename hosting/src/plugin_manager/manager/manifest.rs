@@ -177,6 +177,33 @@ impl PluginConsent {
         Ok(Self::approved_with_disclosure(key, None, registry))
     }
 
+    /// Approves the grants of one component for the target that will run it.
+    ///
+    /// The approval records the isolation disclosure of this machine when `target_triple` runs on
+    /// it. The installer requires that disclosure before it activates a native package.
+    pub fn approved_for_component(
+        key: PluginConsentKey,
+        registry: impl Into<String>,
+        component_grants_sha256: impl Into<String>,
+        target_triple: &str,
+    ) -> Result<Self, PluginError> {
+        let component_grants_sha256 = component_grants_sha256.into();
+        validate_sha256_digest(&component_grants_sha256, "component grants hash")?;
+        let mut consent = Self::approved_for_registry(key, registry)?;
+        consent.component_grants_sha256 = Some(component_grants_sha256);
+        consent.disclosure = ConsentDisclosure::for_this_host(target_triple);
+        Ok(consent)
+    }
+
+    /// Narrows an approval of the whole project to the permissions of one of its packages.
+    pub(crate) fn narrowed_to(self, key: PluginConsentKey) -> Self {
+        Self { key, ..self }
+    }
+
+    #[deprecated(
+        since = "0.1.1",
+        note = "it omits the isolation disclosure that macOS and Windows require; use `approved_for_component`"
+    )]
     pub fn approved_for_component_grants(
         key: PluginConsentKey,
         registry: impl Into<String>,
@@ -295,6 +322,16 @@ impl ConsentDisclosure {
             ConsentPlatform::Other
         };
         Some(Self::NoResourceAndFilesystemIsolation { platform })
+    }
+
+    /// The disclosure of a target that this machine can run, or none for the target of another
+    /// platform. That machine records its own approval.
+    #[must_use]
+    pub fn for_this_host(target_triple: &str) -> Option<Self> {
+        Self::for_target(target_triple).filter(|disclosure| {
+            let Self::NoResourceAndFilesystemIsolation { platform } = disclosure;
+            *platform == ConsentPlatform::current()
+        })
     }
 
     pub const fn statement(self) -> &'static str {

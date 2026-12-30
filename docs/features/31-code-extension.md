@@ -209,6 +209,10 @@ unchanged; it does not claim unbounded history or exactly-once external effects.
 
 ### Code workflow evolution and worker build pinning
 
+The SDK version in a Rust Code manifest identifies the artifact format, not the installed package.
+It stays the same across compatible releases, so an SDK update keeps the digest of a workflow and
+its running executions find their code.
+
 Every Code manifest reserves the `version` command in its digest. Rust workflows call
 `ctx.version(change_id, min_supported, max_supported).await?`; TypeScript workflows call
 `await context.version(changeId, minSupported, maxSupported)`. IDs must contain 1–128 UTF-8 bytes,

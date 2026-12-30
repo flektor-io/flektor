@@ -30,9 +30,9 @@ import {
 ```
 
 The Code extension is Extended and is imported from `@flektor-io/sdk/code`. Experimental TypeScript
-authoring tools are Incubating and live at `@flektor-io/sdk/unstable/authoring`; the separate
-`@flektor-io/authoring` package remains a pre-release compatibility alias until the first registry
-release. All SDK exports are labeled in the versioned [support inventory](../../../../contracts/1.0.0/sdk-capability-matrix.json).
+authoring tools are Incubating and live at `@flektor-io/sdk/unstable/authoring`. All SDK exports are
+labeled in the versioned [support
+inventory](../../../../contracts/1.0.0/sdk-capability-matrix.json).
 
 The `executions` family exposes `signal`, `query`, `update`, and `updateResult`; an
 `ExecutionHandle` exposes `signal`, `query`, and `update` for its execution. Signal/update receipts
@@ -160,7 +160,7 @@ The repository's managed-Host conformance test verifies PostgreSQL recovery thro
 event, closes and reopens the Host, then publishes the event and verifies the same execution
 completes. Enable it with `FLEKTOR_RUN_DURABLE_TYPESCRIPT_CONFORMANCE=1`, staged local runtime
 assets, and `FLEKTOR_DATABASE_URL` pointing to a disposable PostgreSQL database. TLS verification
-uses the configured PostgreSQL certificate settings. Flektor 0.1.0 has no SQLite backend.
+uses the configured PostgreSQL certificate settings. Flektor has no SQLite backend.
 
 The six runtime targets and published runtime floors are:
 
@@ -173,7 +173,7 @@ The six runtime targets and published runtime floors are:
 | Linux ARM64 (musl)   | musl 1.x            |
 | Windows x86-64       | Windows Server 2025 |
 
-Local Host startup on macOS Intel and Windows ARM64 is unsupported in SDK 0.1.0; remote
+Local Host startup on macOS Intel and Windows ARM64 is unsupported; remote
 `Flektor.connect` remains available on those platforms. Windows ARM64 emulation through an x64 Node
 process is not a supported configuration. The Windows x64 runtime package requires a build and
 installed-package smoke on Windows before release.
@@ -255,9 +255,53 @@ const app = await Flektor.create({
 });
 ```
 
+## Connectors
+
+The connectors `http`, `cache`, `data-validation`, and `decision-table` ship with the SDK. Select them
+by name:
+
+```ts
+const app = await Flektor.create({
+  scope: {
+    organization: 'acme',
+    project: 'billing',
+    environment: 'production',
+  },
+  connectors: ['http'],
+  egressOrigins: ['https://api.github.com'],
+});
+```
+
+A workflow can then use the operators of the connector, for example `FLEKTOR.HTTP:REQUEST`. The Host
+completes the versions and digests of the connectors that it carries. Selecting one also selects the
+`service` native profile and grants the permissions that the connector declares. Network access still
+needs `egressOrigins`: a connector that calls external services does not start without it.
+
+A connector with connection settings takes an object. Secret values stay in environment variables:
+
+```ts
+connectors: [
+  {
+    name: 'cache',
+    settings: {
+      bindings: {
+        primary: {
+          urlHandle: '@secret.REDIS_URL',
+          passwordHandle: '@secret.REDIS_PASSWORD',
+        },
+      },
+    },
+  },
+],
+```
+
+Use `connectorProfile` instead only to pin exact versions and digests in the application. The two
+options cannot be combined. The other connectors are separate signed packages: declare them in a
+[component project](#component-projects).
+
 ## Native runtime payloads and cache
 
-The default native profile is `runtime`. Choose `service` with `bootstrap: { profile: 'service' }`
+The default native profile is `runtime`. Selecting a bundled connector uses `service`. Choose it with `bootstrap: { profile: 'service' }`
 or `runtime.profile` in the component project to use in-process HTTP, Redis Cache, Data Validation,
 Decision Table, decimal expressions, and OTLP. Prepare the verified offline cache with
 `flektor runtime prepare --profile service`. The connector profile selects the providers.
@@ -328,6 +372,8 @@ Messages include the target and corrective settings but omit local cache paths.
 created before rejecting. `app.close()` is idempotent. It closes managed resources for a local
 session and only the client connection for a remote session.
 
+### Component projects
+
 `Flektor.create({ scope: { organization: 'acme', project: 'billing', environment: 'production' }, bootstrap: { project, componentCache, offline } })` passes component bootstrap
 outside `hostConfig`. `project` names an explicit component project file; the Host does not search
 parent directories. Rust validates and normalizes the project, resolves package versions from its
@@ -339,6 +385,11 @@ default `offline: false`, this can download missing verified packages during sta
 `flektorctl components prepare --project-file <project> --target <target> --bundle <bundle>` to prepare
 that state in advance. A missing first-party production trust root fails closed with a typed SDK
 error.
+
+A project lists each package by name and version; `flektorctl` records the digests in the lock file.
+The native Host provides the external service of `flektor-http`. A package that needs a service or
+capability that this Host does not provide stops the startup with an error that names the package
+and the capability.
 
 When the selected runtime has a `DraftRevisionSource`, `app.diagnostics.startNodeTestHandle(options)` returns a
 `NodeTestHandle` with its execution reference, `status()`, `cancel()`, and one-shot `result()`.

@@ -42,7 +42,8 @@ pub mod grpc {
 
 #[cfg(feature = "plugin-manager")]
 pub use activation::{
-    ActivatedPluginSet, PluginActivation, PluginActivationError, PluginActivationSpec,
+    ActivatedPluginSet, ComponentActivationError, PluginActivation, PluginActivationError,
+    PluginActivationSpec,
 };
 pub use flektor_plugin_sdk::ExecutionMode as ExtensionExecutionMode;
 pub use flektor_plugin_sdk::plugin_protocol::{

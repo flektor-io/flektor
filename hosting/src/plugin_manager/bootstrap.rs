@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::env::consts::ARCH as EnvConstsARCH;
 use std::env::consts::OS as EnvConstsOS;
 use std::env::var_os;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -13,11 +14,10 @@ use serde::Serialize;
 
 use super::cache::{ComponentCache, ComponentCacheError};
 use super::manager::{
-    COMPONENT_RUNNER_PACKAGE_ID, ConsentPlatform, PluginArtifact, PluginArtifactLane,
-    PluginArtifactMode, PluginConsentKey, PluginConsentStore, PluginDependency, PluginError,
-    PluginIndexEntry, PluginInstaller, PluginPackageManifest, PluginPackageType, PluginPermissions,
-    PluginTrustStore, PluginVersionRef, RootStatus, TrustRoot, VerifiedInstalledPlugin,
-    VerifiedPluginIndex,
+    COMPONENT_RUNNER_PACKAGE_ID, PluginArtifact, PluginArtifactLane, PluginArtifactMode,
+    PluginConsentKey, PluginConsentStore, PluginDependency, PluginError, PluginIndexEntry,
+    PluginInstaller, PluginPackageManifest, PluginPackageType, PluginPermissions, PluginTrustStore,
+    PluginVersionRef, RootStatus, TrustRoot, VerifiedInstalledPlugin, VerifiedPluginIndex,
 };
 use super::project::{
     ComponentBootstrapOptions, ComponentLock, ComponentLockPackage, ComponentProject,
@@ -307,16 +307,28 @@ impl ComponentBootstrap {
             cached.bytes(),
         )?;
         Self::check_deadline(context.deadline)?;
-        let consent_key = PluginConsentKey::for_index(entry)?;
+        // The user approves the permissions of the whole project. `validate_locked_artifact` already
+        // checked that this package stays inside them.
+        let package_key = PluginConsentKey::for_index(entry)?;
+        let project_key = PluginConsentKey::new(
+            package_key.package_id.clone(),
+            package_key.package_major,
+            context
+                .project
+                .permissions
+                .as_plugin_permissions()
+                .normalized_hash()?,
+        )?;
         let consent = context
             .consent_store
-            .find_component_grants(
+            .find_component(
                 &package.registry,
-                &consent_key,
+                &project_key,
                 &package.grants_digest,
-                ConsentPlatform::current(),
+                &package.target,
             )?
-            .ok_or_else(|| PluginError::Invalid("component consent is missing".into()))?;
+            .ok_or_else(|| PluginError::Invalid("component consent is missing".into()))?
+            .narrowed_to(package_key);
         context
             .installer
             .install_verified_indexed_tar_zst_with_trust(
@@ -715,19 +727,27 @@ impl ComponentBootstrap {
         }
     }
 
+    fn user_directory(
+        variable: impl Fn(&'static str) -> Option<OsString>,
+        configured: &'static str,
+        default: &str,
+    ) -> PathBuf {
+        variable(configured)
+            .map(PathBuf::from)
+            .or_else(|| {
+                variable("HOME")
+                    .or_else(|| variable("USERPROFILE"))
+                    .map(|home| PathBuf::from(home).join(default))
+            })
+            .unwrap_or_else(|| PathBuf::from(".flektor"))
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "The plugin manager resolves its per-user cache and consent paths from the XDG base directories."
     )]
     fn default_cache_path() -> PathBuf {
-        var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| {
-                var_os("HOME")
-                    .map(PathBuf::from)
-                    .map(|home| home.join(".cache"))
-            })
-            .unwrap_or_else(|| PathBuf::from(".flektor"))
+        Self::user_directory(var_os, "XDG_CACHE_HOME", ".cache")
             .join("flektor")
             .join("components")
     }
@@ -737,14 +757,7 @@ impl ComponentBootstrap {
         reason = "The plugin manager resolves its per-user cache and consent paths from the XDG base directories."
     )]
     fn default_consent_path() -> PathBuf {
-        var_os("XDG_STATE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| {
-                var_os("HOME")
-                    .map(PathBuf::from)
-                    .map(|home| home.join(".local").join("state"))
-            })
-            .unwrap_or_else(|| PathBuf::from(".flektor"))
+        Self::user_directory(var_os, "XDG_STATE_HOME", ".local/state")
             .join("flektor")
             .join("component-consent")
     }
@@ -790,10 +803,39 @@ mod tests {
     use chrono::{Duration as ChronoDuration, Utc};
     use flektor_plugin_sdk::ComponentExecutionPolicy;
     use std::collections::BTreeMap;
+    use std::ffi::OsString;
     use std::fs;
     use std::path::PathBuf;
     use std::time::{Duration, Instant};
     use tempfile::tempdir;
+
+    #[test]
+    fn user_directory_uses_the_windows_profile_without_a_home_variable() {
+        // Arrange
+        let variable = |name| (name == "USERPROFILE").then(|| OsString::from("profile"));
+
+        // Act
+        let directory = ComponentBootstrap::user_directory(variable, "XDG_CACHE_HOME", ".cache");
+
+        // Assert
+        assert_eq!(directory, PathBuf::from("profile").join(".cache"));
+    }
+
+    #[test]
+    fn user_directory_prefers_the_configured_directory_and_then_home() {
+        // Arrange
+        let all = |name| Some(OsString::from(name));
+        let without_configured = |name| (name != "XDG_CACHE_HOME").then(|| OsString::from(name));
+
+        // Act
+        let configured = ComponentBootstrap::user_directory(all, "XDG_CACHE_HOME", ".cache");
+        let home =
+            ComponentBootstrap::user_directory(without_configured, "XDG_CACHE_HOME", ".cache");
+
+        // Assert
+        assert_eq!(configured, PathBuf::from("XDG_CACHE_HOME"));
+        assert_eq!(home, PathBuf::from("HOME").join(".cache"));
+    }
 
     #[test]
     fn remote_adapter_declarations_do_not_require_component_lock_preparation() {

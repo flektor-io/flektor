@@ -13,8 +13,8 @@ flektorctl plugin package . --out dist
 ```
 
 - `init` creates an echo operator, its fixtures, and `flektor-plugin.json`, which declares the
-  permissions. It asks for none. It never writes into a directory that contains files. The Flektor
-  packages are not published yet, so add `--sdk-source <checkout>` to build against a local checkout.
+  permissions. It asks for none. It never writes into a directory that contains files. The project
+  uses the published Flektor crates; add `--sdk-source <checkout>` to build against a local checkout.
 - `test` starts the executable, sends each input in `fixtures/`, and compares the output or the error
   code. The report names the cases that failed, never their values.
 - `validate` compares the package identity and operator descriptors that the executable reports with

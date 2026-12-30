@@ -45,7 +45,7 @@ checking the installed files and metadata. The hidden Host builder accepts this 
 descriptors and a real package pin for planning and validation; it does not install execution
 factories or activate the plugin.
 
-The 0.1.0 release supports native sidecar package preparation through `flektorctl components prepare`
+Flektor supports native sidecar package preparation through `flektorctl components prepare`
 and offline SDK activation. Registry network resolution and the Wasm component runner remain outside
 the first release; the signed catalog omits Wasm components and `flektor.component-runner`. The opt-in Rust SDK startup path uses
 `ComponentBootstrapOptions` to re-verify locked native and Wasm packages for the selected target.
@@ -80,6 +80,11 @@ revocations still block verification. The CLI does not expose `components gc` un
 Consent remains local to the destination user and platform and is never copied into a bundle. When
 preparing an existing lock on a new machine, `--accept-grants-hash` or interactive confirmation
 records the exact signed grants in that destination's consent store before the lock is accepted.
+On macOS and Windows a component for the local target always needs the interactive confirmation,
+because the grants hash does not cover the missing isolation of those platforms.
+By default the CLI and the Host keep downloaded components in `$XDG_CACHE_HOME` or `~/.cache`, and
+accepted permissions in `$XDG_STATE_HOME` or `~/.local/state`. The home directory is `HOME`, or
+`USERPROFILE` on Windows.
 Official publication is
 `scripts/internal/publish_plugin_packages.py` and the `publish-plugins` release job; it is not an
 SDK registry upload.

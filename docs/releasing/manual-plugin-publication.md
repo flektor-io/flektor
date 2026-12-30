@@ -321,6 +321,9 @@ python3.15 scripts/internal/publish_plugin_packages.py \
   --release "$TAG" --source-revision "$SOURCE_SHA" --base-url "$BASE_URL" --for-release
 ```
 
+A complete release also keeps the records of the earlier versions, so a project that names an exact
+version still resolves.
+
 The new index keeps every record of the previous one unchanged, including the older version of the same
 provider, and adds the new version. The command refuses a version that is already published and any other
 catalog change that was not named.

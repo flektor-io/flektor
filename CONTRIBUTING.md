@@ -59,9 +59,10 @@ check is not a pass. `fast` only compiles, so it runs zero tests.
 - Open a pull request as a draft while you iterate. A draft runs the guards and the Rust checks and
   tests. Mark it ready for review to run the remaining Rust lanes and the SDK jobs. The
   `full-suite` label runs them from the next push of a draft.
-- A pull request compiles at the MSRV without running its tests, and runs the Alpine smokes only
-  when native packaging changes. A nightly run on `main` covers the rest, so read its result after a
-  merge.
+- A pull request compiles at the MSRV without running its tests, and tests the TypeScript SDK with
+  the current tool versions. The nightly run on `main` adds the MSRV tests, coverage, quickstarts,
+  artifact sizes, the Alpine smokes and the minimum tool versions. Read its result after a merge and
+  before a release. The `full-suite` label runs those jobs on the pull request.
 - A change to scripts or workflows runs the repository policy check. It selects the full suite only
   when the file defines how packages are built or validated.
 - CodeQL analyzes Rust on `main` and weekly, and the other languages on every pull request.

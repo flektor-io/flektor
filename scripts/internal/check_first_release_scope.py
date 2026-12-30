@@ -250,8 +250,6 @@ class ReleaseScopeChecker:
             "connectorSboms": len(variants),
             "productCount": len(npm) + len(cargo) + 2 * len(targets) + 2 * len(variants),
         }
-        if host["sdkVersion"] != "0.1.0":
-            self.errors.append("the first release must use SDK version 0.1.0")
         workflow_path = self.root / ".github/workflows/release.yml"
         try:
             workflow = workflow_path.read_text(encoding="utf-8")
@@ -420,9 +418,13 @@ def release_availability(root: Path, receipts: Path | None = None) -> tuple[dict
     if checker.errors or host is None:
         raise ReleaseVersionError("; ".join(checker.errors))
     report = availability_inventory(checker.inventory, host, cargo_rows(root))
-    errors = apply_receipts(report, load_receipts(receipts or root / RECEIPT_DIRECTORY))
+    recorded = load_receipts(receipts or root / RECEIPT_DIRECTORY)
+    current = VersionMapping.parts(report["candidate"])[:3]
+    earlier = [item for item in recorded if VersionMapping.parts(item["candidate"])[:3] < current]
+    errors = apply_receipts(report, [item for item in recorded if item not in earlier])
     if errors:
         raise ReleaseVersionError("; ".join(errors))
+    report["earlierReleases"] = sorted({item["candidate"] for item in earlier}, key=lambda version: VersionMapping.parts(version)[:3])
     return checker.inventory, report
 
 
@@ -436,6 +438,8 @@ def render_availability(report: dict[str, Any]) -> str:
         name = "@flektor-io/runtime-*" if row["kind"] == "npm" and row["target"] else row["name"]
         state = row["scope"] if row["availability"] == "unknown" else row["availability"]
         products.setdefault((row["kind"], name, row["version"]), {})[row["target"]] = state
+    versions = ", ".join(f"`{version}`" for version in report.get("earlierReleases", []))
+    earlier = [f"Earlier releases with receipts, not repeated below: {versions}.", ""] if versions else []
     lines = [
         "# Release availability",
         "",
@@ -447,6 +451,7 @@ def render_availability(report: dict[str, Any]) -> str:
         "components work together depends on their",
         "[compatibility ranges](versioning-policy.md#compatibility-baselines), not on these versions.",
         "",
+        *earlier,
         "`planned` means selected for the release without evidence that the artifact exists; `deferred` means",
         "selected for a later release; `excluded` means that the target is not supported. `built`,",
         "`validated`, `published`, and `withdrawn` come from a receipt. A dash means that no artifact is",
@@ -518,12 +523,8 @@ def cargo_rows(root: Path, public_tag: str | None = None) -> list[str]:
                   and entry.get("publishedPath") == relative]
         if len(owners) != 1:
             raise ReleaseVersionError(f"expected exactly one release owner for {name}")
-        if public_tag == "v0.1.0" and owners[0].get("firstRelease") is not True:
-            continue
         version = ReleaseManifest.package_version(root, relative, name)
         rows.append(f"{name}\t{relative}\t{version}")
-    if rows and len(rows) != len(PUBLIC_PACKAGES):
-        raise ReleaseVersionError("partial Cargo release scope")
     return rows
 
 

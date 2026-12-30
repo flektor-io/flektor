@@ -335,7 +335,9 @@ These defaults are in `contracts/1.0.0/limits.json`. The exact maximums are ceil
 for normal package size.
 Consent is local to the destination user and platform; bundles do not transfer approval. Preparing
 an existing lock records consent locally only after interactive confirmation or an exact
-`--accept-grants-hash` match, then verifies the lock against that local store.
+`--accept-grants-hash` match, then verifies the lock against that local store. On macOS and
+Windows, which have no process isolation, approving a component for the local target always needs
+the interactive confirmation.
 
 <a id="ejemplo-manifest-y-package-estático"></a>
 ## Example: manifest and static package

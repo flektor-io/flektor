@@ -54,6 +54,8 @@ RELEASE_WRITERS = {
     ("prepare-draft-release", "contents"),
     ("publish-audit-report", "contents"),
     ("publish-native-runtimes", "contents"),
+    ("promote-npm", "id-token"),
+    ("publish-crates", "id-token"),
     ("publish-npm", "id-token"),
     ("publish-release-assets", "contents"),
 }

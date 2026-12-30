@@ -42,7 +42,7 @@
     {
       "packageId": "flektor-http",
       "namespace": "flektor.http",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-http-provider",
@@ -95,7 +95,7 @@
     {
       "packageId": "flektor-s3",
       "namespace": "flektor.s3",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-s3-provider",
@@ -148,7 +148,7 @@
     {
       "packageId": "flektor-sql",
       "namespace": "flektor.sql",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-sql-provider",
@@ -212,7 +212,7 @@
     {
       "packageId": "flektor-shell",
       "namespace": "flektor.shell",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-shell-provider",
@@ -267,7 +267,7 @@
     {
       "packageId": "flektor-docker",
       "namespace": "flektor.docker",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-docker-provider",
@@ -330,7 +330,7 @@
     {
       "packageId": "flektor-kubernetes",
       "namespace": "flektor.kubernetes",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-kubernetes-provider",
@@ -389,7 +389,7 @@
     {
       "packageId": "flektor-ssh",
       "namespace": "flektor.ssh",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-ssh-provider",
@@ -453,7 +453,7 @@
     {
       "packageId": "flektor-python",
       "namespace": "flektor.python",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-python-provider",
@@ -503,7 +503,7 @@
     {
       "packageId": "flektor-dataframe",
       "namespace": "flektor.data",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-dataframe-provider",
@@ -553,7 +553,7 @@
     {
       "packageId": "flektor-data-validation",
       "namespace": "flektor.data",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-data-validation-provider",
@@ -601,7 +601,7 @@
     {
       "packageId": "flektor-decision-table",
       "namespace": "flektor.asset",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-decision-table-provider",
@@ -649,7 +649,7 @@
     {
       "packageId": "flektor-reconcile",
       "namespace": "flektor.reconcile",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-reconcile-provider",
@@ -695,7 +695,7 @@
     {
       "packageId": "flektor-messaging",
       "namespace": "flektor.messaging",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-messaging-provider",
@@ -757,7 +757,7 @@
     {
       "packageId": "flektor-cache",
       "namespace": "flektor.cache",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-cache-provider",
@@ -816,7 +816,7 @@
     {
       "packageId": "flektor-data-plane",
       "namespace": "flektor.data_plane",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "type": "connector",
       "license": "MIT",
       "cargoPackage": "flektor-connector-data-plane-provider",

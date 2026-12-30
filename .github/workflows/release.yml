@@ -512,12 +512,8 @@ jobs:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
       - name: Verify release versions
         run: |
-          if [[ "$RELEASE_TAG" == "v0.1.0" ]]; then
-            python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG" --first-release
-            python3 scripts/internal/check_first_release_scope.py --json
-          else
-            python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG"
-          fi
+          python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG"
+          python3 scripts/internal/check_first_release_scope.py --json
         env:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
       - name: Require a configured security contact
@@ -842,9 +838,7 @@ jobs:
           expected="$(python3 -c 'import json; d=json.load(open("plugins/manager/publication-catalog.json", encoding="utf-8")); print(sum(len(v["targets"]) for p in d["packages"] for v in p["variants"]))')"
           actual="$(find target/release-artifacts/plugins -maxdepth 1 -type f -name '*.tar.zst' | wc -l | tr -d ' ')"
           test "$actual" = "$expected"
-          if [[ "$RELEASE_TAG" == "v0.1.0" ]]; then
-            python3 scripts/internal/check_first_release_scope.py --staged target/release-artifacts
-          fi
+          python3 scripts/internal/check_first_release_scope.py --staged target/release-artifacts
       - name: Install pinned Brotli encoder
         if: inputs.confirm == 'VALIDATE'
         working-directory: ${{ runner.temp }}
@@ -1462,11 +1456,12 @@ jobs:
     needs:
       - supply-chain
       - publish-release-assets
+      - publish-crates
       - publish-npm
       - publish-native-runtimes
       - publish-plugins
       - publish-audit-report
-    if: ${{ always() && inputs.confirm == 'PUBLISH' && needs.supply-chain.result == 'success' && needs['publish-release-assets'].result == 'success' && needs['publish-npm'].result == 'success' && needs['publish-native-runtimes'].result == 'success' && needs['publish-plugins'].result == 'success' && needs['publish-audit-report'].result == 'success' }}
+    if: ${{ always() && inputs.confirm == 'PUBLISH' && needs.supply-chain.result == 'success' && needs['publish-release-assets'].result == 'success' && needs['publish-crates'].result == 'success' && needs['publish-npm'].result == 'success' && needs['publish-native-runtimes'].result == 'success' && needs['publish-plugins'].result == 'success' && needs['publish-audit-report'].result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1616,6 +1611,77 @@ jobs:
                   raise SystemExit(f"anonymous runtime hash differs from manifest: {entry['asset']}")
           PY
 
+  publish-crates:
+    name: Publish Cargo crates
+    needs: [validate, native-sdk-smokes, publish-native-runtimes, verify-validation-run]
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs.validate.result == 'success' &&
+      needs['native-sdk-smokes'].result == 'success' &&
+      needs['publish-native-runtimes'].result == 'success' &&
+      needs['verify-validation-run'].result == 'success'
+    runs-on: ubuntu-24.04
+    environment: release-publication
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-validation-${{ env.RELEASE_TAG }}
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-validation
+      - name: Verify exact validated Cargo candidate
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          python3 scripts/internal/release_candidate_digests.py verify \
+            --root target/release-artifacts \
+            --manifest target/release-validation/artifact-digests.json \
+            --release-tag "$RELEASE_TAG" \
+            --source-revision "$(git rev-parse HEAD)"
+      - name: Check crates.io publication state
+        id: cargo-check
+        run: |
+          set -euo pipefail
+          crates="$(python3 scripts/internal/release_state.py cargo-plan \
+            --artifacts target/release-artifacts/rust --tag "$RELEASE_TAG")"
+          {
+            echo 'crates<<EOF'
+            printf '%s\n' "$crates"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+      - name: Request a temporary crates.io token
+        id: crates-io-auth
+        if: steps.cargo-check.outputs.crates != ''
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish the exact validated crates
+        if: steps.cargo-check.outputs.crates != ''
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io-auth.outputs.token }}
+          CRATES: ${{ steps.cargo-check.outputs.crates }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r crate; do
+            [[ -n "$crate" ]] || continue
+            python3 scripts/internal/publish_crate_artifact.py \
+              --crate "target/release-artifacts/rust/$crate"
+          done <<< "$CRATES"
+
   publish-npm:
     name: Publish npm packages
     needs: [validate, native-sdk-smokes, publish-native-runtimes, verify-validation-run]
@@ -1663,7 +1729,7 @@ jobs:
             --release-tag "$RELEASE_TAG" \
             --source-revision "$(git rev-parse HEAD)"
       - name: Install npm with Trusted Publishing support
-        run: npm install --global npm@11.6.0
+        run: npm install --global npm@11.21.3
       - name: Check npm publication state
         id: npm-check
         run: |
@@ -2352,3 +2418,35 @@ jobs:
       - name: Deploy signed plugin index to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  promote-npm:
+    name: Point npm latest to the verified release
+    needs: finalize-release
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs['finalize-release'].result == 'success'
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+      - name: Install npm with Trusted Publishing support for tags
+        run: npm install --global npm@11.21.3
+      - name: Move latest forward
+        run: |
+          set -euo pipefail
+          packages="$(python3 scripts/internal/release_state.py npm-latest-plan)"
+          while IFS= read -r package; do
+            [[ -n "$package" ]] || continue
+            npm dist-tag add "$package" latest
+          done <<< "$packages"

@@ -206,7 +206,7 @@ class GuideTests(unittest.TestCase):
         required = (
             "stateless and PostgreSQL durable profiles",
             "PostgreSQL 16 or later",
-            "PostgreSQL is Flektor 0.1.0's only durable execution backend",
+            "PostgreSQL is Flektor's only durable execution backend",
             "../operations/data-handling.md",
         )
         present = [text in guide for text in required]

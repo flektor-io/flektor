@@ -14,6 +14,7 @@ on:
       - "**/*.rs"
       - "**/*.proto"
       - "**/*.wit"
+      - "contracts/**"
       - "docs/**"
       - "README.md"
       - "SECURITY.md"
@@ -605,7 +606,10 @@ jobs:
   coverage:
     name: Core blocking and workspace informational coverage
     needs: changes
-    if: needs.changes.outputs.ready == 'true' && needs.changes.outputs.full_suite == 'true'
+    # Stable validation runs the same tests on a pull request. The nightly run measures coverage.
+    if: >
+      needs.changes.outputs.full_suite == 'true' &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-suite'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

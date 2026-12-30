@@ -271,9 +271,9 @@ their supported feature combinations.
 `api/semver-baseline.txt` mirrors only the Rust API reference. Before the first publication,
 `./scripts/check.sh semver` validates that state and prints an explicit skip because no released Rust
 API exists yet; the exact Rust API snapshots remain enforced by `./scripts/check.sh api`. The
-protobuf gate selects its own checkpoint with `--surface protobuf`. After publication, both
-references change to the same immutable `v0.1.0` tag and the Rust SemVer comparison runs against the
-released API. API checks compare snapshots without updating them; use the documented generator only
+protobuf gate selects its own checkpoint with `--surface protobuf`. Since the 0.1.0 publication, both
+references use the immutable tag of the latest release and the Rust SemVer comparison runs against that
+API, also while the next version is prepared. API checks compare snapshots without updating them; use the documented generator only
 when an intentional API change is reviewed. Run the full workspace checks before completing a
 contract change.
 

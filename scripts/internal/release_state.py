@@ -248,6 +248,32 @@ def reconcile_npm(root: Path, artifacts: Path, fetch: Fetch) -> tuple[list[str],
     return published, missing
 
 
+def _release_version(value: str) -> tuple[int, ...] | None:
+    """Read a final version. A prerelease has no place in `latest`."""
+    parts = value.split(".")
+    if len(parts) != 3 or not all(part.isascii() and part.isdigit() for part in parts):
+        return None
+    return tuple(int(part) for part in parts)
+
+
+def npm_latest_plan(root: Path, fetch: Fetch) -> list[str]:
+    """List the packages whose `latest` tag is behind this release, with the SDK last."""
+    behind = []
+    for manifest_path in [*runtime_manifests(root), SDK_MANIFEST]:
+        manifest = json.loads((root / manifest_path).read_text(encoding="utf-8"))
+        name, version = manifest["name"], manifest["version"]
+        release = _release_version(version)
+        if release is None:
+            continue
+        tags = fetch(f"-/package/{urllib.parse.quote(name, safe='@')}/dist-tags")
+        if tags is None:
+            raise ReleaseStateError(f"{name} is not published")
+        latest = _release_version(tags.get("latest", ""))
+        if latest is None or latest < release:
+            behind.append(f"{name}@{version}")
+    return behind
+
+
 def index_path(name: str) -> str:
     """Locate a package of four or more characters in a sparse Cargo index."""
     return f"{name[:2]}/{name[2:4]}/{name}"
@@ -358,6 +384,11 @@ def _parser() -> argparse.ArgumentParser:
     crates.add_argument("--index", default="https://index.crates.io")
     planned = command("npm-plan", "print the tarballs that npm does not have yet", state=False)
     planned.add_argument("--registry", default="https://registry.npmjs.org")
+    cargo_planned = command("cargo-plan", "print the crates that crates.io does not have yet", state=False)
+    cargo_planned.add_argument("--tag", required=True)
+    cargo_planned.add_argument("--index", default="https://index.crates.io")
+    latest = commands.add_parser("npm-latest-plan", help="print the npm packages whose latest tag is behind")
+    latest.add_argument("--registry", default="https://registry.npmjs.org")
     return parser
 
 
@@ -365,6 +396,12 @@ def run(arguments: argparse.Namespace, root: Path, now: datetime) -> str:
     if arguments.command == "npm-plan":
         _, missing = reconcile_npm(root, arguments.artifacts, npm_registry(arguments.registry))
         return "\n".join(path.name for path in missing)
+    if arguments.command == "cargo-plan":
+        version = arguments.tag.removeprefix("v")
+        _, missing = reconcile_cargo(arguments.artifacts, version, cargo_index(arguments.index))
+        return "\n".join(path.name for path in missing)
+    if arguments.command == "npm-latest-plan":
+        return "\n".join(npm_latest_plan(root, npm_registry(arguments.registry)))
     if arguments.command == "status":
         plan, journal = load(arguments.state, arguments.artifacts)
         return render_status(plan, journal, now)

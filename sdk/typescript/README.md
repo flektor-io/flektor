@@ -91,6 +91,8 @@ TypeScript SDK uses that same path; its npm manifest does not authenticate conne
 default online mode can prepare missing verified packages during startup. Set `offline: true` to
 require prepared lock, cache, and consent state; `flektorctl components prepare` can prepare them
 before startup. A missing first-party production trust root fails closed with a typed SDK error.
+The connectors that ship with the SDK need no project: select them by name with
+`connectors: ['http']`.
 
 Managed Host sections are exported as generated `HostRuntimeOptions`, `HostWorkerOptions`,
 `HostDurabilityOptions`, `HostCacheOptions`, `HostCasRetryOptions`, `HostListenerOptions`, `HostSecurityOptions`,
@@ -103,7 +105,7 @@ with the field path. `security` accepts only `{}`; `observability` supports `spa
 `FLEKTOR_WORKER_CONCURRENCY` environment value applies only when `worker.concurrency` is omitted.
 
 `HostOptions.durability` selects `stateless` (the default) or `postgres` for a local Host. PostgreSQL
-is Flektor 0.1.0's only durable backend. The optional `base` (`standard` or `minimal`) and `modules`
+is Flektor's only durable backend. The optional `base` (`standard` or `minimal`) and `modules`
 fields select [schema modules](../../hosting/postgres.md#schema-modules). The `schedules` module enables
 `app.workflows.schedules`. The `promises` module enables durable awakeables and `app.events.promises`,
 and also needs `promiseEscrowKey`. Run `flektorctl storage migrate postgres` before startup; the

@@ -8,8 +8,9 @@ executions after a process restart.
 [Run the order workflow](#get-started) · [How it works](#how-it-works) ·
 [Documentation](docs/README.md) · [Contribute](CONTRIBUTING.md)
 
-> **Pre-release.** Version 0.1.0 is a candidate, and no registry packages or signed downloads are
-> published yet. Use a checkout and check [release availability](docs/reference/release-availability.md).
+Install the TypeScript SDK with `npm install @flektor-io/sdk` or the Rust SDK with
+`cargo add flektor-sdk`. [Release availability](docs/reference/release-availability.md) lists the
+packages and platforms of each version.
 
 ## Get started
 

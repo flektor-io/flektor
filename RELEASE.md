@@ -1,8 +1,9 @@
 # Release and publication
 
-For **0.1.0**, follow the [release guide](docs/releasing/0.1.0-release-guide.md) and the
-[checked first-release scope](docs/releasing/README.md). It uses the workflow described below, and the owner
-uploads the first version of each package.
+Follow the [workflow runbook](docs/releasing/1.0-manual-runbook.md) and the
+[checked release scope](docs/releasing/README.md). The workflow publishes every package that already
+exists in its registry. The owner uploads the first version of a new package, as the
+[0.1.0 release guide](docs/releasing/0.1.0-release-guide.md) describes.
 [Release modes and stages](docs/releasing/release-stages.md) explains how to resume and when to use the
 manual mode.
 The TypeScript SDK and six runtime packages go to npm, and six Rust crates go to crates.io.

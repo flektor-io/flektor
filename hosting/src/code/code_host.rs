@@ -58,6 +58,10 @@ pub use message_handlers::{
     CodeUpdateHandlerFn, CodeUpdateValidatorFn,
 };
 
+/// Part of every Rust Code digest. Running executions find their code by that digest, so this value
+/// stays the same across SDK releases and changes only when the artifact format breaks.
+const ARTIFACT_SDK_VERSION: &str = "0.1.0";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 /// Immutable workflow metadata used to register and execute a Code workflow.
 pub struct CodeWorkflowDescriptor {
@@ -80,7 +84,7 @@ impl CodeWorkflowDescriptor {
             protocol: ProtocolVersionRange::v1(),
             sdk: SdkIdentity {
                 language: "rust".into(),
-                version: env!("CARGO_PKG_VERSION").into(),
+                version: ARTIFACT_SDK_VERSION.into(),
             },
             code_version: version.into(),
             handlers: vec![HandlerManifest {

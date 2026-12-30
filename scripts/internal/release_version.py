@@ -23,13 +23,6 @@ def main() -> int:
     )
     parser.add_argument("--tag", help="require the manifests to match a v-prefixed tag")
     parser.add_argument(
-        "--first-release",
-        "--first-release-from-this-tree",
-        dest="first_release_from_this_tree",
-        action="store_true",
-        help="require the initial major version and its migration guide",
-    )
-    parser.add_argument(
         "--root",
         type=Path,
         default=Path(__file__).resolve().parents[2],
@@ -38,8 +31,6 @@ def main() -> int:
     args = parser.parse_args()
     if args.tag and not args.check:
         parser.error("--tag requires --check")
-    if args.first_release_from_this_tree and not args.check:
-        parser.error("--first-release-from-this-tree requires --check")
     versions = ReleaseVersions(args.root)
     try:
         if args.set_product is not None:
@@ -59,10 +50,7 @@ def main() -> int:
             else:
                 print(f"Release manifests already use {args.set}.")
             return 0
-        errors = versions.check(
-            tag=args.tag,
-            first_release=args.first_release_from_this_tree,
-        )
+        errors = versions.check(tag=args.tag)
         if errors:
             print("\n".join(errors), file=sys.stderr)
             return 1

@@ -30,7 +30,7 @@ Suites:
                   flektor-sdk feature matrix (omit the no-default check when stable already ran it)
   published-sdk   Published Rust package profile lints, minimal versions, and clean consumers
   api             Public Rust API snapshots (cargo-public-api)
-  semver          Published Rust API compatibility (explicit pre-publication skip)
+  semver          Published Rust API compatibility
   contracts       Generated contracts / TypeScript / optional --wasm
   changelog       Generated release changelog and commit baseline
   release-version Shared SDK version consistency and release tag validation
