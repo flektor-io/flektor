@@ -82,6 +82,9 @@ preparing an existing lock on a new machine, `--accept-grants-hash` or interacti
 records the exact signed grants in that destination's consent store before the lock is accepted.
 On macOS and Windows a component for the local target always needs the interactive confirmation,
 because the grants hash does not cover the missing isolation of those platforms.
+By default the CLI and the Host keep downloaded components in `$XDG_CACHE_HOME` or `~/.cache`, and
+accepted permissions in `$XDG_STATE_HOME` or `~/.local/state`. The home directory is `HOME`, or
+`USERPROFILE` on Windows.
 Official publication is
 `scripts/internal/publish_plugin_packages.py` and the `publish-plugins` release job; it is not an
 SDK registry upload.

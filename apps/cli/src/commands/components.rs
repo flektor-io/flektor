@@ -17,6 +17,7 @@ use semver::{Version, VersionReq};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::env::var_os as EnvVarOs;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::str::from_utf8 as StrFromUtf8;
@@ -1285,28 +1286,29 @@ impl ComponentCommands {
         })
     }
 
-    fn default_cache_path() -> PathBuf {
-        EnvVarOs("XDG_CACHE_HOME")
+    fn user_directory(
+        variable: impl Fn(&'static str) -> Option<OsString>,
+        configured: &'static str,
+        default: &str,
+    ) -> PathBuf {
+        variable(configured)
             .map(PathBuf::from)
             .or_else(|| {
-                EnvVarOs("HOME")
-                    .map(PathBuf::from)
-                    .map(|home| home.join(".cache"))
+                variable("HOME")
+                    .or_else(|| variable("USERPROFILE"))
+                    .map(|home| PathBuf::from(home).join(default))
             })
             .unwrap_or_else(|| PathBuf::from(".flektor"))
+    }
+
+    fn default_cache_path() -> PathBuf {
+        Self::user_directory(EnvVarOs, "XDG_CACHE_HOME", ".cache")
             .join("flektor")
             .join("components")
     }
 
     fn default_consent_path() -> PathBuf {
-        EnvVarOs("XDG_STATE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| {
-                EnvVarOs("HOME")
-                    .map(PathBuf::from)
-                    .map(|home| home.join(".local").join("state"))
-            })
-            .unwrap_or_else(|| PathBuf::from(".flektor"))
+        Self::user_directory(EnvVarOs, "XDG_STATE_HOME", ".local/state")
             .join("flektor")
             .join("component-consent")
     }
@@ -1354,7 +1356,9 @@ mod tests {
     use ring::signature::Ed25519KeyPair as SignatureEd25519KeyPair;
     use std::collections::BTreeSet;
     use std::env::temp_dir as EnvTempDir;
+    use std::ffi::OsString;
     use std::io::ErrorKind;
+    use std::path::PathBuf;
     use std::process::id as ProcessId;
     use std::slice::from_ref as SliceFromRef;
     use std::sync::Arc;
@@ -1390,6 +1394,34 @@ mod tests {
     use crate::operations::{Cli, CliCommand};
     use crate::ui::console::Console;
     use crate::ui::terminal::Terminal;
+
+    #[test]
+    fn user_directory_uses_the_windows_profile_without_a_home_variable() {
+        // Arrange
+        let variable = |name| (name == "USERPROFILE").then(|| OsString::from("profile"));
+
+        // Act
+        let directory = ComponentCommands::user_directory(variable, "XDG_CACHE_HOME", ".cache");
+
+        // Assert
+        assert_eq!(directory, PathBuf::from("profile").join(".cache"));
+    }
+
+    #[test]
+    fn user_directory_prefers_the_configured_directory_and_then_home() {
+        // Arrange
+        let all = |name| Some(OsString::from(name));
+        let without_configured = |name| (name != "XDG_CACHE_HOME").then(|| OsString::from(name));
+
+        // Act
+        let configured = ComponentCommands::user_directory(all, "XDG_CACHE_HOME", ".cache");
+        let home =
+            ComponentCommands::user_directory(without_configured, "XDG_CACHE_HOME", ".cache");
+
+        // Assert
+        assert_eq!(configured, PathBuf::from("XDG_CACHE_HOME"));
+        assert_eq!(home, PathBuf::from("HOME").join(".cache"));
+    }
 
     fn fixture_network() -> ComponentNetwork {
         fixture_network_with_timeout(Duration::from_secs(30))
