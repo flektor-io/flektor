@@ -27,14 +27,16 @@ use flektor_identity_oidc::{OidcIdentityVerifier, OidcOptions};
 use flektor_plugin_sdk::{CapabilityInvoker, HTTP_GRAPHQL_CAPABILITY, HTTP_REQUEST_CAPABILITY};
 use flektor_provider_http::{HttpProvider, package as http_package};
 use flektor_sdk::host::native::{
-    HostAdminServerOptions, HostServer, HostServerError, StartedHostServer,
-    configured_durability_adapters,
+    HostAdminServerOptions, HostServer, HostServerError, SecretRefreshResource, StartedHostServer,
+    configured_host_adapters, configured_secret_resolver,
 };
-use flektor_sdk::host::{CapabilityBinding, HostConfigNormalizer, HostDurabilityOptions};
+use flektor_sdk::host::{
+    CapabilityBinding, HostAdapterSections, HostConfigNormalizer, HostDurabilityOptions,
+};
 use flektor_sdk::runtime::RuntimeBuilder;
 use flektor_sdk::{HostOptions, PolicyEgressAuthorizer};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use thiserror::Error;
 use url::Url;
 
@@ -103,6 +105,8 @@ pub struct ServerProfile {
     schema_version: u32,
     listener: ListenerProfile,
     durability: HostDurabilityOptions,
+    #[serde(flatten)]
+    sections: HostAdapterSections,
     identity: IdentityProfile,
     callers: Vec<CallerProfile>,
     admin: Option<AdminProfile>,
@@ -166,7 +170,7 @@ impl ServerProfile {
             .map_err(|_| ServerProfileError::IdentityKeys)?;
         let admin = self.admin.as_ref().map(AdminProfile::server).transpose()?;
         let credentials = self.credentials()?;
-        let options: HostOptions = serde_json::from_value(json!({
+        let mut options = json!({
             "listener": {
                 "grpcBind": self.listener.grpc_bind,
                 "httpBind": self.listener.http_bind,
@@ -176,18 +180,23 @@ impl ServerProfile {
             },
             "durability": self.durability,
             "egressOrigins": self.egress_origins,
-        }))
-        .map_err(|_| ServerProfileError::Invalid("the Host options are invalid"))?;
+        });
+        if let (Value::Object(options), Ok(Value::Object(sections))) =
+            (&mut options, serde_json::to_value(&self.sections))
+        {
+            options.extend(sections);
+        }
+        let options: HostOptions = serde_json::from_value(options)
+            .map_err(|_| ServerProfileError::Invalid("the Host options are invalid"))?;
         let normalized = HostConfigNormalizer::normalize_options(&options).map_err(|_| {
             ServerProfileError::Invalid("durability or egressOrigins has an invalid value")
         })?;
-        let adapters = configured_durability_adapters(
-            &normalized.durability,
-            &normalized.engine_runtime.promises,
-            None,
-        )
-        .await
-        .map_err(|_| ServerProfileError::Storage)?;
+        let secrets = configured_secret_resolver(&normalized)
+            .await
+            .map_err(|_| ServerProfileError::Storage)?;
+        let adapters = configured_host_adapters(&normalized, secrets.as_ref())
+            .await
+            .map_err(|_| ServerProfileError::Storage)?;
         // Workflow authors choose HTTP requests, so this provider can read no secret of the server.
         let http: Arc<dyn CapabilityInvoker> = Arc::new(
             HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])
@@ -215,6 +224,9 @@ impl ServerProfile {
                 CapabilityBinding::new(capability, Arc::clone(&http))
                     .map_err(|_| ServerProfileError::Runtime)?,
             );
+        }
+        if let Some(refresh) = SecretRefreshResource::for_resolver(&secrets) {
+            builder = builder.with_resource(Arc::new(refresh));
         }
         if let Some(adapters) = adapters {
             builder = builder.with_in_process_adapters(adapters);

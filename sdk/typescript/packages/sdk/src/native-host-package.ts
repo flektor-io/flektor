@@ -49,7 +49,7 @@ const RUNTIME_CAPABILITIES = [
   'postgres',
   'workflow-circuit-breaker-control',
 ] as const;
-const PROFILE_CAPABILITIES = {
+export const PROFILE_CAPABILITIES = {
   runtime: RUNTIME_CAPABILITIES,
   testing: [...RUNTIME_CAPABILITIES, 'testing-session'],
   service: [

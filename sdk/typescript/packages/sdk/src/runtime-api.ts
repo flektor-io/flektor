@@ -1,6 +1,7 @@
 import {
   isManagedNativeProfile,
   type ManagedNativeProfile,
+  PROFILE_CAPABILITIES,
 } from './native-host-package.js';
 import type { ApplicationExpressionFunctionRegistry } from './expression-functions.js';
 import {
@@ -128,6 +129,12 @@ import {
   type LogSink,
 } from '@flektor-io/contracts';
 import { FlektorError, preflightDocument, WorkflowRef } from '@flektor-io/core';
+import {
+  type HostAdapterSections,
+  requireAdapterCapabilities,
+  selectedAdapterSections,
+  usesAdapterSections,
+} from './adapter-sections.js';
 import type { JsonObject, JsonValue } from '@flektor-io/types';
 import type { Workflow } from './authoring.js';
 import {
@@ -316,7 +323,7 @@ export type BundledConnector =
       readonly settings?: JsonObject;
     };
 
-export type HostOptions = {
+export type HostOptions = HostAdapterSections & {
   readonly hostProfile?: HostProfileSelection;
   readonly durability?: HostDurabilityOptions;
   readonly token?: string;
@@ -878,6 +885,7 @@ export namespace HostOptionsProjection {
       ...(options.durability === undefined
         ? {}
         : { durability: options.durability }),
+      ...selectedAdapterSections(options),
       ...(Object.keys(adapterConfig).length === 0
         ? {}
         : { adapters: adapterConfig }),
@@ -1026,9 +1034,10 @@ export namespace SessionRuntimeFactory {
       );
     HostOptionsProjection.validateSections(options);
     const bundledConnectors = selectBundledConnectors(options);
+    requireAdapterCapabilities(options, PROFILE_CAPABILITIES.service);
     const nativeProfile = await selectNativeProfile(
       bootstrap,
-      bundledConnectors.length > 0,
+      bundledConnectors.length > 0 || usesAdapterSections(options),
     );
     if (nativeProfile !== (bootstrap?.profile ?? 'runtime'))
       bootstrap = { ...bootstrap, profile: nativeProfile };

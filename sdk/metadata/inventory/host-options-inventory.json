@@ -3,6 +3,13 @@
   "sections": [
     "hostProfile",
     "durability",
+    "secrets",
+    "coordination",
+    "jobQueue",
+    "eventSources",
+    "objectStorage",
+    "httpIngress",
+    "businessAudit",
     "runtime",
     "worker",
     "queue",
@@ -38,6 +45,34 @@
       "durability.promiseEscrowKey",
       "durability.promiseEscrowKey.type",
       "durability.promiseEscrowKey.ref"
+    ],
+    "secrets": [
+      "secrets",
+      "secrets.backend"
+    ],
+    "coordination": [
+      "coordination",
+      "coordination.backend"
+    ],
+    "jobQueue": [
+      "jobQueue",
+      "jobQueue.backend"
+    ],
+    "eventSources": [
+      "eventSources",
+      "eventSources[]",
+      "eventSources[].backend"
+    ],
+    "objectStorage": [
+      "objectStorage",
+      "objectStorage.backend"
+    ],
+    "httpIngress": [
+      "httpIngress"
+    ],
+    "businessAudit": [
+      "businessAudit",
+      "businessAudit.backend"
     ],
     "runtime": [
       "runtime",
@@ -534,6 +569,34 @@
         "durability.promiseEscrowKey",
         "durability.promiseEscrowKey.type",
         "durability.promiseEscrowKey.ref"
+      ],
+      "secrets": [
+        "secrets",
+        "secrets.backend"
+      ],
+      "coordination": [
+        "coordination",
+        "coordination.backend"
+      ],
+      "jobQueue": [
+        "jobQueue",
+        "jobQueue.backend"
+      ],
+      "eventSources": [
+        "eventSources",
+        "eventSources[]",
+        "eventSources[].backend"
+      ],
+      "objectStorage": [
+        "objectStorage",
+        "objectStorage.backend"
+      ],
+      "httpIngress": [
+        "httpIngress"
+      ],
+      "businessAudit": [
+        "businessAudit",
+        "businessAudit.backend"
       ],
       "runtime": [
         "runtime",

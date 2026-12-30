@@ -35,7 +35,6 @@ use flektor_host::protocol_impl::{
     EmbeddedControlHost, EmbeddedControlOptions, ResultReservationWindow, ServerTransportLimits,
 };
 #[cfg(feature = "secret-env")]
-use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_runtime::operational_limits::CloseTimeout;
 #[cfg(not(feature = "service"))]
 use flektor_sdk::PolicyEgressAuthorizer;
@@ -47,7 +46,8 @@ use flektor_sdk::code::host;
 #[cfg(feature = "graph-code")]
 use flektor_sdk::code::host::CodeWorkerRegistry;
 use flektor_sdk::host::native::{
-    HostAdminServerOptions, HostServer, HostServerOptions, configured_durability_adapters,
+    HostAdminServerOptions, HostServer, HostServerOptions, SecretRefreshResource,
+    configured_host_adapters, configured_secret_resolver,
 };
 use flektor_sdk::host::{
     CapacityFinding, HostDurabilityOptions, HostProfile, HostProfileSelection, OtlpExportProfile,
@@ -548,6 +548,12 @@ async fn build_control(
             reason: "hostProfile does not match the selected durability backend".into(),
         }));
     }
+    let host_secrets = configured_secret_resolver(&normalized)
+        .await
+        .map_err(profile_startup_error)?;
+    let host_adapters = configured_host_adapters(&normalized, host_secrets.as_ref())
+        .await
+        .map_err(profile_startup_error)?;
     let durability = normalized.durability;
     let runtime_config = normalized.runtime;
     let bridge = normalized.port_bridge;
@@ -573,7 +579,6 @@ async fn build_control(
     let mut engine_config = normalized.engine_runtime;
     #[cfg(feature = "service")]
     let metric_views = engine_config.observability.metrics.clone();
-    let promise_limits = engine_config.promises;
     let mut host_options_paths = normalized.host_options_paths;
     if summary_export_enabled {
         engine_config.observability.summary_events_enabled = true;
@@ -609,16 +614,15 @@ async fn build_control(
     }
     #[cfg(feature = "service")]
     if let Some(options) = normalized.otlp {
-        builder = otlp::install(builder, options, metric_views, &EnvSecretHandles::default())
+        builder = otlp::install(builder, options, metric_views, host_secrets.as_ref())
             .map_err(profile_startup_error)?;
     }
     #[cfg(feature = "graph-code")]
     let mut accepts_remote_workers = true;
-    if !durability.is_stateless() {
-        let adapters = configured_durability_adapters(&durability, &promise_limits, None)
-            .await
-            .map_err(profile_startup_error)?
-            .ok_or_else(|| "durability adapter configuration is missing".to_owned())?;
+    if let Some(refresh) = SecretRefreshResource::for_resolver(&host_secrets) {
+        builder = builder.with_resource(Arc::new(refresh));
+    }
+    if let Some(adapters) = host_adapters {
         #[cfg(feature = "graph-code")]
         {
             accepts_remote_workers = adapters.profile_has_port(DURABLE_ACTIVATION_PORT_NAME);
@@ -656,7 +660,7 @@ async fn build_control(
             builder = connector_profile::install(
                 builder,
                 profile,
-                Arc::new(EnvSecretHandles::default()),
+                Arc::clone(&host_secrets) as _,
                 Some(Arc::clone(&authorizer)),
             )
             .map_err(profile_startup_error)?;
@@ -689,7 +693,7 @@ async fn build_control(
     {
         #[cfg(feature = "service")]
         let providers = FirstPartyProviders {
-            secrets: Some(Arc::new(EnvSecretHandles::default())),
+            secrets: Some(Arc::clone(&host_secrets) as _),
             egress: Some(Arc::clone(&authorizer) as _),
         }
         .for_activated(&plugins)

@@ -177,12 +177,12 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
     clippy::disallowed_methods,
     reason = "The adapter composition root captures the optional file-secret directory."
 )]
-fn secrets_directory_from_environment() -> Option<OsString> {
+pub(crate) fn secrets_directory_from_environment() -> Option<OsString> {
     env::var_os("FLEKTOR_SECRETS_DIR")
 }
 
 #[cfg(not(all(feature = "postgres", not(target_arch = "wasm32"))))]
-fn secrets_directory_from_environment() -> Option<OsString> {
+pub(crate) fn secrets_directory_from_environment() -> Option<OsString> {
     None
 }
 
