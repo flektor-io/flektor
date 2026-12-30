@@ -288,7 +288,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         workflow_path = REPOSITORY_ROOT / ".github/workflows/release.yml"
         workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
         validate = workflow["jobs"]["validate"]
-        steps = validate["steps"]
+        steps = workflow["jobs"]["verify-validation-run"]["steps"]
+        self.assertIn("verify-validation-run", validate["needs"])
         version_checks = [
             index for index, step in enumerate(steps)
             if "release_version.py --check --tag \"$RELEASE_TAG\"" in step.get("run", "")
@@ -446,6 +447,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
             (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         )["jobs"]
         validation_only = {
+            "audit-candidate",
+            "native-sdk-smokes",
             "native-hosts",
             "build-cli",
             "build-plugin-sidecars",
@@ -640,7 +643,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         for job_name in ("native-hosts", "build-cli", "build-plugin-sidecars"):
             self.assertEqual(jobs[job_name]["if"], "inputs.confirm == 'VALIDATE'")
 
-        for job_name in ("validate", "native-sdk-smokes", "supply-chain", "publish-crates", "publish-npm"):
+        for job_name in ("validate", "supply-chain", "publish-crates", "publish-npm"):
             steps = jobs[job_name]["steps"]
             candidate_downloads = [
                 step for step in steps
@@ -676,7 +679,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         }
         for name in (
             "Stage native runtime profiles for all targets",
-            "Check and test publishable Rust SDKs",
+            "Check publishable Rust SDKs",
             "Validate TypeScript npm SDK",
             "Stage exact release artifact subjects",
         ):
@@ -767,12 +770,9 @@ class ReleaseWorkflowTests(unittest.TestCase):
 
         support = json.loads((REPOSITORY_ROOT / "sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
         released_native_targets = sum(target.get("release", True) for target in support["targets"])
-        matrix_count = (
-            released_native_targets
-            + released_native_targets
-            + released_native_targets
-            + len(catalog["targets"])
-        )
+        cli_targets = sum(target.get("release", True) and not target["triple"].endswith("-apple-darwin")
+                          for target in support["targets"])
+        matrix_count = released_native_targets * 2 + cli_targets + len(catalog["targets"])
         estimated_validation_jobs = len(jobs) - 4 + matrix_count
         self.assertEqual(estimated_validation_jobs, 44)
         self.assertNotIn("for profile in support[\"profiles\"]", "\n".join(step.get("run", "") for step in jobs["prepare-native-matrix"]["steps"]))
@@ -798,7 +798,11 @@ class ReleaseWorkflowTests(unittest.TestCase):
         candidates = [step["with"]["name"] for step in steps if step.get("uses") == DOWNLOAD_ARTIFACT_REF]
 
         # Assert
-        self.assertEqual(candidates, ["release-sbom-inputs", "release-sbom-subjects"])
+        self.assertEqual(candidates, ["release-sbom-inputs"])
+        self.assertIn("inputs.confirm == 'VALIDATE'", jobs["native-sdk-smokes"]["if"])
+        self.assertIn("native-sdk-smokes", jobs["supply-chain"]["needs"])
+        self.assertIn("audit-candidate", jobs["supply-chain"]["needs"])
+        self.assertNotIn("native-sdk-smokes", jobs["publish-npm"]["needs"])
         self.assertFalse(any("bun " in step.get("run", "") for step in steps))
         self.assertIn("*-unknown-linux-musl)", smoke)
         self.assertIn("-alpine sh ./run.sh", smoke)
@@ -818,7 +822,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
 
         # Act
-        names = [step.get("name") for step in jobs["validate"]["steps"]]
+        names = [step.get("name") for step in jobs["audit-candidate"]["steps"]]
         notices = names.index("Generate one runtime notice set for each target")
 
         # Assert

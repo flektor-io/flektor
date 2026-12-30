@@ -150,7 +150,7 @@ def submit(message: str, suite: list[str], paths: list[str]) -> None:
     if head != base:
         checked_tip(branch, head)
     tree = candidate_tree(head, paths)
-    validate(suite)
+    validate(suite + ["--reuse"] if suite == ["auto"] else suite)
     require(current() == (branch, base, head), "Branch changed during validation.")
     require(candidate_tree(head, paths) == tree, "Changes during validation. Review and retry.")
     run("git", "--literal-pathspecs", "add", "--", *paths)

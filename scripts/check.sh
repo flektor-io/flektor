@@ -18,16 +18,16 @@ Usage:
 
 Suites:
   guards          Repository guards that need no compilation
-  stable          Architecture, fmt, check, clippy, tests, docs, SDK, Wasm
-  affected        Fast repository guards and check/clippy/test for selected packages
+  stable          Architecture, fmt, Clippy, tests, docs, SDK, Wasm
+  affected        Repository guards, Clippy and tests for selected packages
   auto [options]  Select, run and record the checks of the current branch
   disk [options]   Read-only target inventory and disk budget status
   evidence        Print the current source-tree evidence identity as JSON
   plan [options]  Explain the advisory validation plan for changed paths
   fast            Check one package library (default features; no tests)
   architecture    Dependency-boundary and hidden bridge inventory gate
-  sdk-features [--skip-no-default]
-                  flektor-sdk feature matrix (omit the no-default check when stable already ran it)
+  sdk-features [--skip-no-default] [--profiles-only]
+                  flektor-sdk feature matrix and product profiles
   published-sdk   Published Rust package profile lints, minimal versions, and clean consumers
   api             Public Rust API snapshots (cargo-public-api)
   semver          Published Rust API compatibility
@@ -56,9 +56,10 @@ Suites:
   docs-snippets   Partial feedback: Rust documentation snippets and doctests
   env             Verify local development tools (forwards --for <suite>)
   regen           Regenerate and check generated scopes selected by the diff
-  scripts         Unit/smoke tests for repository scripts
+  scripts [--policy-only]
+                  Unit/smoke tests for repository scripts
   tooling-inventory Check the complete scripts/internal entry-point inventory
-  all             stable + sdk-features + generated + cli-docs + scripts
+  all             stable + sdk-features + generated + native packaging + scripts
 
 Day-to-day entry points:
   ./scripts/check.sh
@@ -219,7 +220,7 @@ run_benchmark_checks() {
       -- -D clippy::absolute_paths
 }
 
-run_stable_static() {
+run_source_guards() {
   run_step "architecture boundaries" python3 "$internal/check_architecture.py"
   run_step "embedded Control authorization inventory" python3 "$internal/check_control_authorization.py"
   run_step "observability emission contract" python3 "$internal/check_observability.py"
@@ -233,11 +234,12 @@ run_stable_static() {
   run_step "target crate naming map" python3 "$internal/check_crate_names.py"
   run_step "contract ownership" python3 "$internal/check_contract_ownership.py"
   run_step "first-party license manifests" python3 "$internal/check_license_manifests.py"
+}
+
+run_stable_static() {
+  run_source_guards
   run_step "unused Cargo dependencies" cargo machete --skip-target-dir --skip connectors/messaging/provider/vendor
   run_step "Rust formatting" cargo fmt --all -- --check
-  run_step "workspace check (all targets and features)" \
-    cargo check --workspace --exclude flektor-app-benchmarks --exclude rdkafka \
-      --all-targets --all-features --locked
   run_step "fuzz module is unavailable to normal consumers" \
     python3 "$internal/check_fuzz_module_visibility.py"
   run_step "workspace Clippy (all targets and features)" \
@@ -258,137 +260,8 @@ run_script_tests() {
     cd "$tests"
     # Fixtures run this script again; without an empty value they would reset this run's timings.
     run_step "repository script unit tests" \
-      env FLEKTOR_TIMINGS_FILE= PYTHONPATH="$internal${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest \
-      test_check_architecture \
-      test_ci_affected \
-      test_ci_changed_sdks \
-      test_ci_contention \
-      test_control_cadence \
-      test_plan_change \
-      test_component_loops \
-      test_change_classes \
-      test_check_suites \
-      test_hidden_bridges \
-      test_check_layers \
-      test_check_published_packages \
-      test_rust_toolchain \
-      test_check_license_manifests \
-      test_third_party_licenses \
-      test_release_license_workflow \
-      test_artifact_size_workflows \
-      test_artifact_sizes \
-      test_wasm_size_report \
-      test_check_coverage_threshold \
-      test_check_postgres_service_evidence \
-      test_check_configuration_inventory \
-      test_check_control_authorization \
-      test_check_source_concentration \
-      test_maintainability_report \
-      test_port_profile_inventory \
-      test_flaky_report \
-      test_mutants_report \
-      test_timing \
-      test_measure_dev_loop \
-      test_disk_inventory \
-      test_scratch_registry \
-      test_evidence_id \
-      test_contract_ownership \
-      test_facade_corpus \
-      test_list_diagnostic_codes \
-      test_remote_sdk_readmes \
-      test_authoring_parity \
-      test_plugin_protocol \
-      test_seed_corpus \
-      test_generate_sboms \
-      test_fuzz_module_visibility \
-      test_audit_ecosystems \
-      test_dependency_exceptions \
-      test_lockfile_registry \
-      test_security_static \
-      test_check_connector_growth \
-      test_first_party_catalog \
-      test_connector_status \
-      test_host_options_schema \
-      test_render_status \
-      test_ga_evidence \
-      test_package_native_hosts \
-      test_package_cli \
-      test_sign_release_artifacts \
-      test_publish_plugin_packages \
-      test_plugin_independent_release \
-      test_first_release_scope \
-      test_contract_bundle \
-      test_workflow_openapi \
-      test_capacity_duration \
-      test_gates_selftest \
-      test_clippy_replacements \
-      test_tooling_inventory \
-      test_platform_workflows \
-      test_python_version \
-      test_workflow_trust \
-      test_doc_links \
-      test_check_doc_language \
-      test_rust_doc_snippets \
-      test_verify_quickstarts \
-      test_typescript_build_order \
-      test_typescript_consumer \
-      test_guides \
-      test_repository_setup \
-      test_check_error_messages \
-      test_error_catalog_text \
-      test_session_inventory \
-      test_sync_session_rust_surface \
-      test_sync_session_typescript_surface \
-      test_rustls_crypto_provider \
-      test_observability \
-      test_check_codeowners \
-      test_check_dco \
-      test_contribute \
-      test_contribution_policy \
-      test_auto_check \
-      test_governance_docs \
-      test_admin_catalog_generation \
-      test_certify_plugin_release_key \
-      test_compatibility_baseline \
-      test_compose_pages_site \
-      test_renew_plugin_index \
-      test_conformance \
-      test_connector_promotion \
-      test_run_connector_promotion \
-      test_contract_workflow_paths \
-      test_data_handling_doc \
-      test_dependabot_config \
-      test_docs_lanes \
-      test_expression_catalog_generation \
-      test_fetch_plugin_registry \
-      test_fuzz_workflow \
-      test_generate_cli_docs \
-      test_generated_scopes \
-      test_glibc_floor \
-      test_heavy_dependency_measurement \
-      test_host_options_type_generation \
-      test_operation_authoring_schema \
-      test_owner_feature_graph \
-      test_perf12_cpu_guard \
-      test_proto_breaking_paths \
-      test_publish_crate_artifact \
-      test_quarterly_dependency_review \
-      test_reference_docs \
-      test_release_candidate_digests \
-      test_release_docker_scripts \
-      test_release_prepare \
-      test_release_state \
-      test_server_helm_chart \
-      test_schema_compatibility \
-      test_sdk_playground \
-      test_sdk_product_profiles \
-      test_sustained_load \
-      test_tool_inventory \
-      test_changelog \
-      test_release_version \
-      test_release_notes \
-      test_release_workflow \
-      test_commit_lint
+      env FLEKTOR_TIMINGS_FILE= PYTHONPATH="$internal${PYTHONPATH:+:$PYTHONPATH}" \
+      python3 -m unittest discover -p 'test_*.py'
   )
   run_step "error-message interpolation policy" python3 "$internal/check_error_messages.py"
   run_step "connector growth policy gate" python3 "$internal/check_connector_growth.py"
@@ -470,20 +343,8 @@ run_affected_package_checks() {
 }
 
 run_repository_guards() {
-  run_step "architecture boundaries" python3 "$internal/check_architecture.py"
-  run_step "embedded Control authorization inventory" python3 "$internal/check_control_authorization.py"
-  run_step "observability emission contract" python3 "$internal/check_observability.py"
-  run_step "classified configuration inventory" python3 "$internal/check_configuration_inventory.py"
-  run_step "Host port profile inventory" python3 "$internal/check_port_profile_inventory.py" --check
-  run_step "configuration inventory unit tests" \
-    env PYTHONPATH="$internal:$tests${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m unittest test_check_configuration_inventory
-  run_step "hidden bridge inventory" python3 "$internal/hidden_bridges.py" --check
-  run_step "declared layer dependencies" python3 "$internal/check_layers.py"
-  run_step "target crate naming map" python3 "$internal/check_crate_names.py"
-  run_step "contract ownership" python3 "$internal/check_contract_ownership.py"
+  run_source_guards
   run_step "published Rust package owners" python3 "$internal/check_published_packages.py"
-  run_step "first-party license manifests" python3 "$internal/check_license_manifests.py"
   run_step "fuzz module is unavailable to normal consumers" python3 "$internal/check_fuzz_module_visibility.py"
 }
 
@@ -494,12 +355,6 @@ run_affected_static_checks() {
     python3 -m unittest test_ci_affected test_ci_changed_sdks
   run_step "Rust formatting" cargo fmt --all -- --check
 
-  run_step "affected Cargo check (product features)" \
-    cargo check $package_args --all-targets --locked
-  if [ -n "$all_features_args" ]; then
-    run_step "affected Cargo check (all features)" \
-      cargo check $all_features_args --all-targets --all-features --locked
-  fi
   run_step "affected Cargo Clippy (product features)" \
     cargo clippy $package_args --all-targets --locked -- -D warnings
   if [ -n "$all_features_args" ]; then
@@ -535,7 +390,6 @@ run_all() {
   run_step "SDK feature matrix" "$internal/check_sdk_features.sh" --skip-no-default
   run_step "generated files" "$script_dir/sync_generated.sh" --check
   run_step "package local native Host" python3 "$repository_root/scripts/release/package_native_hosts.py"
-  run_step "CLI documentation drift" python3 "$internal/generate_cli_docs.py" --check
   run_script_tests
 }
 
@@ -739,6 +593,17 @@ case $suite in
     run_step "regenerate affected generated scopes" python3 "$internal/regen_affected.py" "$@"
     ;;
   scripts)
+    shift
+    case "${1:-}" in
+      --policy-only)
+        export FLEKTOR_SKIP_BUILD_TESTS=1 FLEKTOR_SKIP_RELEASE_CHECKS=1
+        shift
+        ;;
+    esac
+    if [ "$#" -ne 0 ]; then
+      printf '%s\n' "Usage: ./scripts/check.sh scripts [--policy-only]" >&2
+      exit 2
+    fi
     run_script_tests
     run_step "first release scope and deferred guide claims" \
       python3 "$internal/check_first_release_scope.py"

@@ -49,7 +49,7 @@ class ContractWorkflowPathTests(unittest.TestCase):
         self.assertIn("package-native-bridge", job["needs"])
         self.assertEqual(job["env"]["FLEKTOR_SKIP_NATIVE_BUILD"], "1")
         self.assertLess(
-            names.index("Stage native SDK assets"),
+            names.index("Restore prepared native SDK assets"),
             names.index("Build the TypeScript packages that the lanes import"),
         )
         self.assertLess(names.index("Build the TypeScript packages that the lanes import"), lanes)

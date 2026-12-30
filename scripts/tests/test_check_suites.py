@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import re
 import subprocess
 import tempfile
 import unittest
@@ -99,7 +98,7 @@ class CheckSuiteTests(unittest.TestCase):
         commands = self.affected_cargo_commands("flektor-host", "flektor-app-benchmarks")
 
         all_features = [command for command in commands if "--all-features" in command]
-        self.assertEqual([command.split()[0] for command in all_features], ["check", "clippy", "test"])
+        self.assertEqual([command.split()[0] for command in all_features], ["clippy", "test"])
         for command in all_features:
             self.assertIn("-p flektor-host", command)
             self.assertNotIn("flektor-app-benchmarks", command)
@@ -210,13 +209,9 @@ class CheckSuiteTests(unittest.TestCase):
         self.assertLess(native_host_build, skip_rebuild)
         self.assertLess(skip_rebuild, package_checks)
 
-    def test_every_script_test_module_runs_in_a_suite(self) -> None:
-        entry_points = (ROOT / "scripts/check.sh", ROOT / "scripts/internal/check_contracts.sh")
-        source = "\n".join(path.read_text(encoding="utf-8") for path in entry_points)
-        registered = set(re.findall(r"\btest_\w+", source))
-        modules = {path.stem for path in (ROOT / "scripts/tests").glob("test_*.py")}
-
-        self.assertEqual(modules - registered, set())
+    def test_repository_suite_discovers_script_test_modules(self) -> None:
+        source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+        self.assertIn("python3 -m unittest discover -p 'test_*.py'", source)
 
 
 if __name__ == "__main__":

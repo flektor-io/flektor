@@ -31,6 +31,8 @@ GLOBAL_PATHS = {
     "scripts/internal/check_published_packages.py",
     "scripts/internal/ci_affected.py",
     "scripts/internal/ci_changed_sdks.py",
+    "scripts/internal/auto_check.py",
+    "scripts/internal/plan_change.py",
     "scripts/internal/disk_inventory.py",
     "scripts/internal/rust_toolchain.py",
     "scripts/internal/verify_quickstarts.py",
@@ -450,7 +452,7 @@ def is_global_path(path: str, global_paths: Iterable[str] = GLOBAL_PATHS) -> boo
     if path in global_paths or path.startswith(GLOBAL_PREFIXES):
         return True
     # Shell helpers are the implementation of the validation suites.
-    return path.startswith("scripts/") and path.endswith(".sh")
+    return path.startswith("scripts/") and not path.startswith("scripts/tests/") and path.endswith(".sh")
 
 
 def is_policy_path(path: str) -> bool:

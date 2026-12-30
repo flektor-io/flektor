@@ -33,10 +33,22 @@ class TypeScriptBuildOrderTests(unittest.TestCase):
         for place, commands in blocks.items():
             with self.subTest(place=place):
                 before = commands[: PACKAGE_BUILD.search(commands).start()]
-                self.assertRegex(before, r"(?m)^\s*bun run generate:wasm$")
                 self.assertRegex(before, r"(?m)^\s*bun run generate$")
-                if "packages/kernel" in commands:
-                    self.assertRegex(before, r"(?m)^\s*bun run generate:wasm-kernel$")
+                if place.startswith("sdk-quality.yml:sdk-consumer-smokes:"):
+                    workflow = yaml.safe_load(
+                        (ROOT / ".github/workflows/sdk-quality.yml").read_text(encoding="utf-8")
+                    )
+                    job = workflow["jobs"]["sdk-consumer-smokes"]
+                    self.assertIn("typescript-wasm", job["needs"])
+                    steps = job["steps"]
+                    download = next(step for step in steps if
+                                    step.get("with", {}).get("name") == "sdk-typescript-wasm")
+                    build = next(step for step in steps if step.get("run") == commands)
+                    self.assertLess(steps.index(download), steps.index(build))
+                else:
+                    self.assertRegex(before, r"(?m)^\s*bun run generate:wasm$")
+                    if "packages/kernel" in commands:
+                        self.assertRegex(before, r"(?m)^\s*bun run generate:wasm-kernel$")
 
     def test_the_build_cache_never_restores_generated_sources(self) -> None:
         """Turbo deletes and rewrites changed outputs while other packages are type-checked."""

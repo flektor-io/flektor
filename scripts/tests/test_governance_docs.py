@@ -219,24 +219,14 @@ class GovernanceDocumentationTests(unittest.TestCase):
             (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"),
             Loader=yaml.BaseLoader,
         )
-        steps = workflow["jobs"]["validate"]["steps"]
-
-        # Act
-        contact_checks = [
-            index
-            for index, step in enumerate(steps)
-            if "check_release_placeholders.py --for-release" in step.get("run", "")
-        ]
-        build_steps = [
-            index
-            for index, step in enumerate(steps)
-            if "Check and test publishable Rust SDKs" in step.get("name", "")
-        ]
-
-        # Assert
-        self.assertEqual(len(contact_checks), 1)
-        self.assertEqual(len(build_steps), 1)
-        self.assertLess(contact_checks[0], build_steps[0])
+        jobs = workflow["jobs"]
+        preflight = jobs["verify-validation-run"]
+        checks = [step for step in preflight["steps"]
+                  if "check_release_placeholders.py --for-release" in step.get("run", "")]
+        self.assertEqual(len(checks), 1)
+        for job in ("validate", "native-hosts", "build-cli", "build-plugin-sidecars"):
+            with self.subTest(job=job):
+                self.assertIn("verify-validation-run", jobs[job]["needs"])
 
     def test_dco_workflow_checks_pull_request_head_with_full_history(self) -> None:
         # Arrange

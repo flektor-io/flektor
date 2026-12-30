@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
 
-from ci_affected import AffectedSelection, CargoGraph, SourceShareDiscoveryError, normalize_path
+from ci_affected import CargoGraph, SourceShareDiscoveryError, normalize_path
 from evidence_id import EvidenceError, evidence_identity
 from plan_change import ChangePlanner, ChangeRule, PlanError, load_change_classes, worktree_paths
 
@@ -89,18 +91,14 @@ def select(
     suites = set()
     commands = []
     typescript = [path for path in code if path.startswith("sdk/typescript/")]
-    if graph is None:
-        full, packages, reason = True, (), "the Cargo graph is unavailable"
-    else:
-        affected = AffectedSelection.from_paths(code, graph)
-        classes = ChangePlanner(graph, rules).build(code, revision={}, selection_mode="paths")
-        full, packages = classes["full_suite"], affected.packages
-        reason = classes["reason"] or "affected packages and their reverse dependencies"
+    full = plan["full_suite"]
+    packages = plan["packages"]
+    reason = plan["reason"] or "affected packages and their reverse dependencies"
     if full:
         suites.add("stable")
     elif packages:
         commands.append(suite("affected", *(("--docs",) if documents else ()), *packages))
-    if documents and (full or not packages):
+    if documents and not full and not packages:
         suites.add("docs")
 
     for tier in ("tier2_change", "tier3_integration_ci"):
@@ -120,7 +118,8 @@ def select(
         if Path(path).name in DEPENDENCY_FILES:
             suites.add("dependencies")
 
-    commands += [suite(name) for name in suites]
+    commands += [suite(name, "--policy-only") if name == "scripts" and not full else suite(name)
+                 for name in suites]
     commands.sort(key=lambda command: SUITE_ORDER.index(command.argv[1]))
     if typescript:
         commands.append(Command(("bun", "install", "--frozen-lockfile"), "sdk/typescript"))
@@ -182,6 +181,22 @@ def run_command(root: Path, command: Command) -> tuple[str, int]:
     return "passed", tests
 
 
+def validation_environment() -> str:
+    """Identify a local validation environment without recording environment values."""
+    volatile = {"_", "SHLVL", "FLEKTOR_TIMINGS_FILE"}
+    environment = sorted((key, value) for key, value in os.environ.items() if key not in volatile)
+    tools = []
+    for name in ("bash", "python3", "cargo", "rustc", "rustup", "bun", "node", "protoc", "docker",
+                 "buf", "cargo-public-api", "cargo-semver-checks", "cargo-deny", "actionlint",
+                 "gitleaks", "zizmor"):
+        if executable := shutil.which(name):
+            path = Path(executable).resolve()
+            stat = path.stat()
+            tools.append((name, str(path), stat.st_size, stat.st_mtime_ns))
+    payload = json.dumps([environment, tools], ensure_ascii=True)
+    return hashlib.sha256(payload.encode("ascii")).hexdigest()
+
+
 def stale_reason(root: Path, receipt: dict, base: str) -> Optional[str]:
     if content_tree(root) != receipt["content_tree"]:
         return "the files changed after the checks ran"
@@ -237,7 +252,8 @@ def load_graph(root: Path) -> Optional[CargoGraph]:
         return None
 
 
-def run(root: Path, base: str, plan_only: bool, graph: Optional[CargoGraph] = None) -> int:
+def run(root: Path, base: str, plan_only: bool, graph: Optional[CargoGraph] = None,
+        *, reuse: bool = False) -> int:
     base_sha = merge_base(root, base)
     paths = changed_paths(root, base_sha)
     if graph is None and any(not is_document(path) for path in paths):
@@ -248,7 +264,7 @@ def run(root: Path, base: str, plan_only: bool, graph: Optional[CargoGraph] = No
         return 0
     identity = evidence_identity(root)
     receipt = {
-        "formatVersion": 1,
+        "formatVersion": 2,
         "base": base_sha,
         "head": identity["head"],
         "tree_digest": identity["tree_digest"],
@@ -265,6 +281,25 @@ def run(root: Path, base: str, plan_only: bool, graph: Optional[CargoGraph] = No
         publish(summary(receipt))
         return 0
     path = root / RECEIPT
+    receipt["environment"] = validation_environment()
+    receipt["toolchain"] = identity["toolchain"]
+    if reuse and path.is_file():
+        try:
+            previous = json.loads(path.read_text(encoding="utf-8"))
+            same_inputs = all(previous[key] == receipt[key] for key in
+                              ("formatVersion", "base", "head", "content_tree", "environment", "toolchain"))
+            matching_commands = [
+                (item["command"], item["runs_tests"]) for item in previous["commands"]
+            ] == [(item["command"], item["runs_tests"]) for item in receipt["commands"]]
+            passed = all(item["outcome"] == "passed" and
+                         (not item["runs_tests"] or item["tests"] > 0)
+                         for item in previous["commands"])
+            if same_inputs and matching_commands and passed and not previous["stale"]:
+                print("Reusing successful validation of this tree and environment.")
+                publish(summary(previous))
+                return 0
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
     path.unlink(missing_ok=True)
     for command, item in zip(selection.commands, receipt["commands"]):
         print(f"==> {command.label}", flush=True)
@@ -293,13 +328,14 @@ def main(arguments: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--base", default=DEFAULT_BASE, help="branch or commit to compare with")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--plan", action="store_true", help="show the selection without running it")
+    mode.add_argument("--reuse", action="store_true", help="reuse matching successful local validation")
     mode.add_argument("--show", action="store_true", help="show the last receipt and if it is stale")
     parser.add_argument("--root", type=Path, default=REPOSITORY_ROOT, help=argparse.SUPPRESS)
     args = parser.parse_args(arguments)
     try:
         if args.show:
             return show(args.root, args.base)
-        return run(args.root, args.base, args.plan)
+        return run(args.root, args.base, args.plan, reuse=args.reuse)
     except (Blocked, PlanError, EvidenceError) as error:
         print(f"blocked: {error}", file=sys.stderr)
         return 2

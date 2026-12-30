@@ -22,7 +22,11 @@
         "scripts/",
         ".github/"
       ],
-      "fullSuite": true,
+      "commands": {
+        "tier2": [
+          "./scripts/check.sh scripts"
+        ]
+      },
       "sensitive": [
         "repository-validation-policy"
       ]

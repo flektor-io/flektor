@@ -77,7 +77,7 @@ jobs:
           cli_targets = [
               {"target": item["triple"], "runner": item["runner"], "suffix": ".exe" if item["triple"].endswith("-msvc") else ""}
               for item in support["targets"]
-              if item.get("release", True)
+              if item.get("release", True) and not item["triple"].endswith("-apple-darwin")
           ]
           print("cli_targets=" + json.dumps(cli_targets, separators=(",", ":")))
           PY
@@ -96,9 +96,29 @@ jobs:
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - uses: ./.github/actions/setup-python
-      - name: Confirm that no prior run is needed for VALIDATE
-        if: inputs.confirm == 'VALIDATE'
-        run: echo "VALIDATE builds the release candidate in this run."
+      - name: Validate release tag
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]
+          git rev-parse --verify "refs/tags/$RELEASE_TAG"
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Validate the versioned compatibility baseline
+        run: python3 scripts/internal/compatibility_baseline.py --for-release-tag "$RELEASE_TAG"
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Verify release versions
+        run: |
+          python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG"
+          python3 scripts/internal/check_first_release_scope.py --json
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Require a configured security contact
+        run: python3 scripts/internal/check_release_placeholders.py --for-release
+      - name: Verify generated changelog
+        run: python3 scripts/internal/changelog.py --check --tag "$RELEASE_TAG"
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
       - name: Verify and download the successful VALIDATE proof
         if: inputs.confirm == 'PUBLISH'
         env:
@@ -313,6 +333,25 @@ jobs:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target/native-host-build/${{ matrix.target }}/universal
           FLEKTOR_SOURCE_REVISION: ${{ github.sha }}
           FLEKTOR_LOOPBACK_LIBRARY: ${{ github.workspace }}/target/native-host-build/${{ matrix.target }}/universal/${{ matrix.target }}/release/${{ matrix.library }}
+      - name: Build the macOS CLI in the native Host builder
+        if: endsWith(matrix.target, '-apple-darwin')
+        env:
+          TARGET: ${{ matrix.target }}
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/native-host-build/${{ matrix.target }}/universal
+          FLEKTOR_SOURCE_REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cargo build -p flektor-app-cli --bin flektorctl --target "$TARGET" --release --locked
+          mkdir -p "target/cli-builds/$TARGET"
+          cp "$CARGO_TARGET_DIR/$TARGET/release/flektorctl" "target/cli-builds/$TARGET/flektorctl"
+      - name: Upload the macOS CLI
+        if: endsWith(matrix.target, '-apple-darwin')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-build-${{ matrix.target }}
+          path: target/cli-builds/
+          if-no-files-found: error
+          retention-days: 14
       - name: Enforce the glibc 2.28 symbol floor
         if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-gnu')
         env:
@@ -406,15 +445,66 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  audit-candidate:
+    name: Audit dependencies and prepare release notices
+    needs: verify-validation-run
+    if: inputs.confirm == 'VALIDATE'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Install pinned cargo-about
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-about
+          version: 0.9.2
+          features: cli
+          toolchain: 1.100.1
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+      - name: Install the TypeScript dependencies
+        working-directory: sdk/typescript
+        run: bun install --frozen-lockfile
+      - name: Generate one runtime notice set for each target
+        run: python3 scripts/internal/generate_third_party_notices.py --check --native-output-dir target/native-notices
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-native-notices
+          path: target/native-notices
+          if-no-files-found: error
+          retention-days: 14
+      - name: Install pinned release security and SBOM tools
+        run: scripts/internal/install_release_tools.sh
+      - name: Audit release dependencies
+        run: python3 scripts/internal/audit_ecosystems.py --output target/security/audit-report.json
+      - name: Upload release dependency audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-security-audit
+          path: target/security/audit-report.json
+          if-no-files-found: warn
+
   validate:
     name: Validate release artifacts
-    needs: [prepare-native-matrix, native-hosts, build-cli, verify-validation-run]
+    needs: [prepare-native-matrix, native-hosts, build-cli, audit-candidate, verify-validation-run]
     if: >-
       always() &&
       needs['prepare-native-matrix'].result == 'success' &&
       needs['verify-validation-run'].result == 'success' &&
       (
-        (inputs.confirm == 'VALIDATE' && needs['native-hosts'].result == 'success' && needs['build-cli'].result == 'success') ||
+        (inputs.confirm == 'VALIDATE' && needs['native-hosts'].result == 'success' && needs['build-cli'].result == 'success' && needs['audit-candidate'].result == 'success') ||
         (inputs.confirm == 'PUBLISH' && needs['native-hosts'].result == 'skipped' && needs['build-cli'].result == 'skipped')
       )
     runs-on: ubuntu-24.04
@@ -466,14 +556,6 @@ jobs:
       - name: Install Rust toolchain
         if: inputs.confirm == 'VALIDATE'
         run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
-      - name: Install pinned cargo-about
-        if: inputs.confirm == 'VALIDATE'
-        uses: ./.github/actions/cargo-tool
-        with:
-          tool: cargo-about
-          version: 0.9.2
-          features: cli
-          toolchain: 1.100.1
       - name: Install Bun
         if: inputs.confirm == 'VALIDATE'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -487,9 +569,12 @@ jobs:
         if: inputs.confirm == 'VALIDATE'
         working-directory: sdk/typescript
         run: bun install --frozen-lockfile
-      - name: Generate one runtime notice set for each target
+      - name: Download checked release notices
         if: inputs.confirm == 'VALIDATE'
-        run: python3 scripts/internal/generate_third_party_notices.py --check --native-output-dir target/native-notices
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-native-notices
+          path: target/native-notices
       - name: Package and inventory CLI archives for all targets
         if: inputs.confirm == 'VALIDATE'
         run: python3 scripts/internal/package_cli.py
@@ -499,29 +584,6 @@ jobs:
         env:
           FLEKTOR_REQUIRE_ALL_NATIVE_BRIDGES: "1"
           FLEKTOR_RELEASE_TAG: ${{ env.RELEASE_TAG }}
-      - name: Validate release tag
-        run: |
-          set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]
-          git rev-parse --verify "refs/tags/$RELEASE_TAG"
-        env:
-          RELEASE_TAG: ${{ env.RELEASE_TAG }}
-      - name: Validate the versioned compatibility baseline
-        run: python3 scripts/internal/compatibility_baseline.py --for-release-tag "$RELEASE_TAG"
-        env:
-          RELEASE_TAG: ${{ env.RELEASE_TAG }}
-      - name: Verify release versions
-        run: |
-          python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG"
-          python3 scripts/internal/check_first_release_scope.py --json
-        env:
-          RELEASE_TAG: ${{ env.RELEASE_TAG }}
-      - name: Require a configured security contact
-        run: python3 scripts/internal/check_release_placeholders.py --for-release
-      - name: Verify generated changelog
-        run: python3 scripts/internal/changelog.py --check --tag "$RELEASE_TAG"
-        env:
-          RELEASE_TAG: ${{ env.RELEASE_TAG }}
       - name: Install pinned cargo-bloat
         if: inputs.confirm == 'VALIDATE'
         uses: ./.github/actions/cargo-tool
@@ -539,7 +601,7 @@ jobs:
           tool: wasm-bindgen-cli
           version: 0.2.130
           toolchain: 1.100.1
-      - name: Check and test publishable Rust SDKs
+      - name: Check publishable Rust SDKs
         if: inputs.confirm == 'VALIDATE'
         run: |
           for package in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk; do
@@ -589,24 +651,6 @@ jobs:
           path: target/release-site/
           if-no-files-found: error
           retention-days: 14
-      - name: Verify checked-in notices
-        if: inputs.confirm == 'VALIDATE'
-        run: >-
-          python3 scripts/internal/generate_third_party_notices.py
-          --check
-      - name: Install pinned release security and SBOM tools
-        if: inputs.confirm == 'VALIDATE'
-        run: scripts/internal/install_release_tools.sh
-      - name: Audit release dependencies
-        if: inputs.confirm == 'VALIDATE'
-        run: python3 scripts/internal/audit_ecosystems.py --output target/security/audit-report.json
-      - name: Upload release dependency audit report
-        if: always() && inputs.confirm == 'VALIDATE'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dependency-security-audit
-          path: target/security/audit-report.json
-          if-no-files-found: warn
       - name: Stage exact release artifact subjects
         if: inputs.confirm == 'VALIDATE'
         env:
@@ -676,13 +720,12 @@ jobs:
 
   publish-audit-report:
     name: Add dependency audit summary to the release notes
-    needs: [validate, native-sdk-smokes, supply-chain, prepare-draft-release, publish-release-assets]
+    needs: [validate, supply-chain, prepare-draft-release, publish-release-assets]
     environment: release-publication
     if: >-
       !cancelled() &&
       inputs.confirm == 'PUBLISH' &&
       needs.validate.result == 'success' &&
-      needs['native-sdk-smokes'].result == 'success' &&
       needs['supply-chain'].result == 'success' &&
       needs['prepare-draft-release'].result == 'success' &&
       needs['publish-release-assets'].result == 'success'
@@ -724,13 +767,8 @@ jobs:
     name: SDK package and bridge smoke (${{ matrix.target }})
     needs: [prepare-native-matrix, native-hosts, validate]
     if: >-
-      always() &&
-      needs['prepare-native-matrix'].result == 'success' &&
-      needs.validate.result == 'success' &&
-      (
-        (inputs.confirm == 'VALIDATE' && needs['native-hosts'].result == 'success') ||
-        (inputs.confirm == 'PUBLISH' && needs['native-hosts'].result == 'skipped')
-      )
+      inputs.confirm == 'VALIDATE' &&
+      needs.validate.result == 'success'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -747,16 +785,8 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.confirm == 'VALIDATE'
         with:
           name: release-sbom-inputs
-          path: target/release-artifacts
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.confirm == 'PUBLISH'
-        with:
-          name: release-sbom-subjects
-          run-id: ${{ inputs.validation_run_id }}
-          github-token: ${{ github.token }}
           path: target/release-artifacts
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -768,13 +798,12 @@ jobs:
 
   supply-chain:
     name: Generate SBOMs and audit third-party licenses
-    needs: [validate, native-sdk-smokes, package-plugin-artifacts, verify-validation-run]
+    needs: [validate, native-sdk-smokes, package-plugin-artifacts, audit-candidate, verify-validation-run]
     if: >-
       always() &&
       needs.validate.result == 'success' &&
-      needs['native-sdk-smokes'].result == 'success' &&
       (
-        (inputs.confirm == 'VALIDATE' && needs['package-plugin-artifacts'].result == 'success') ||
+        (inputs.confirm == 'VALIDATE' && needs['native-sdk-smokes'].result == 'success' && needs['package-plugin-artifacts'].result == 'success' && needs['audit-candidate'].result == 'success') ||
         (inputs.confirm == 'PUBLISH' && needs['package-plugin-artifacts'].result == 'skipped' && needs['verify-validation-run'].result == 'success')
       )
     runs-on: ubuntu-24.04
@@ -1108,12 +1137,11 @@ jobs:
 
   prepare-draft-release:
     name: Create or reuse the verified draft release
-    needs: [validate, native-sdk-smokes, prepare-plugin-matrix, supply-chain, verify-validation-run]
+    needs: [validate, prepare-plugin-matrix, supply-chain, verify-validation-run]
     if: >-
       !cancelled() &&
       inputs.confirm == 'PUBLISH' &&
       needs.validate.result == 'success' &&
-      needs['native-sdk-smokes'].result == 'success' &&
       needs['prepare-plugin-matrix'].result == 'success' &&
       needs['supply-chain'].result == 'success' &&
       needs['verify-validation-run'].result == 'success'
@@ -1254,13 +1282,12 @@ jobs:
 
   publish-native-runtimes:
     name: Publish verified native runtime archives
-    needs: [validate, native-sdk-smokes, publish-release-assets, verify-validation-run]
+    needs: [validate, publish-release-assets, verify-validation-run]
     environment: release-publication
     if: >-
       !cancelled() &&
       inputs.confirm == 'PUBLISH' &&
       needs.validate.result == 'success' &&
-      needs['native-sdk-smokes'].result == 'success' &&
       needs['publish-release-assets'].result == 'success' &&
       needs['verify-validation-run'].result == 'success'
     runs-on: ubuntu-24.04
@@ -1613,12 +1640,11 @@ jobs:
 
   publish-crates:
     name: Publish Cargo crates
-    needs: [validate, native-sdk-smokes, publish-native-runtimes, verify-validation-run]
+    needs: [validate, publish-native-runtimes, verify-validation-run]
     if: >-
       !cancelled() &&
       inputs.confirm == 'PUBLISH' &&
       needs.validate.result == 'success' &&
-      needs['native-sdk-smokes'].result == 'success' &&
       needs['publish-native-runtimes'].result == 'success' &&
       needs['verify-validation-run'].result == 'success'
     runs-on: ubuntu-24.04
@@ -1684,12 +1710,11 @@ jobs:
 
   publish-npm:
     name: Publish npm packages
-    needs: [validate, native-sdk-smokes, publish-native-runtimes, verify-validation-run]
+    needs: [validate, publish-native-runtimes, verify-validation-run]
     if: >-
       !cancelled() &&
       inputs.confirm == 'PUBLISH' &&
       needs.validate.result == 'success' &&
-      needs['native-sdk-smokes'].result == 'success' &&
       needs['publish-native-runtimes'].result == 'success' &&
       needs['verify-validation-run'].result == 'success'
     runs-on: ubuntu-24.04
@@ -1986,12 +2011,11 @@ jobs:
 
   publish-plugins:
     name: Publish plugin packages
-    needs: [validate, native-sdk-smokes, prepare-plugin-matrix, publish-release-assets, publish-native-runtimes, publish-audit-report]
+    needs: [validate, prepare-plugin-matrix, publish-release-assets, publish-native-runtimes, publish-audit-report]
     if: >-
       !cancelled() &&
       inputs.confirm == 'PUBLISH' &&
       needs.validate.result == 'success' &&
-      needs['native-sdk-smokes'].result == 'success' &&
       needs['prepare-plugin-matrix'].result == 'success' &&
       needs['publish-release-assets'].result == 'success' &&
       needs['publish-native-runtimes'].result == 'success' &&

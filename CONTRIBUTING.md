@@ -62,9 +62,12 @@ check is not a pass. `fast` only compiles, so it runs zero tests.
 - A pull request compiles at the MSRV without running its tests, and tests the TypeScript SDK with
   the current tool versions. The nightly run on `main` adds the MSRV tests, coverage, quickstarts,
   artifact sizes, the Alpine smokes and the minimum tool versions. Read its result after a merge and
-  before a release. The `full-suite` label runs those jobs on the pull request.
-- A change to scripts or workflows runs the repository policy check. It selects the full suite only
-  when the file defines how packages are built or validated.
+  before a release. The `full-suite` label runs those jobs on the pull request. The exhaustive
+  SDK feature matrix also runs on changes to the SDK, loopback, Cargo manifests or toolchain
+  when the PR selects full Rust validation. Other full-suite Rust jobs check SDK product profiles.
+- A change to scripts or workflows runs the repository policy check. Local `auto` and Rust CI
+  use the same Cargo selection, including the full-suite fallback for build and validation inputs.
+  Test-only tooling changes do not select Rust packages.
 - CodeQL analyzes Rust on `main` and weekly, and the other languages on every pull request.
 
 ## Merging
