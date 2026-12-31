@@ -38,7 +38,6 @@ pub(crate) use crate::EgressAuthorizer;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use crate::host::durability::configured_durability_adapters;
-#[cfg(feature = "runtime")]
 #[cfg(feature = "protocol")]
 use crate::runtime::FlektorRuntime;
 #[cfg(feature = "protocol")]
