@@ -66,6 +66,7 @@ verified identity and one permission decision before accessing their provider or
 | `send_signal` | D | verified control identity | identity-bound | yes: `workflow.control` | write |
 | `settle_promise` | D | verified control identity | identity-bound | yes: `workflow.control` | write |
 | `get_promise` | D | verified control identity | identity-bound | yes: `workflow.read` | read |
+| `invoke_artifact` | D | verified control identity | identity-bound | yes: `workflow.read`, `workflow.control` | write |
 | `create_schedule` | D | verified control identity | identity-bound | yes: `schedule.control` | write |
 | `get_schedule` | D | verified control identity | identity-bound | yes: `schedule.control` | read |
 | `get_schedule_receipt` | D | verified control identity | identity-bound | yes: `schedule.control` | read |

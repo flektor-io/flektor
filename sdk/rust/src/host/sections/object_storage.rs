@@ -144,7 +144,7 @@ impl HostObjectStorageOptions {
     ) -> Result<AdapterBundle, CoreError> {
         match self {
             #[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
-            Self::S3(options) => s3::compose(options, adapters, context).await,
+            Self::S3(options) => s3::S3Composition::compose(options, adapters, context).await,
             #[cfg(not(all(feature = "s3", not(target_arch = "wasm32"))))]
             Self::S3(_) => {
                 let _ = (adapters, context);
@@ -156,37 +156,40 @@ impl HostObjectStorageOptions {
     }
 }
 
-/// Stops a Host that cannot read what its database refers to.
-pub(super) async fn require_stored_references_are_readable(
-    options: Option<&HostObjectStorageOptions>,
-    context: &SectionContext,
-) -> Result<(), CoreError> {
-    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-    if let Some(storage) = &context.storage {
-        let stored = storage
-            .stored_object_references()
-            .await
-            .map_err(|_| CoreError::Store {
-                reason: "durable storage initialization failed".into(),
-            })?;
-        let selected = |component| match options {
-            Some(HostObjectStorageOptions::S3(options)) => options.uses(component),
-            None => false,
-        };
-        let unreadable = [
-            (stored.blobs, HostObjectStorageComponent::Blobs),
-            (stored.artifacts, HostObjectStorageComponent::Artifacts),
-            (stored.catalogs, HostObjectStorageComponent::Catalogs),
-        ]
-        .into_iter()
-        .any(|(has_data, component)| has_data && !selected(component));
-        if unreadable {
-            return Err(CoreError::CapabilityUnavailable {
-                capability: "object storage for the references that the database holds".into(),
-            });
+impl HostObjectStorageOptions {
+    /// Stops a Host that cannot read what its database refers to.
+    pub(super) async fn require_stored_references_are_readable(
+        options: Option<&HostObjectStorageOptions>,
+        context: &SectionContext,
+    ) -> Result<(), CoreError> {
+        #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+        if let Some(storage) = &context.storage {
+            let stored =
+                storage
+                    .stored_object_references()
+                    .await
+                    .map_err(|_| CoreError::Store {
+                        reason: "durable storage initialization failed".into(),
+                    })?;
+            let selected = |component| match options {
+                Some(HostObjectStorageOptions::S3(options)) => options.uses(component),
+                None => false,
+            };
+            let unreadable = [
+                (stored.blobs, HostObjectStorageComponent::Blobs),
+                (stored.artifacts, HostObjectStorageComponent::Artifacts),
+                (stored.catalogs, HostObjectStorageComponent::Catalogs),
+            ]
+            .into_iter()
+            .any(|(has_data, component)| has_data && !selected(component));
+            if unreadable {
+                return Err(CoreError::CapabilityUnavailable {
+                    capability: "object storage for the references that the database holds".into(),
+                });
+            }
         }
+        #[cfg(not(all(feature = "postgres", not(target_arch = "wasm32"))))]
+        let _ = (options, context);
+        Ok(())
     }
-    #[cfg(not(all(feature = "postgres", not(target_arch = "wasm32"))))]
-    let _ = (options, context);
-    Ok(())
 }

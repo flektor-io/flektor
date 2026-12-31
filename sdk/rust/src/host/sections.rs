@@ -107,7 +107,7 @@ impl HostAdapterSections {
         if let Some(object_storage) = &self.object_storage {
             adapters = object_storage.compose(adapters, context).await?;
         }
-        object_storage::require_stored_references_are_readable(
+        HostObjectStorageOptions::require_stored_references_are_readable(
             self.object_storage.as_ref(),
             context,
         )
