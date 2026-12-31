@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "apps/cli",
+    "apps/conformance-host",
     "apps/component-runner",
     "apps/process-launcher",
     "sdk/rust",
@@ -79,9 +80,9 @@ flektor-core = { path = "engine/core", version = "0.1.1", default-features = fal
 flektor-runtime = { path = "engine/runtime", version = "0.1.1", default-features = false }
 flektor-plugin-sdk = { path = "plugins/api", version = "0.1.1", default-features = false }
 flektor-host = { path = "hosting", version = "0.1.1", default-features = false }
-flektor-hosting-testkit = { path = "hosting/testkit", version = "0.1.0", default-features = false }
+flektor-hosting-testkit = { path = "hosting/testkit", default-features = false }
 flektor-secret-vault = { package = "flektor-infrastructure-secrets-vault", path = "infrastructure/secrets/vault", version = "0.1.0", default-features = false }
-flektor-identity-oidc = { package = "flektor-infrastructure-identity-oidc", path = "infrastructure/identity/oidc", version = "0.1.0", default-features = false }
+flektor-identity-oidc = { package = "flektor-infrastructure-identity-oidc", path = "infrastructure/identity/oidc", version = "0.1.1", default-features = false }
 flektor-control-redis = { package = "flektor-infrastructure-control-redis", path = "infrastructure/control/redis", version = "0.1.0", default-features = false }
 flektor-queue-kafka = { package = "flektor-infrastructure-queue-kafka", path = "infrastructure/queue/kafka", version = "0.1.0", default-features = false }
 flektor-infrastructure-audit = { path = "infrastructure/audit", version = "0.1.0", default-features = false }
@@ -91,13 +92,13 @@ flektor-data-plane = { package = "flektor-connector-data-plane", path = "connect
 sdk-connector-data-plane = { package = "flektor-connector-data-plane", path = "connectors/data-plane", version = "0.1.0" }
 flektor-data-validation = { package = "flektor-connector-data-validation", path = "connectors/data-validation", version = "0.1.0" }
 flektor-dataframe = { package = "flektor-connector-dataframe", path = "connectors/dataframe", version = "0.1.0" }
-flektor-decision-table = { package = "flektor-connector-decision-table", path = "connectors/decision-table", version = "0.1.0" }
+flektor-decision-table = { package = "flektor-connector-decision-table", path = "connectors/decision-table", version = "0.1.1" }
 flektor-docker = { package = "flektor-connector-docker", path = "connectors/docker", version = "0.1.0" }
 sdk-connector-docker = { package = "flektor-connector-docker", path = "connectors/docker", version = "0.1.0" }
-flektor-http = { package = "flektor-connector-http", path = "connectors/http", version = "0.1.0" }
+flektor-http = { package = "flektor-connector-http", path = "connectors/http", version = "0.1.1" }
 flektor-kubernetes = { package = "flektor-connector-kubernetes", path = "connectors/kubernetes", version = "0.1.0" }
 sdk-connector-kubernetes = { package = "flektor-connector-kubernetes", path = "connectors/kubernetes", version = "0.1.0" }
-flektor-s3 = { package = "flektor-connector-s3", path = "connectors/s3", version = "0.1.0" }
+flektor-s3 = { package = "flektor-connector-s3", path = "connectors/s3", version = "0.1.1" }
 flektor-shell = { package = "flektor-connector-shell", path = "connectors/shell", version = "0.1.0" }
 sdk-connector-shell = { package = "flektor-connector-shell", path = "connectors/shell", version = "0.1.0" }
 flektor-sql = { package = "flektor-connector-sql", path = "connectors/sql", version = "0.1.0" }
@@ -108,10 +109,9 @@ sdk-connector-reconcile = { package = "flektor-connector-reconcile", path = "con
 flektor-python = { package = "flektor-connector-python", path = "connectors/python", version = "0.1.0" }
 flektor-messaging = { package = "flektor-connector-messaging", path = "connectors/messaging", version = "0.1.0" }
 sdk-connector-messaging = { package = "flektor-connector-messaging", path = "connectors/messaging", version = "0.1.0" }
-flektor-cli = { package = "flektor-app-cli", path = "apps/cli", version = "0.1.0" }
-flektor-app-cli = { package = "flektor-app-cli", path = "apps/cli", version = "0.1.0" }
-flektor-provider-http = { package = "flektor-connector-http-provider", path = "connectors/http/provider", version = "0.1.0" }
-flektor-provider-aws-s3 = { package = "flektor-connector-s3-provider", path = "connectors/s3/provider", version = "0.1.0" }
+flektor-cli = { path = "apps/cli" }
+flektor-provider-http = { package = "flektor-connector-http-provider", path = "connectors/http/provider", version = "0.1.1" }
+flektor-provider-aws-s3 = { package = "flektor-connector-s3-provider", path = "connectors/s3/provider", version = "0.1.1" }
 flektor-provider-cache = { package = "flektor-connector-cache-provider", path = "connectors/cache/provider", version = "0.1.0" }
 flektor-provider-data-plane = { package = "flektor-connector-data-plane-provider", path = "connectors/data-plane/provider", version = "0.1.0" }
 flektor-provider-dataframe = { package = "flektor-connector-dataframe-provider", path = "connectors/dataframe/provider", version = "0.1.0" }

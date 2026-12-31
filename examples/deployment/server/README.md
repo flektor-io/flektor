@@ -22,7 +22,7 @@ with a proxy: a single static token is not enough for a public listener. Use a
 Build the two binaries on Linux with glibc, from the repository root:
 
 ```sh
-cargo build --release --locked -p flektor-app-cli --bin flektor-server --bin flektorctl
+cargo build --release --locked -p flektor-cli --features server --bin flektor-server --bin flektorctl
 bash examples/deployment/server/scripts/stage-artifacts.sh target/release
 ```
 

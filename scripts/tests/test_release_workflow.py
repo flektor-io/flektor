@@ -177,7 +177,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn('"CARGO_BUILD_JOBS=$cargo_build_jobs"', alpine_script)
         self.assertIn("build_cli_alpine.sh", cli_musl_build["run"])
         self.assertIn("protobuf-dev", cli_alpine_script)
-        self.assertIn("cargo build --package flektor-app-cli", cli_alpine_script)
+        self.assertIn("cargo build --package flektor-cli", cli_alpine_script)
         for script in (alpine_script, cli_alpine_script):
             self.assertIn('trap "chown -R $HOST_UID:$HOST_GID', script)
             self.assertIn('--env HOST_UID="$(id -u)"', script)
@@ -273,6 +273,20 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 "flektor-host",
                 "workspace dependencies",
                 "@flektor-io/sdk",
+                "flektor-cli",
+                "flektor-connector-http",
+                "flektor-connector-http-provider",
+                "flektor-connector-s3",
+                "flektor-connector-s3-provider",
+                "flektor-connector-decision-table",
+                "flektor-infrastructure-identity-oidc",
+                "@flektor-io/cli",
+                "@flektor-io/cli-darwin-arm64",
+                "@flektor-io/cli-linux-arm64-gnu",
+                "@flektor-io/cli-linux-arm64-musl",
+                "@flektor-io/cli-linux-x64-gnu",
+                "@flektor-io/cli-linux-x64-musl",
+                "@flektor-io/cli-win32-x64-msvc",
                 "@flektor-io/runtime-darwin-arm64",
                 "@flektor-io/runtime-linux-arm64-gnu",
                 "@flektor-io/runtime-linux-arm64-musl",
@@ -297,6 +311,20 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 "flektor-runtime",
                 "flektor-host",
                 "@flektor-io/sdk",
+                "flektor-cli",
+                "flektor-connector-http",
+                "flektor-connector-http-provider",
+                "flektor-connector-s3",
+                "flektor-connector-s3-provider",
+                "flektor-connector-decision-table",
+                "flektor-infrastructure-identity-oidc",
+                "@flektor-io/cli",
+                "@flektor-io/cli-darwin-arm64",
+                "@flektor-io/cli-linux-arm64-gnu",
+                "@flektor-io/cli-linux-arm64-musl",
+                "@flektor-io/cli-linux-x64-gnu",
+                "@flektor-io/cli-linux-x64-musl",
+                "@flektor-io/cli-win32-x64-msvc",
                 "@flektor-io/runtime-darwin-arm64",
                 "@flektor-io/runtime-linux-arm64-gnu",
                 "@flektor-io/runtime-linux-arm64-musl",

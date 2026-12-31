@@ -1,0 +1,29 @@
+[package]
+name = "flektor-app-conformance-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Test hosts for SDK conformance"
+publish = false
+autobins = false
+
+[[bin]]
+name = "flektor-conformance-host"
+path = "src/bin/flektor-conformance-host.rs"
+
+[[bin]]
+name = "flektor-sdk-gateway"
+path = "src/bin/flektor-sdk-gateway.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+flektor-cli = { path = "../cli" }
+flektor-host = { workspace = true, features = ["protocol"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "time", "macros", "net", "signal", "sync"] }

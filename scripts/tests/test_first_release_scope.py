@@ -37,7 +37,7 @@ class FirstReleaseScopeTests(unittest.TestCase):
         report = availability_inventory(checker.inventory, host, cargo_rows(ROOT))
         self.assertEqual(report, availability_inventory(checker.inventory, host, cargo_rows(ROOT)))
         artifacts = report["artifacts"]
-        self.assertEqual(sum(row["scope"] == "planned" for row in artifacts), 199)
+        self.assertEqual(sum(row["scope"] == "planned" for row in artifacts), 213)
         self.assertEqual(sum(row["scope"] == "deferred" for row in artifacts), 0)
         self.assertEqual(sum(row["scope"] == "excluded" for row in artifacts), 2)
         self.assertTrue(all(row["availability"] == "unknown" for row in artifacts))
@@ -59,12 +59,12 @@ class FirstReleaseScopeTests(unittest.TestCase):
         checker = ReleaseScopeChecker(ROOT)
         self.assertEqual(checker.check(), [])
         plan = checker.inventory
-        self.assertEqual(plan["productCount"], 199)
+        self.assertEqual(plan["productCount"], 213)
         self.assertEqual(plan["connectorSboms"], 87)
         self.assertEqual(plan["hostTargets"], plan["cliTargets"])
         self.assertEqual(len(plan["consumerChecks"]), 12)
         self.assertEqual(plan["consumerChecks"][0][0], "bun")
-        self.assertEqual(len(plan["cargo"]), 6)
+        self.assertEqual(len(plan["cargo"]), 13)
         self.assertEqual(len(runtime_manifests(ROOT)), 6)
         for flat in (False, True):
             with self.subTest(flat=flat), tempfile.TemporaryDirectory() as directory:
@@ -83,7 +83,7 @@ class FirstReleaseScopeTests(unittest.TestCase):
 
     def test_public_readback_covers_every_staged_owner_archive(self) -> None:
         staged = cargo_rows(ROOT)
-        self.assertEqual(len(staged), 6)
+        self.assertEqual(len(staged), 13)
         self.assertEqual(staged, cargo_rows(ROOT, "v0.2.0"))
         self.assertEqual({row.split("\t")[2] for row in staged}, {ReleaseVersions(ROOT).version()})
 
@@ -170,6 +170,13 @@ class FirstReleaseScopeTests(unittest.TestCase):
         self.assertEqual(
             checker._sdk_products(),
             [
+                "@flektor-io/cli",
+                "@flektor-io/cli-darwin-arm64",
+                "@flektor-io/cli-linux-arm64-gnu",
+                "@flektor-io/cli-linux-arm64-musl",
+                "@flektor-io/cli-linux-x64-gnu",
+                "@flektor-io/cli-linux-x64-musl",
+                "@flektor-io/cli-win32-x64-msvc",
                 "@flektor-io/runtime-darwin-arm64",
                 "@flektor-io/runtime-linux-arm64-gnu",
                 "@flektor-io/runtime-linux-arm64-musl",
@@ -177,9 +184,16 @@ class FirstReleaseScopeTests(unittest.TestCase):
                 "@flektor-io/runtime-linux-x64-musl",
                 "@flektor-io/runtime-win32-x64-msvc",
                 "@flektor-io/sdk",
+                "flektor-cli",
+                "flektor-connector-decision-table",
+                "flektor-connector-http",
+                "flektor-connector-http-provider",
+                "flektor-connector-s3",
+                "flektor-connector-s3-provider",
                 "flektor-contracts",
                 "flektor-core",
                 "flektor-host",
+                "flektor-infrastructure-identity-oidc",
                 "flektor-plugin-sdk",
                 "flektor-runtime",
                 "flektor-sdk",
@@ -264,7 +278,7 @@ class ReleaseReceiptTests(unittest.TestCase):
                 row["scope"] = "deferred"
         self.assertEqual(self.apply(self.claims("cargo", "validated")), [])
         errors = self.apply(self.claims("cargo", "published"))
-        self.assertEqual(len(errors), 6)
+        self.assertEqual(len(errors), 13)
         self.assertTrue(all("publication is deferred" in error for error in errors))
 
     def test_the_sdk_cannot_be_published_before_its_runtime_packages(self) -> None:

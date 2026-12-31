@@ -6,11 +6,15 @@ name = "flektor-app-benchmarks"
 
 [packages."apps/cli/Cargo.toml"]
 path = "apps/cli"
-name = "flektor-app-cli"
+name = "flektor-cli"
 
 [packages."apps/component-runner/Cargo.toml"]
 path = "apps/component-runner"
 name = "flektor-app-component-runner"
+
+[packages."apps/conformance-host/Cargo.toml"]
+path = "apps/conformance-host"
+name = "flektor-app-conformance-host"
 
 [packages."apps/loopback/Cargo.toml"]
 path = "apps/loopback"

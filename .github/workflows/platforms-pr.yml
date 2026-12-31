@@ -117,7 +117,7 @@ jobs:
           TARGET: ${{ matrix.target }}
       - name: Test the CLI
         if: matrix.suite != 'bridge-and-host'
-        run: cargo test -p flektor-app-cli --target "$TARGET" --locked
+        run: cargo test -p flektor-cli --features server --target "$TARGET" --locked
         env:
           TARGET: ${{ matrix.target }}
       - name: Test the plugin manager and the file secret provider

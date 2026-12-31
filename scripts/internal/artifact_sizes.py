@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -298,7 +299,7 @@ class ArtifactSizes:
             "flektor-host",
             "flektor-sdk",
         ):
-            if path.name.startswith(f"{package}-"):
+            if re.match(rf"{package}-[0-9]", path.name):
                 return f"rust/{package}"
         return None
 

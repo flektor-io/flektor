@@ -2333,53 +2333,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "flektor-app-cli"
-version = "0.1.1"
-dependencies = [
- "anstream",
- "async-trait",
- "base64 0.23.1",
- "chrono",
- "clap",
- "clap_complete",
- "flektor-connector-decision-table",
- "flektor-connector-http-provider",
- "flektor-connector-s3-provider",
- "flektor-contracts",
- "flektor-host",
- "flektor-hosting-testkit",
- "flektor-infrastructure-identity-oidc",
- "flektor-plugin-sdk",
- "flektor-runtime",
- "flektor-sdk",
- "futures",
- "hex",
- "prost-types",
- "reqwest 0.13.5",
- "ring",
- "rustls",
- "semver",
- "serde",
- "serde_json",
- "serde_norway",
- "sha2 0.11.3",
- "terminal_size",
- "testcontainers-modules",
- "thiserror",
- "tokio",
- "tokio-rustls",
- "tokio-stream",
- "tonic",
- "tower",
- "url",
- "uuid",
-]
-
-[[package]]
 name = "flektor-app-component-runner"
 version = "0.1.1"
 dependencies = [
  "flektor-host",
+ "tokio",
+]
+
+[[package]]
+name = "flektor-app-conformance-host"
+version = "0.1.1"
+dependencies = [
+ "clap",
+ "flektor-cli",
+ "flektor-host",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 
@@ -2426,7 +2395,7 @@ dependencies = [
  "axum",
  "chrono",
  "clap",
- "flektor-app-cli",
+ "flektor-cli",
  "flektor-connector-cache-provider",
  "flektor-connector-data-plane-provider",
  "flektor-connector-data-validation",
@@ -2473,6 +2442,49 @@ dependencies = [
  "flektor-app-loopback",
  "libloading",
  "serde_json",
+]
+
+[[package]]
+name = "flektor-cli"
+version = "0.1.1"
+dependencies = [
+ "anstream",
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "clap",
+ "clap_complete",
+ "flektor-connector-decision-table",
+ "flektor-connector-http-provider",
+ "flektor-connector-s3-provider",
+ "flektor-contracts",
+ "flektor-host",
+ "flektor-hosting-testkit",
+ "flektor-infrastructure-identity-oidc",
+ "flektor-plugin-sdk",
+ "flektor-runtime",
+ "flektor-sdk",
+ "futures",
+ "hex",
+ "prost-types",
+ "reqwest 0.13.5",
+ "ring",
+ "rustls",
+ "semver",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "sha2 0.11.3",
+ "terminal_size",
+ "testcontainers-modules",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
+ "tokio-stream",
+ "tonic",
+ "tower",
+ "url",
+ "uuid",
 ]
 
 [[package]]

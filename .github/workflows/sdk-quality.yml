@@ -493,7 +493,7 @@ jobs:
         run: bun run --cwd sdk/typescript build
       - name: Build the playground Host outside the lane time limit
         run: >-
-          cargo build --locked -p flektor-app-cli --bin flektorctl
+          cargo build --locked -p flektor-cli -p flektor-app-conformance-host --bin flektorctl
           --bin flektor-conformance-host --bin flektor-sdk-gateway
       - name: Run conformance matrix
         env:

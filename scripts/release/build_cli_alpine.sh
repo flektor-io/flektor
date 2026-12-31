@@ -44,7 +44,7 @@ docker run --rm --platform "$container_platform" \
       exit 2
     fi
     protoc --version
-    cargo build --package flektor-app-cli --bin flektorctl \
+    cargo build --package flektor-cli --bin flektorctl \
       --target "$TARGET" --release --locked
     cp "/workspace/target/$TARGET/release/flektorctl" \
       "/workspace/target/cli-builds/$TARGET/flektorctl"

@@ -17,7 +17,7 @@ use support::TestExpect;
 
 use async_trait::async_trait;
 use clap::Parser;
-use flektor_app_cli::operations::Cli;
+use flektor_cli::operations::Cli;
 use flektor_host::protocol_impl::control::{
     ControlError, ControlErrorCode, ControlEventStream, ControlGrpcService, ControlHost,
     ControlRequestContext,

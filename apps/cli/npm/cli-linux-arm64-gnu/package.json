@@ -1,0 +1,25 @@
+{
+  "name": "@flektor-io/cli-linux-arm64-gnu",
+  "version": "0.1.1",
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "flektorctl binary for Linux arm64 with glibc",
+  "license": "MIT",
+  "repository": "https://github.com/flektor-io/flektor",
+  "files": [
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.txt",
+    "bin/flektorctl"
+  ],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "libc": [
+    "glibc"
+  ]
+}

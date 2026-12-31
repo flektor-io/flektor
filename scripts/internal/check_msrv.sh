@@ -37,7 +37,7 @@ if [ "${FLEKTOR_MSRV_SCOPE:-all}" != check ]; then
     rustup run 1.95.0 cargo test --workspace --exclude flektor-app-benchmarks --exclude rdkafka --all-targets --all-features --locked -- --test-threads=1 || status=1
 fi
 
-for package in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk; do
+for package in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk flektor-connector-http flektor-connector-s3 flektor-connector-decision-table flektor-infrastructure-identity-oidc flektor-connector-http-provider flektor-connector-s3-provider flektor-cli; do
   run_check "independent package on Rust 1.95: $package" \
     rustup run 1.95.0 cargo check -p "$package" --lib --all-features --locked || status=1
 done

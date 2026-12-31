@@ -1,5 +1,5 @@
 use clap::Parser;
-use flektor_app_cli::LocalHostProcess;
+use flektor_cli::LocalHostProcess;
 use serde::Serialize;
 use std::fs::create_dir_all as FsCreateDirAll;
 use std::fs::write as FsWrite;

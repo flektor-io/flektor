@@ -266,8 +266,21 @@ RUST_PRODUCTS = {
     "flektor-runtime",
     "flektor-sdk",
 }
+# RFC 0011 publishes the CLI and the support crates that it needs.
+PUBLISHED_PROVIDERS = {
+    "flektor-connector-http-provider",
+    "flektor-connector-s3-provider",
+}
+CLI_PACKAGES = {
+    "flektor-cli",
+    "flektor-connector-decision-table",
+    "flektor-connector-http",
+    "flektor-connector-s3",
+    "flektor-infrastructure-identity-oidc",
+    *PUBLISHED_PROVIDERS,
+}
 PUBLISHED_PACKAGES = RUST_PRODUCTS
-PUBLISHED_WORKSPACE_PACKAGES = RUST_PRODUCTS
+PUBLISHED_WORKSPACE_PACKAGES = RUST_PRODUCTS | CLI_PACKAGES
 SDK_SUPPORT_DEPENDENCIES = {
     "flektor-contracts",
     "flektor-core",
@@ -1919,7 +1932,7 @@ def main() -> int:
         if package is None:
             errors.append(f"expected workspace package is missing: {name}")
             continue
-        if package.get("publish") != []:
+        if package.get("publish") != [] and name not in PUBLISHED_PROVIDERS:
             errors.append(f"{name} must remain publish = false")
         actual = {
             dependency["name"]

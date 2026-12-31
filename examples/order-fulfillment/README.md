@@ -86,7 +86,7 @@ for TLS and migrations. Set `FLEKTOR_DATABASE_URL` to the TLS connection string 
 `flektor` once. From the repository root, you can run the CLI directly from source:
 
 ```sh
-cargo run --locked -p flektor-app-cli --bin flektorctl -- \
+cargo run --locked -p flektor-cli --bin flektorctl -- \
   storage migrate postgres --connection-ref env:FLEKTOR_DATABASE_URL --schema flektor
 ```
 

@@ -6,7 +6,6 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Provider-neutral HTTP and GraphQL connector for Flektor"
-publish = false
 autobins = false
 [lib]
 doctest = false
