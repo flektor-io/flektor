@@ -2642,6 +2642,7 @@ pub use flektor_host::host::builder::RemotePortBridgeConfig
 pub struct flektor_host::host::builder::AdapterBundle
 impl flektor_host::host::AdapterBundle
 pub fn flektor_host::host::AdapterBundle::connector_package(self, alloc::boxed::Box<dyn flektor_plugin_sdk::api::neutral::package::ConnectorPackage>) -> Self
+pub fn flektor_host::host::AdapterBundle::event_consumer(self, alloc::sync::Arc<dyn flektor_host::host::EventSourceConsumer>) -> Self
 pub fn flektor_host::host::AdapterBundle::execution_audit(self, alloc::sync::Arc<dyn flektor_contracts::ports::execution_audit::ExecutionAuditPort>) -> Self
 pub fn flektor_host::host::AdapterBundle::new() -> Self
 pub fn flektor_host::host::AdapterBundle::observability(self, flektor_host::host::observability::ObservabilityBundle) -> Self
@@ -2751,6 +2752,10 @@ impl core::marker::Unpin for flektor_host::host::builder::HostBuilder
 impl core::marker::UnsafeUnpin for flektor_host::host::builder::HostBuilder
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::host::builder::HostBuilder
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::host::builder::HostBuilder
+pub trait flektor_host::host::builder::EventSourceConsumer: flektor_contracts::ports::runtime::ResourceLifecycle
+pub fn flektor_host::host::builder::EventSourceConsumer::attach(&self, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::RuntimeEventSource>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::QuarantineStorePort>) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl flektor_host::host::EventSourceConsumer for flektor_host::queue_kafka::KafkaEventIngress
+pub fn flektor_host::queue_kafka::KafkaEventIngress::attach(&self, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::RuntimeEventSource>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::QuarantineStorePort>) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub trait flektor_host::host::builder::HostPort: core::any::Any + core::marker::Send + core::marker::Sync + 'static
 pub fn flektor_host::host::builder::HostPort::install(alloc::sync::Arc<Self>, &mut flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub fn flektor_host::host::builder::HostPort::wire_name(&self) -> &str
@@ -3857,6 +3862,7 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_host::host::WorkflowSource
 pub struct flektor_host::host::AdapterBundle
 impl flektor_host::host::AdapterBundle
 pub fn flektor_host::host::AdapterBundle::connector_package(self, alloc::boxed::Box<dyn flektor_plugin_sdk::api::neutral::package::ConnectorPackage>) -> Self
+pub fn flektor_host::host::AdapterBundle::event_consumer(self, alloc::sync::Arc<dyn flektor_host::host::EventSourceConsumer>) -> Self
 pub fn flektor_host::host::AdapterBundle::execution_audit(self, alloc::sync::Arc<dyn flektor_contracts::ports::execution_audit::ExecutionAuditPort>) -> Self
 pub fn flektor_host::host::AdapterBundle::new() -> Self
 pub fn flektor_host::host::AdapterBundle::observability(self, flektor_host::host::observability::ObservabilityBundle) -> Self
@@ -4595,6 +4601,10 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::host::WorkflowReg
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::host::WorkflowRegistryLimits
 pub trait flektor_host::host::DefinitionLoader: core::marker::Send + core::marker::Sync
 pub fn flektor_host::host::DefinitionLoader::load<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::scope::ProductScope, &'life2 str, &'life3 flektor_contracts::domain::utils::version::Version) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_host::host::LoadedWorkflowDefinition, flektor_host::host::DefinitionLoadError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub trait flektor_host::host::EventSourceConsumer: flektor_contracts::ports::runtime::ResourceLifecycle
+pub fn flektor_host::host::EventSourceConsumer::attach(&self, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::RuntimeEventSource>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::QuarantineStorePort>) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl flektor_host::host::EventSourceConsumer for flektor_host::queue_kafka::KafkaEventIngress
+pub fn flektor_host::queue_kafka::KafkaEventIngress::attach(&self, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::RuntimeEventSource>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::QuarantineStorePort>) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub trait flektor_host::host::HostPort: core::any::Any + core::marker::Send + core::marker::Sync + 'static
 pub fn flektor_host::host::HostPort::install(alloc::sync::Arc<Self>, &mut flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub fn flektor_host::host::HostPort::wire_name(&self) -> &str
@@ -14101,6 +14111,256 @@ impl flektor_host::plugin_runtime::WasmExecutor for flektor_host::plugin_host::w
 pub fn flektor_host::plugin_host::wasm::ComponentExecutor::execute<'life0, 'async_trait>(&'life0 self, flektor_plugin_sdk::api::neutral::invocation::Invocation) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_plugin_sdk::api::neutral::invocation::OperatorOutput, flektor_plugin_sdk::api::neutral::invocation::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub mod flektor_host::plugins
 pub use flektor_host::plugins::api
+pub mod flektor_host::queue_kafka
+pub enum flektor_host::queue_kafka::IngestOutcome
+pub flektor_host::queue_kafka::IngestOutcome::Accepted(flektor_contracts::ports::runtime::ingress::IngestReceipt)
+pub flektor_host::queue_kafka::IngestOutcome::Duplicate(flektor_contracts::ports::runtime::ingress::IngestReceipt)
+pub flektor_host::queue_kafka::IngestOutcome::Paused
+pub flektor_host::queue_kafka::IngestOutcome::Quarantined(flektor_contracts::ports::runtime::ingress::QuarantineReceipt)
+pub flektor_host::queue_kafka::IngestOutcome::Retry(core::time::Duration)
+impl core::clone::Clone for flektor_host::queue_kafka::IngestOutcome
+pub fn flektor_host::queue_kafka::IngestOutcome::clone(&self) -> flektor_host::queue_kafka::IngestOutcome
+impl core::cmp::Eq for flektor_host::queue_kafka::IngestOutcome
+impl core::cmp::PartialEq for flektor_host::queue_kafka::IngestOutcome
+pub fn flektor_host::queue_kafka::IngestOutcome::eq(&self, &flektor_host::queue_kafka::IngestOutcome) -> bool
+impl core::fmt::Debug for flektor_host::queue_kafka::IngestOutcome
+pub fn flektor_host::queue_kafka::IngestOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_host::queue_kafka::IngestOutcome
+impl core::marker::Freeze for flektor_host::queue_kafka::IngestOutcome
+impl core::marker::Send for flektor_host::queue_kafka::IngestOutcome
+impl core::marker::Sync for flektor_host::queue_kafka::IngestOutcome
+impl core::marker::Unpin for flektor_host::queue_kafka::IngestOutcome
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::IngestOutcome
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::IngestOutcome
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::IngestOutcome
+pub enum flektor_host::queue_kafka::KafkaSaslMechanism
+pub flektor_host::queue_kafka::KafkaSaslMechanism::Plain
+pub flektor_host::queue_kafka::KafkaSaslMechanism::ScramSha256
+pub flektor_host::queue_kafka::KafkaSaslMechanism::ScramSha512
+impl core::clone::Clone for flektor_host::queue_kafka::KafkaSaslMechanism
+pub fn flektor_host::queue_kafka::KafkaSaslMechanism::clone(&self) -> flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::cmp::Eq for flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::cmp::PartialEq for flektor_host::queue_kafka::KafkaSaslMechanism
+pub fn flektor_host::queue_kafka::KafkaSaslMechanism::eq(&self, &flektor_host::queue_kafka::KafkaSaslMechanism) -> bool
+impl core::default::Default for flektor_host::queue_kafka::KafkaSaslMechanism
+pub fn flektor_host::queue_kafka::KafkaSaslMechanism::default() -> flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::fmt::Debug for flektor_host::queue_kafka::KafkaSaslMechanism
+pub fn flektor_host::queue_kafka::KafkaSaslMechanism::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::marker::StructuralPartialEq for flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::marker::Freeze for flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::marker::Send for flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaSaslMechanism
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaSaslMechanism
+pub enum flektor_host::queue_kafka::KafkaSecurity
+pub flektor_host::queue_kafka::KafkaSecurity::Plaintext
+pub flektor_host::queue_kafka::KafkaSecurity::SaslTls
+pub flektor_host::queue_kafka::KafkaSecurity::SaslTls::ca_handle: core::option::Option<alloc::string::String>
+pub flektor_host::queue_kafka::KafkaSecurity::SaslTls::mechanism: flektor_host::queue_kafka::KafkaSaslMechanism
+pub flektor_host::queue_kafka::KafkaSecurity::SaslTls::secrets: flektor_host::queue_kafka::KafkaSecretHandles
+pub flektor_host::queue_kafka::KafkaSecurity::Tls
+pub flektor_host::queue_kafka::KafkaSecurity::Tls::ca_handle: core::option::Option<alloc::string::String>
+impl core::clone::Clone for flektor_host::queue_kafka::KafkaSecurity
+pub fn flektor_host::queue_kafka::KafkaSecurity::clone(&self) -> flektor_host::queue_kafka::KafkaSecurity
+impl core::cmp::Eq for flektor_host::queue_kafka::KafkaSecurity
+impl core::cmp::PartialEq for flektor_host::queue_kafka::KafkaSecurity
+pub fn flektor_host::queue_kafka::KafkaSecurity::eq(&self, &flektor_host::queue_kafka::KafkaSecurity) -> bool
+impl core::fmt::Debug for flektor_host::queue_kafka::KafkaSecurity
+pub fn flektor_host::queue_kafka::KafkaSecurity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_host::queue_kafka::KafkaSecurity
+impl core::marker::Freeze for flektor_host::queue_kafka::KafkaSecurity
+impl core::marker::Send for flektor_host::queue_kafka::KafkaSecurity
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaSecurity
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaSecurity
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaSecurity
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaSecurity
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaSecurity
+pub enum flektor_host::queue_kafka::KafkaValidationError
+pub flektor_host::queue_kafka::KafkaValidationError::BootstrapServers
+pub flektor_host::queue_kafka::KafkaValidationError::FlowControl
+pub flektor_host::queue_kafka::KafkaValidationError::Identifier
+pub flektor_host::queue_kafka::KafkaValidationError::ProductionSecurity
+pub flektor_host::queue_kafka::KafkaValidationError::SecretHandle
+pub flektor_host::queue_kafka::KafkaValidationError::Timeout
+pub flektor_host::queue_kafka::KafkaValidationError::Topology
+impl core::clone::Clone for flektor_host::queue_kafka::KafkaValidationError
+pub fn flektor_host::queue_kafka::KafkaValidationError::clone(&self) -> flektor_host::queue_kafka::KafkaValidationError
+impl core::cmp::Eq for flektor_host::queue_kafka::KafkaValidationError
+impl core::cmp::PartialEq for flektor_host::queue_kafka::KafkaValidationError
+pub fn flektor_host::queue_kafka::KafkaValidationError::eq(&self, &flektor_host::queue_kafka::KafkaValidationError) -> bool
+impl core::error::Error for flektor_host::queue_kafka::KafkaValidationError
+impl core::fmt::Debug for flektor_host::queue_kafka::KafkaValidationError
+pub fn flektor_host::queue_kafka::KafkaValidationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for flektor_host::queue_kafka::KafkaValidationError
+pub fn flektor_host::queue_kafka::KafkaValidationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::queue_kafka::KafkaValidationError
+impl core::marker::StructuralPartialEq for flektor_host::queue_kafka::KafkaValidationError
+impl core::marker::Freeze for flektor_host::queue_kafka::KafkaValidationError
+impl core::marker::Send for flektor_host::queue_kafka::KafkaValidationError
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaValidationError
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaValidationError
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaValidationError
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaValidationError
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaValidationError
+pub struct flektor_host::queue_kafka::KafkaEventIngress
+impl flektor_host::queue_kafka::KafkaEventIngress
+pub async fn flektor_host::queue_kafka::KafkaEventIngress::connect(&str, flektor_host::queue_kafka::KafkaOptions, core::option::Option<&str>, flektor_contracts::domain::workflow::source::SourceBindingRef, &dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
+impl flektor_contracts::ports::runtime::ResourceLifecycle for flektor_host::queue_kafka::KafkaEventIngress
+pub fn flektor_host::queue_kafka::KafkaEventIngress::health<'life0, 'async_trait>(&'life0 self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::queue_kafka::KafkaEventIngress::name(&self) -> &str
+pub fn flektor_host::queue_kafka::KafkaEventIngress::quiesce(&self)
+pub fn flektor_host::queue_kafka::KafkaEventIngress::shutdown<'life0, 'async_trait>(&'life0 self, core::time::Duration) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::queue_kafka::KafkaEventIngress::start(&self) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl flektor_host::host::EventSourceConsumer for flektor_host::queue_kafka::KafkaEventIngress
+pub fn flektor_host::queue_kafka::KafkaEventIngress::attach(&self, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::RuntimeEventSource>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::QuarantineStorePort>) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl !core::marker::Freeze for flektor_host::queue_kafka::KafkaEventIngress
+impl core::marker::Send for flektor_host::queue_kafka::KafkaEventIngress
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaEventIngress
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaEventIngress
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaEventIngress
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaEventIngress
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaEventIngress
+pub struct flektor_host::queue_kafka::KafkaEventSource
+impl flektor_host::queue_kafka::KafkaEventSource
+pub async fn flektor_host::queue_kafka::KafkaEventSource::connect(flektor_host::queue_kafka::KafkaOptions, core::option::Option<&str>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::RuntimeEventSource>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort>, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ingress::QuarantinePort>, &dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
+pub fn flektor_host::queue_kafka::KafkaEventSource::managed_resource(&alloc::sync::Arc<Self>, flektor_contracts::domain::context::node::NodeContext, flektor_contracts::domain::workflow::source::SourceBindingRef, usize) -> alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ResourceLifecycle>
+pub async fn flektor_host::queue_kafka::KafkaEventSource::run_once(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::domain::workflow::source::SourceBindingRef, usize) -> core::result::Result<alloc::vec::Vec<flektor_host::queue_kafka::IngestOutcome>, flektor_contracts::domain::error::core::CoreError>
+impl flektor_contracts::ports::runtime::ingress::RuntimeEventSource for flektor_host::queue_kafka::KafkaEventSource
+pub fn flektor_host::queue_kafka::KafkaEventSource::ingest<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, flektor_contracts::domain::workflow::source::SourceBindingRef, flektor_contracts::ports::runtime::ingress::IngressEnvelope) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::runtime::ingress::IngestReceipt, flektor_contracts::ports::runtime::ingress::IngressError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+impl !core::marker::Freeze for flektor_host::queue_kafka::KafkaEventSource
+impl core::marker::Send for flektor_host::queue_kafka::KafkaEventSource
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaEventSource
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaEventSource
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaEventSource
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaEventSource
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaEventSource
+pub struct flektor_host::queue_kafka::KafkaJobConsumer
+impl flektor_contracts::ports::execution::queue::JobConsumer for flektor_host::queue_kafka::KafkaJobConsumer
+pub fn flektor_host::queue_kafka::KafkaJobConsumer::receive_batch<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, usize) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<flektor_contracts::ports::execution::queue::JobDelivery>, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+impl !core::marker::Freeze for flektor_host::queue_kafka::KafkaJobConsumer
+impl core::marker::Send for flektor_host::queue_kafka::KafkaJobConsumer
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaJobConsumer
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaJobConsumer
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaJobConsumer
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaJobConsumer
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaJobConsumer
+pub struct flektor_host::queue_kafka::KafkaJobQueue
+impl core::clone::Clone for flektor_host::queue_kafka::KafkaJobQueue
+pub fn flektor_host::queue_kafka::KafkaJobQueue::clone(&self) -> flektor_host::queue_kafka::KafkaJobQueue
+impl flektor_contracts::ports::execution::queue::JobQueue for flektor_host::queue_kafka::KafkaJobQueue
+pub fn flektor_host::queue_kafka::KafkaJobQueue::enqueue<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, flektor_contracts::domain::state::snapshot::durable::Job) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::queue_kafka::KafkaJobQueue::enqueue_after<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, flektor_contracts::domain::state::snapshot::durable::Job, core::time::Duration) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::queue_kafka::KafkaJobQueue::lifecycle_resource(&self) -> core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ResourceLifecycle>>
+impl core::marker::Freeze for flektor_host::queue_kafka::KafkaJobQueue
+impl core::marker::Send for flektor_host::queue_kafka::KafkaJobQueue
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaJobQueue
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaJobQueue
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaJobQueue
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaJobQueue
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaJobQueue
+pub struct flektor_host::queue_kafka::KafkaObservation
+impl flektor_contracts::ports::queue_observation::QueueObservationPort for flektor_host::queue_kafka::KafkaObservation
+pub fn flektor_host::queue_kafka::KafkaObservation::deep_health<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::queue_observation::QueueHealth, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_host::queue_kafka::KafkaObservation::observe_durable_outboxes<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<flektor_contracts::ports::queue_observation::DurableOutboxObservation>, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::queue_kafka::KafkaObservation::observe_queue<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::queue_observation::QueueObservationSnapshot, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+impl core::marker::Freeze for flektor_host::queue_kafka::KafkaObservation
+impl core::marker::Send for flektor_host::queue_kafka::KafkaObservation
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaObservation
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaObservation
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaObservation
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaObservation
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaObservation
+pub struct flektor_host::queue_kafka::KafkaOptions
+impl flektor_host::queue_kafka::KafkaOptions
+pub fn flektor_host::queue_kafka::KafkaOptions::for_production(self) -> Self
+pub fn flektor_host::queue_kafka::KafkaOptions::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn flektor_host::queue_kafka::KafkaOptions::validate(&self) -> core::result::Result<(), flektor_host::queue_kafka::KafkaValidationError>
+pub fn flektor_host::queue_kafka::KafkaOptions::with_existing_topic(self) -> Self
+pub fn flektor_host::queue_kafka::KafkaOptions::with_flow_control(self, usize, usize, usize) -> Self
+pub fn flektor_host::queue_kafka::KafkaOptions::with_security(self, flektor_host::queue_kafka::KafkaSecurity) -> Self
+pub fn flektor_host::queue_kafka::KafkaOptions::with_timeouts(self, core::time::Duration, core::time::Duration, core::time::Duration) -> Self
+pub fn flektor_host::queue_kafka::KafkaOptions::with_topology(self, flektor_host::queue_kafka::KafkaTopology) -> Self
+impl core::clone::Clone for flektor_host::queue_kafka::KafkaOptions
+pub fn flektor_host::queue_kafka::KafkaOptions::clone(&self) -> flektor_host::queue_kafka::KafkaOptions
+impl core::marker::Freeze for flektor_host::queue_kafka::KafkaOptions
+impl core::marker::Send for flektor_host::queue_kafka::KafkaOptions
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaOptions
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaOptions
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaOptions
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaOptions
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaOptions
+pub struct flektor_host::queue_kafka::KafkaQueueBundle
+pub flektor_host::queue_kafka::KafkaQueueBundle::job_consumer: alloc::sync::Arc<flektor_host::queue_kafka::KafkaJobConsumer>
+pub flektor_host::queue_kafka::KafkaQueueBundle::job_queue: alloc::sync::Arc<flektor_host::queue_kafka::KafkaJobQueue>
+pub flektor_host::queue_kafka::KafkaQueueBundle::observation: alloc::sync::Arc<flektor_host::queue_kafka::KafkaObservation>
+pub flektor_host::queue_kafka::KafkaQueueBundle::relay: alloc::sync::Arc<flektor_host::queue_kafka::OutboxRelay>
+impl flektor_host::queue_kafka::KafkaQueueBundle
+pub async fn flektor_host::queue_kafka::KafkaQueueBundle::connect(flektor_host::queue_kafka::KafkaOptions, flektor_host::storage_postgres_implementation::PostgresJobOutbox, &dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
+pub fn flektor_host::queue_kafka::KafkaQueueBundle::relay_resource(&self) -> alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ResourceLifecycle>
+impl core::marker::Freeze for flektor_host::queue_kafka::KafkaQueueBundle
+impl core::marker::Send for flektor_host::queue_kafka::KafkaQueueBundle
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaQueueBundle
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaQueueBundle
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaQueueBundle
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaQueueBundle
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaQueueBundle
+pub struct flektor_host::queue_kafka::KafkaSecretHandles
+pub flektor_host::queue_kafka::KafkaSecretHandles::password: alloc::string::String
+pub flektor_host::queue_kafka::KafkaSecretHandles::username: alloc::string::String
+impl core::clone::Clone for flektor_host::queue_kafka::KafkaSecretHandles
+pub fn flektor_host::queue_kafka::KafkaSecretHandles::clone(&self) -> flektor_host::queue_kafka::KafkaSecretHandles
+impl core::cmp::Eq for flektor_host::queue_kafka::KafkaSecretHandles
+impl core::cmp::PartialEq for flektor_host::queue_kafka::KafkaSecretHandles
+pub fn flektor_host::queue_kafka::KafkaSecretHandles::eq(&self, &flektor_host::queue_kafka::KafkaSecretHandles) -> bool
+impl core::fmt::Debug for flektor_host::queue_kafka::KafkaSecretHandles
+pub fn flektor_host::queue_kafka::KafkaSecretHandles::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_host::queue_kafka::KafkaSecretHandles
+impl core::marker::Freeze for flektor_host::queue_kafka::KafkaSecretHandles
+impl core::marker::Send for flektor_host::queue_kafka::KafkaSecretHandles
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaSecretHandles
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaSecretHandles
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaSecretHandles
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaSecretHandles
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaSecretHandles
+pub struct flektor_host::queue_kafka::KafkaTopology
+pub flektor_host::queue_kafka::KafkaTopology::partitions: i32
+pub flektor_host::queue_kafka::KafkaTopology::replication_factor: i32
+pub flektor_host::queue_kafka::KafkaTopology::retention_ms: u64
+impl core::clone::Clone for flektor_host::queue_kafka::KafkaTopology
+pub fn flektor_host::queue_kafka::KafkaTopology::clone(&self) -> flektor_host::queue_kafka::KafkaTopology
+impl core::cmp::Eq for flektor_host::queue_kafka::KafkaTopology
+impl core::cmp::PartialEq for flektor_host::queue_kafka::KafkaTopology
+pub fn flektor_host::queue_kafka::KafkaTopology::eq(&self, &flektor_host::queue_kafka::KafkaTopology) -> bool
+impl core::default::Default for flektor_host::queue_kafka::KafkaTopology
+pub fn flektor_host::queue_kafka::KafkaTopology::default() -> Self
+impl core::fmt::Debug for flektor_host::queue_kafka::KafkaTopology
+pub fn flektor_host::queue_kafka::KafkaTopology::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::queue_kafka::KafkaTopology
+impl core::marker::StructuralPartialEq for flektor_host::queue_kafka::KafkaTopology
+impl core::marker::Freeze for flektor_host::queue_kafka::KafkaTopology
+impl core::marker::Send for flektor_host::queue_kafka::KafkaTopology
+impl core::marker::Sync for flektor_host::queue_kafka::KafkaTopology
+impl core::marker::Unpin for flektor_host::queue_kafka::KafkaTopology
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::KafkaTopology
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::KafkaTopology
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::KafkaTopology
+pub struct flektor_host::queue_kafka::OutboxRelay
+impl flektor_host::queue_kafka::OutboxRelay
+pub async fn flektor_host::queue_kafka::OutboxRelay::run_once(&self, usize) -> core::result::Result<usize, flektor_contracts::domain::error::core::CoreError>
+pub async fn flektor_host::queue_kafka::OutboxRelay::run_until_cancelled(&self, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl core::marker::Freeze for flektor_host::queue_kafka::OutboxRelay
+impl core::marker::Send for flektor_host::queue_kafka::OutboxRelay
+impl core::marker::Sync for flektor_host::queue_kafka::OutboxRelay
+impl core::marker::Unpin for flektor_host::queue_kafka::OutboxRelay
+impl core::marker::UnsafeUnpin for flektor_host::queue_kafka::OutboxRelay
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::queue_kafka::OutboxRelay
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::queue_kafka::OutboxRelay
+pub const flektor_host::queue_kafka::MAX_KAFKA_IN_FLIGHT: usize
+pub const flektor_host::queue_kafka::MAX_KAFKA_IN_FLIGHT_BYTES: usize
+pub const flektor_host::queue_kafka::MAX_KAFKA_MESSAGE_BYTES: usize
 pub mod flektor_host::remote_definition
 pub struct flektor_host::remote_definition::HttpRemoteResolver
 impl flektor_host::remote_definition::HttpRemoteResolver

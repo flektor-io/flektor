@@ -5266,6 +5266,15 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostDurabili
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostDurabilityOptions
 #[non_exhaustive] pub enum flektor_sdk::host::HostEventSourceOptions
 #[non_exhaustive] pub flektor_sdk::host::HostEventSourceOptions::Kafka
+pub flektor_sdk::host::HostEventSourceOptions::Kafka::binding_id: core::option::Option<alloc::string::String>
+pub flektor_sdk::host::HostEventSourceOptions::Kafka::bootstrap_servers: alloc::string::String
+pub flektor_sdk::host::HostEventSourceOptions::Kafka::group_id: alloc::string::String
+pub flektor_sdk::host::HostEventSourceOptions::Kafka::max_message_bytes: core::option::Option<usize>
+pub flektor_sdk::host::HostEventSourceOptions::Kafka::name: alloc::string::String
+pub flektor_sdk::host::HostEventSourceOptions::Kafka::scope: flektor_sdk::host::HostEventSourceScope
+pub flektor_sdk::host::HostEventSourceOptions::Kafka::security: core::option::Option<flektor_sdk::host::HostKafkaSecurity>
+pub flektor_sdk::host::HostEventSourceOptions::Kafka::topic: alloc::string::String
+pub flektor_sdk::host::HostEventSourceOptions::Kafka::topology: core::option::Option<flektor_sdk::host::HostKafkaTopology>
 impl core::clone::Clone for flektor_sdk::host::HostEventSourceOptions
 pub fn flektor_sdk::host::HostEventSourceOptions::clone(&self) -> flektor_sdk::host::HostEventSourceOptions
 impl core::cmp::Eq for flektor_sdk::host::HostEventSourceOptions
@@ -5287,6 +5296,14 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostEventSou
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostEventSourceOptions
 #[non_exhaustive] pub enum flektor_sdk::host::HostJobQueueOptions
 #[non_exhaustive] pub flektor_sdk::host::HostJobQueueOptions::Kafka
+pub flektor_sdk::host::HostJobQueueOptions::Kafka::bootstrap_servers: alloc::string::String
+pub flektor_sdk::host::HostJobQueueOptions::Kafka::group_id: alloc::string::String
+pub flektor_sdk::host::HostJobQueueOptions::Kafka::max_in_flight: core::option::Option<usize>
+pub flektor_sdk::host::HostJobQueueOptions::Kafka::max_in_flight_bytes: core::option::Option<usize>
+pub flektor_sdk::host::HostJobQueueOptions::Kafka::max_message_bytes: core::option::Option<usize>
+pub flektor_sdk::host::HostJobQueueOptions::Kafka::security: core::option::Option<flektor_sdk::host::HostKafkaSecurity>
+pub flektor_sdk::host::HostJobQueueOptions::Kafka::topic: alloc::string::String
+pub flektor_sdk::host::HostJobQueueOptions::Kafka::topology: core::option::Option<flektor_sdk::host::HostKafkaTopology>
 impl core::clone::Clone for flektor_sdk::host::HostJobQueueOptions
 pub fn flektor_sdk::host::HostJobQueueOptions::clone(&self) -> flektor_sdk::host::HostJobQueueOptions
 impl core::cmp::Eq for flektor_sdk::host::HostJobQueueOptions
@@ -5306,6 +5323,58 @@ impl core::marker::Unpin for flektor_sdk::host::HostJobQueueOptions
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostJobQueueOptions
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostJobQueueOptions
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostJobQueueOptions
+#[non_exhaustive] pub enum flektor_sdk::host::HostKafkaSaslMechanism
+pub flektor_sdk::host::HostKafkaSaslMechanism::Plain
+pub flektor_sdk::host::HostKafkaSaslMechanism::ScramSha256
+pub flektor_sdk::host::HostKafkaSaslMechanism::ScramSha512
+impl core::clone::Clone for flektor_sdk::host::HostKafkaSaslMechanism
+pub fn flektor_sdk::host::HostKafkaSaslMechanism::clone(&self) -> flektor_sdk::host::HostKafkaSaslMechanism
+impl core::cmp::Eq for flektor_sdk::host::HostKafkaSaslMechanism
+impl core::cmp::PartialEq for flektor_sdk::host::HostKafkaSaslMechanism
+pub fn flektor_sdk::host::HostKafkaSaslMechanism::eq(&self, &flektor_sdk::host::HostKafkaSaslMechanism) -> bool
+impl core::fmt::Debug for flektor_sdk::host::HostKafkaSaslMechanism
+pub fn flektor_sdk::host::HostKafkaSaslMechanism::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_sdk::host::HostKafkaSaslMechanism
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostKafkaSaslMechanism
+impl serde_core::ser::Serialize for flektor_sdk::host::HostKafkaSaslMechanism
+pub fn flektor_sdk::host::HostKafkaSaslMechanism::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostKafkaSaslMechanism
+pub fn flektor_sdk::host::HostKafkaSaslMechanism::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostKafkaSaslMechanism
+impl core::marker::Send for flektor_sdk::host::HostKafkaSaslMechanism
+impl core::marker::Sync for flektor_sdk::host::HostKafkaSaslMechanism
+impl core::marker::Unpin for flektor_sdk::host::HostKafkaSaslMechanism
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostKafkaSaslMechanism
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostKafkaSaslMechanism
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostKafkaSaslMechanism
+#[non_exhaustive] pub enum flektor_sdk::host::HostKafkaSecurity
+#[non_exhaustive] pub flektor_sdk::host::HostKafkaSecurity::Plaintext
+#[non_exhaustive] pub flektor_sdk::host::HostKafkaSecurity::SaslTls
+pub flektor_sdk::host::HostKafkaSecurity::SaslTls::ca: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
+pub flektor_sdk::host::HostKafkaSecurity::SaslTls::mechanism: flektor_sdk::host::HostKafkaSaslMechanism
+pub flektor_sdk::host::HostKafkaSecurity::SaslTls::password: flektor_contracts::ports::secrets::SecretRef
+pub flektor_sdk::host::HostKafkaSecurity::SaslTls::username: flektor_contracts::ports::secrets::SecretRef
+#[non_exhaustive] pub flektor_sdk::host::HostKafkaSecurity::Tls
+pub flektor_sdk::host::HostKafkaSecurity::Tls::ca: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
+impl core::clone::Clone for flektor_sdk::host::HostKafkaSecurity
+pub fn flektor_sdk::host::HostKafkaSecurity::clone(&self) -> flektor_sdk::host::HostKafkaSecurity
+impl core::cmp::Eq for flektor_sdk::host::HostKafkaSecurity
+impl core::cmp::PartialEq for flektor_sdk::host::HostKafkaSecurity
+pub fn flektor_sdk::host::HostKafkaSecurity::eq(&self, &flektor_sdk::host::HostKafkaSecurity) -> bool
+impl core::fmt::Debug for flektor_sdk::host::HostKafkaSecurity
+pub fn flektor_sdk::host::HostKafkaSecurity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostKafkaSecurity
+impl serde_core::ser::Serialize for flektor_sdk::host::HostKafkaSecurity
+pub fn flektor_sdk::host::HostKafkaSecurity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostKafkaSecurity
+pub fn flektor_sdk::host::HostKafkaSecurity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostKafkaSecurity
+impl core::marker::Send for flektor_sdk::host::HostKafkaSecurity
+impl core::marker::Sync for flektor_sdk::host::HostKafkaSecurity
+impl core::marker::Unpin for flektor_sdk::host::HostKafkaSecurity
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostKafkaSecurity
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostKafkaSecurity
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostKafkaSecurity
 #[non_exhaustive] pub enum flektor_sdk::host::HostObjectStorageOptions
 #[non_exhaustive] pub flektor_sdk::host::HostObjectStorageOptions::S3
 impl core::clone::Clone for flektor_sdk::host::HostObjectStorageOptions
@@ -5984,6 +6053,29 @@ impl core::marker::Unpin for flektor_sdk::host::HostConfigNormalizer
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostConfigNormalizer
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostConfigNormalizer
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostConfigNormalizer
+#[non_exhaustive] pub struct flektor_sdk::host::HostEventSourceScope
+pub flektor_sdk::host::HostEventSourceScope::environment: alloc::string::String
+pub flektor_sdk::host::HostEventSourceScope::organization: alloc::string::String
+pub flektor_sdk::host::HostEventSourceScope::project: alloc::string::String
+impl core::clone::Clone for flektor_sdk::host::HostEventSourceScope
+pub fn flektor_sdk::host::HostEventSourceScope::clone(&self) -> flektor_sdk::host::HostEventSourceScope
+impl core::cmp::Eq for flektor_sdk::host::HostEventSourceScope
+impl core::cmp::PartialEq for flektor_sdk::host::HostEventSourceScope
+pub fn flektor_sdk::host::HostEventSourceScope::eq(&self, &flektor_sdk::host::HostEventSourceScope) -> bool
+impl core::fmt::Debug for flektor_sdk::host::HostEventSourceScope
+pub fn flektor_sdk::host::HostEventSourceScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostEventSourceScope
+impl serde_core::ser::Serialize for flektor_sdk::host::HostEventSourceScope
+pub fn flektor_sdk::host::HostEventSourceScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostEventSourceScope
+pub fn flektor_sdk::host::HostEventSourceScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostEventSourceScope
+impl core::marker::Send for flektor_sdk::host::HostEventSourceScope
+impl core::marker::Sync for flektor_sdk::host::HostEventSourceScope
+impl core::marker::Unpin for flektor_sdk::host::HostEventSourceScope
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostEventSourceScope
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostEventSourceScope
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostEventSourceScope
 #[non_exhaustive] pub struct flektor_sdk::host::HostExecutionOptions
 pub flektor_sdk::host::HostExecutionOptions::max_in_flight: core::option::Option<usize>
 impl core::clone::Clone for flektor_sdk::host::HostExecutionOptions
@@ -6029,6 +6121,56 @@ impl core::marker::Unpin for flektor_sdk::host::HostHttpIngressOptions
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostHttpIngressOptions
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostHttpIngressOptions
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostHttpIngressOptions
+#[non_exhaustive] pub struct flektor_sdk::host::HostKafkaFlowControl
+pub flektor_sdk::host::HostKafkaFlowControl::max_in_flight: core::option::Option<usize>
+pub flektor_sdk::host::HostKafkaFlowControl::max_in_flight_bytes: core::option::Option<usize>
+pub flektor_sdk::host::HostKafkaFlowControl::max_message_bytes: core::option::Option<usize>
+impl core::clone::Clone for flektor_sdk::host::HostKafkaFlowControl
+pub fn flektor_sdk::host::HostKafkaFlowControl::clone(&self) -> flektor_sdk::host::HostKafkaFlowControl
+impl core::cmp::Eq for flektor_sdk::host::HostKafkaFlowControl
+impl core::cmp::PartialEq for flektor_sdk::host::HostKafkaFlowControl
+pub fn flektor_sdk::host::HostKafkaFlowControl::eq(&self, &flektor_sdk::host::HostKafkaFlowControl) -> bool
+impl core::default::Default for flektor_sdk::host::HostKafkaFlowControl
+pub fn flektor_sdk::host::HostKafkaFlowControl::default() -> flektor_sdk::host::HostKafkaFlowControl
+impl core::fmt::Debug for flektor_sdk::host::HostKafkaFlowControl
+pub fn flektor_sdk::host::HostKafkaFlowControl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_sdk::host::HostKafkaFlowControl
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostKafkaFlowControl
+impl serde_core::ser::Serialize for flektor_sdk::host::HostKafkaFlowControl
+pub fn flektor_sdk::host::HostKafkaFlowControl::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostKafkaFlowControl
+pub fn flektor_sdk::host::HostKafkaFlowControl::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostKafkaFlowControl
+impl core::marker::Send for flektor_sdk::host::HostKafkaFlowControl
+impl core::marker::Sync for flektor_sdk::host::HostKafkaFlowControl
+impl core::marker::Unpin for flektor_sdk::host::HostKafkaFlowControl
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostKafkaFlowControl
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostKafkaFlowControl
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostKafkaFlowControl
+#[non_exhaustive] pub struct flektor_sdk::host::HostKafkaTopology
+pub flektor_sdk::host::HostKafkaTopology::partitions: i32
+pub flektor_sdk::host::HostKafkaTopology::replication_factor: i32
+pub flektor_sdk::host::HostKafkaTopology::retention_ms: u64
+impl core::clone::Clone for flektor_sdk::host::HostKafkaTopology
+pub fn flektor_sdk::host::HostKafkaTopology::clone(&self) -> flektor_sdk::host::HostKafkaTopology
+impl core::cmp::Eq for flektor_sdk::host::HostKafkaTopology
+impl core::cmp::PartialEq for flektor_sdk::host::HostKafkaTopology
+pub fn flektor_sdk::host::HostKafkaTopology::eq(&self, &flektor_sdk::host::HostKafkaTopology) -> bool
+impl core::fmt::Debug for flektor_sdk::host::HostKafkaTopology
+pub fn flektor_sdk::host::HostKafkaTopology::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_sdk::host::HostKafkaTopology
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostKafkaTopology
+impl serde_core::ser::Serialize for flektor_sdk::host::HostKafkaTopology
+pub fn flektor_sdk::host::HostKafkaTopology::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostKafkaTopology
+pub fn flektor_sdk::host::HostKafkaTopology::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostKafkaTopology
+impl core::marker::Send for flektor_sdk::host::HostKafkaTopology
+impl core::marker::Sync for flektor_sdk::host::HostKafkaTopology
+impl core::marker::Unpin for flektor_sdk::host::HostKafkaTopology
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostKafkaTopology
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostKafkaTopology
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostKafkaTopology
 #[non_exhaustive] pub struct flektor_sdk::host::HostOtlpOptions
 pub flektor_sdk::host::HostOtlpOptions::endpoint: alloc::string::String
 pub flektor_sdk::host::HostOtlpOptions::export_profile: core::option::Option<flektor_sdk::host::OtlpExportProfile>
