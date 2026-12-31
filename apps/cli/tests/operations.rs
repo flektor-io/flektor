@@ -693,6 +693,14 @@ impl ControlHost for FixtureHost {
         })
     }
 
+    async fn register_source_binding(
+        &self,
+        _context: ControlRequestContext,
+        _request: pb::RegisterSourceBindingRequest,
+    ) -> Result<pb::RegisterSourceBindingResponse, ControlError> {
+        Err(ControlError::invalid("source bindings are not supported"))
+    }
+
     async fn publish_event(
         &self,
         _context: ControlRequestContext,

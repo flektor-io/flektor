@@ -507,6 +507,7 @@ mod control_authentication_inventory_tests {
         "validate_graph_workflow",
         "start_node_test",
         "publish_event",
+        "register_source_binding",
         "send_signal",
         "settle_promise",
         "get_promise",
@@ -1173,6 +1174,19 @@ mod control_authentication_inventory_tests {
                 pb::PublishEventRequest {
                     scope: proto_scope(),
                     ..pb::PublishEventRequest::default()
+                }
+            )
+        );
+        assert_authentication_rejection!(
+            host,
+            tested,
+            "register_source_binding",
+            context,
+            host.register_source_binding(
+                context,
+                pb::RegisterSourceBindingRequest {
+                    scope: proto_scope(),
+                    ..pb::RegisterSourceBindingRequest::default()
                 }
             )
         );

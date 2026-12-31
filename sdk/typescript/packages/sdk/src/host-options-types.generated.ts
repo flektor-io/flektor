@@ -60,7 +60,83 @@ export interface HostObjectStorageOptions {
 export type HostSchemaSchemaHostObjectStorageBackend = "s3";
 
 export interface HostHttpIngressOptions {
-  readonly [key: string]: never;
+  readonly listen: string;
+  readonly globalConcurrency?: number;
+  readonly maxConnections?: number;
+  readonly routes: readonly HostSchemaHostHttpIngressRoute[];
+}
+
+export interface HostSchemaHostHttpIngressRoute {
+  readonly path: string;
+  readonly scope: HostSchemaSchemaHostHttpIngressRouteScope;
+  readonly bindingId: string;
+  readonly principal: HostSchemaSchemaHostHttpIngressRoutePrincipal;
+  readonly profile?: HostSchemaHostHttpIngressProfile;
+  readonly bearer?: HostSchemaHostHttpIngressSecrets;
+  readonly limits?: HostSchemaSchemaHostHttpIngressRouteLimits;
+  readonly allowedRemoteIps?: readonly string[];
+}
+
+export interface HostSchemaSchemaHostHttpIngressRouteScope {
+  readonly organization: string;
+  readonly project: string;
+  readonly environment: string;
+}
+
+export interface HostSchemaSchemaHostHttpIngressRoutePrincipal {
+  readonly subject: string;
+  readonly kind: HostSchemaSchemaHostHttpIngressRoutePrincipalKind;
+  readonly onBehalfOf?: string;
+}
+
+export type HostSchemaSchemaHostHttpIngressRoutePrincipalKind = "system" | "user" | "service" | "delegated";
+
+export type HostSchemaHostHttpIngressProfile = HostSchemaSchemaHostHttpIngressProfileVariant0 | HostSchemaSchemaHostHttpIngressProfileVariant1;
+
+export interface HostSchemaSchemaHostHttpIngressProfileVariant0 {
+  readonly type: HostSchemaSchemaHostHttpIngressProfileVariant0Type;
+}
+
+export type HostSchemaSchemaHostHttpIngressProfileVariant0Type = "cloudEvents";
+
+export interface HostSchemaSchemaHostHttpIngressProfileVariant1 {
+  readonly type: HostSchemaSchemaHostHttpIngressProfileVariant1Type;
+  readonly secrets: HostSchemaHostHttpIngressSecrets;
+  readonly source: string;
+  readonly installation?: HostSchemaSchemaHostHttpIngressProfileVariant1Installation;
+  readonly events: Readonly<Record<string, HostSchemaSchemaHostHttpIngressProfileVariant1EventsValue>>;
+}
+
+export type HostSchemaSchemaHostHttpIngressProfileVariant1Type = "github";
+
+export interface HostSchemaHostHttpIngressSecrets {
+  readonly current: HostSchemaHostHttpIngressSecret;
+  readonly next?: HostSchemaHostHttpIngressSecret;
+}
+
+export interface HostSchemaHostHttpIngressSecret {
+  readonly secret: HostSchemaSecretRef;
+  readonly notBefore: string;
+  readonly notAfter: string;
+}
+
+export interface HostSchemaSchemaHostHttpIngressProfileVariant1Installation {
+  readonly jsonPointer: string;
+  readonly allowedIds: readonly string[];
+}
+
+export interface HostSchemaSchemaHostHttpIngressProfileVariant1EventsValue {
+  readonly required: readonly string[];
+  readonly identity?: HostSchemaSchemaHostHttpIngressProfileVariant1EventsValueIdentity;
+}
+
+export type HostSchemaSchemaHostHttpIngressProfileVariant1EventsValueIdentity = "payloadDigest" | "deliveryGuid";
+
+export interface HostSchemaSchemaHostHttpIngressRouteLimits {
+  readonly maxBodyBytes?: number;
+  readonly requestDeadlineMs?: number;
+  readonly requestsPerSecond?: number;
+  readonly maxConcurrency?: number;
 }
 
 export interface HostBusinessAuditOptions {
@@ -469,6 +545,12 @@ export type HostSchemaSchemaCapacityProfileEnforcement = "warn" | "fail";
 
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MINIMUM = 1 as const;
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MAXIMUM = 4294967295 as const;
+export const HOST_OPTIONS_HTTPINGRESS_GLOBALCONCURRENCY_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_MAXCONNECTIONS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_ROUTES_LIMITS_MAXBODYBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_ROUTES_LIMITS_REQUESTDEADLINEMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_ROUTES_LIMITS_REQUESTSPERSECOND_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_ROUTES_LIMITS_MAXCONCURRENCY_MINIMUM = 1 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_PROFILES_VERSION_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_MAXCONCURRENT_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_LIMITS_MAXTIMERMS_MINIMUM = 1 as const;
@@ -775,6 +857,12 @@ export type HostOptionsRangeConstraint = {
 
 export const HOST_OPTIONS_RANGE_CONSTRAINTS: readonly HostOptionsRangeConstraint[] = [
   { path: "hostProfile.version", minimum: 1, maximum: 4294967295, integer: true },
+  { path: "httpIngress.globalConcurrency", minimum: 1, integer: true },
+  { path: "httpIngress.maxConnections", minimum: 1, integer: true },
+  { path: "httpIngress.routes[].limits.maxBodyBytes", minimum: 1, integer: true },
+  { path: "httpIngress.routes[].limits.requestDeadlineMs", minimum: 1, integer: true },
+  { path: "httpIngress.routes[].limits.requestsPerSecond", minimum: 1, integer: true },
+  { path: "httpIngress.routes[].limits.maxConcurrency", minimum: 1, integer: true },
   { path: "runtime.host.profiles[].version", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].maxConcurrent", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].limits.maxTimerMs", minimum: 1, maximum: 31536000000, integer: true },

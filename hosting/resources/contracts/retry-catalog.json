@@ -146,6 +146,10 @@
         "event_id"
       ]
     },
+    "flektor.control.v1.ControlService.RegisterSourceBinding": {
+      "idempotent": true,
+      "receipt": false
+    },
     "flektor.control.v1.ControlService.GetHostStatus": {
       "idempotent": true,
       "receipt": false

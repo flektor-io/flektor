@@ -55,6 +55,7 @@ export const PROFILE_CAPABILITIES = {
   service: [
     ...RUNTIME_CAPABILITIES,
     'http',
+    'adapter-http-ingress',
     'cache-redis',
     'data-validation',
     'decision-table',
@@ -65,6 +66,7 @@ export const PROFILE_CAPABILITIES = {
 export const NATIVE_BRIDGE_ARTIFACT_CAPABILITIES = [
   ...RUNTIME_CAPABILITIES,
   'http',
+  'adapter-http-ingress',
   'cache-redis',
   'data-validation',
   'decision-table',

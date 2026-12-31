@@ -375,6 +375,7 @@ class PackageNativeHostsTests(unittest.TestCase):
             "runtime",
             "alloc-jemalloc",
             "flektor-sdk/decimal",
+            "flektor-sdk/server",
             "dep:flektor-data-validation",
             "dep:flektor-decision-table",
             "dep:flektor-provider-cache",
@@ -400,7 +401,15 @@ class PackageNativeHostsTests(unittest.TestCase):
         )
         self.assertEqual(
             service_capabilities,
-            {"http", "cache-redis", "data-validation", "decision-table", "decimal", "telemetry-otlp"},
+            {
+                "http",
+                "adapter-http-ingress",
+                "cache-redis",
+                "data-validation",
+                "decision-table",
+                "decimal",
+                "telemetry-otlp",
+            },
         )
         self.assertEqual(service_features, expected_service_features)
         self.assertEqual(universal_features, {"service", "test-session"})

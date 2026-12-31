@@ -98,7 +98,10 @@ pub use host_profile::{
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use sections::{
     HostAdapterSections, HostBusinessAuditOptions, HostCoordinationOptions, HostEventSourceOptions,
-    HostHttpIngressOptions, HostJobQueueOptions, HostObjectStorageOptions, HostSecretsOptions,
+    HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation, HostHttpIngressLimits,
+    HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute, HostHttpIngressScope,
+    HostHttpIngressSecret, HostHttpIngressSecrets, HostJobQueueOptions, HostObjectStorageOptions,
+    HostSecretsOptions,
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]

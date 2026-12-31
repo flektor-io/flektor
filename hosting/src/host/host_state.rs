@@ -149,6 +149,29 @@ impl Host {
         self.state.ports.source_bindings = Some(port);
     }
 
+    /// Turns the pending HTTP ingress settings into a resource that starts with the Host.
+    #[cfg(feature = "ingress-http")]
+    pub(crate) fn install_http_ingress(&mut self) -> Result<(), CoreError> {
+        let Some(settings) = self.state.http_ingress.take() else {
+            return Ok(());
+        };
+        let (Some(source), Some(bindings)) = (
+            self.state.ports.event_source.clone(),
+            self.state.ports.source_bindings.clone(),
+        ) else {
+            return Err(CoreError::CapabilityUnavailable {
+                capability: "HTTP ingress event source".into(),
+            });
+        };
+        let resource = settings
+            .into_resource(source, bindings, &self.readiness)
+            .map_err(|error| CoreError::InvalidCommand {
+                reason: error.to_string(),
+            })?;
+        self.state.ports.resources.push(resource);
+        Ok(())
+    }
+
     pub(crate) fn install_entity_invocation_port(&mut self, port: Arc<dyn EntityInvocationPort>) {
         self.state.ports.entity_invocation = Some(port);
     }

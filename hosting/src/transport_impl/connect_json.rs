@@ -242,6 +242,9 @@ define_gateway_routes! {
     PublishEvent => ("/flektor.control.v1.ControlService/PublishEvent", control::PublishEventRequest, control::PublishEventResponse, {
                 publish_event(&state, authorization.as_deref(), value).await
             }),
+    RegisterSourceBinding => ("/flektor.control.v1.ControlService/RegisterSourceBinding", control::RegisterSourceBindingRequest, control::RegisterSourceBindingResponse, {
+                register_source_binding(&state, authorization.as_deref(), value).await
+            }),
     ExportReplay => ("/flektor.control.v1.ControlService/ExportReplay", control::ExportReplayRequest, control::ExportReplayResponse, {
                 export_replay(&state, authorization.as_deref(), value).await
             }),

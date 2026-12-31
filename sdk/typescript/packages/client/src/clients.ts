@@ -73,6 +73,9 @@ import {
   previewResetWire,
   type PublishEventRequest,
   type PublishEventResponse,
+  type RegisterSourceBindingRequest,
+  type RegisterSourceBindingResponse,
+  registerSourceBindingWire,
   type PendingExecutionStatus,
   type PendingGateReceipt,
   previewRestartWire,
@@ -618,6 +621,16 @@ export class FlektorControlClient extends ServiceClient {
     options?: CallOptions,
   ): Promise<PublishEventResponse> {
     return this.unary('PublishEvent', publishEventWire(request), options);
+  }
+  registerSourceBinding(
+    request: RegisterSourceBindingRequest,
+    options?: CallOptions,
+  ): Promise<RegisterSourceBindingResponse> {
+    return this.unary(
+      'RegisterSourceBinding',
+      registerSourceBindingWire(request),
+      options,
+    );
   }
   settlePromise(
     request: SettlePromiseRequest,

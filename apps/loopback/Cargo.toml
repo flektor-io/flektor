@@ -22,6 +22,7 @@ service = [
     "runtime",
     "alloc-jemalloc",
     "flektor-sdk/decimal",
+    "flektor-sdk/server",
     "dep:flektor-data-validation",
     "dep:flektor-decision-table",
     "dep:flektor-provider-cache",

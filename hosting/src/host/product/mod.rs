@@ -1584,6 +1584,8 @@ impl FlektorRuntime {
             &entity_invoker,
             &workflow_registry_ledger,
         );
+        #[cfg(feature = "ingress-http")]
+        host.install_http_ingress()?;
         Ok(Self {
             host,
             decimal_expressions_enabled,

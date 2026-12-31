@@ -33,7 +33,7 @@ impl NormalizedHostConfig {
             Some(secrets),
         )
         .await?
-        .map(|adapters| self.sections.compose(adapters))
+        .map(|adapters| self.sections.compose(adapters, secrets))
         .transpose()
     }
 
@@ -108,6 +108,9 @@ impl SecretSources {
             && let Ok(profile) = serde_json::to_value(profile)
         {
             Self::collect(&profile, &mut references);
+        }
+        if let Some(http_ingress) = &config.sections.http_ingress {
+            references.extend(http_ingress.secret_references().map(str::to_owned));
         }
         Self {
             storage,

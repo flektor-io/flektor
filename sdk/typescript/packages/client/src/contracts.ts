@@ -1337,6 +1337,43 @@ export type PublishEventResponse = {
   readonly deliveredWaits?: string;
   readonly duplicate?: boolean;
 } & JsonObject;
+export type SourceBindingTarget =
+  | {
+      readonly kind: 'workflow_trigger';
+      readonly triggerId: string;
+    }
+  | {
+      readonly kind: 'event_wait';
+      readonly eventName: string;
+      readonly correlationKey: string;
+      readonly catalogDigest: string;
+    }
+  | {
+      readonly kind: 'entity_command';
+      readonly organizationId: string;
+      readonly projectId: string;
+      readonly namespace: string;
+      readonly environment: string;
+      readonly service: string;
+      readonly handler: string;
+      readonly key: JsonValue;
+    };
+export type SourceBinding = {
+  readonly bindingId: string;
+  readonly sourceKind: string;
+  readonly topic: string;
+  readonly revision: number;
+  readonly target: SourceBindingTarget;
+  readonly enabled: boolean;
+};
+export type RegisterSourceBindingRequest = CallContext & {
+  readonly scope: Scope;
+  readonly binding: SourceBinding;
+};
+export type RegisterSourceBindingResponse = {
+  readonly bindingId?: string;
+  readonly revision?: string;
+} & JsonObject;
 export type ExportReplayRequest = {
   readonly scope: Scope;
   readonly execution: ControlExecutionRef;
@@ -1674,6 +1711,24 @@ export function publishEventWire(request: PublishEventRequest): JsonObject {
           JSON.stringify(request.payload),
         )) as unknown as JsonValue,
     occurred_at: request.occurredAt ?? '',
+  };
+}
+
+export function registerSourceBindingWire(
+  request: RegisterSourceBindingRequest,
+): JsonObject {
+  return {
+    scope: request.scope,
+    binding_json: new TextEncoder().encode(
+      JSON.stringify({
+        ...request.binding,
+        scope: {
+          organizationId: request.scope.organization,
+          projectId: request.scope.project,
+          environment: request.scope.environment,
+        },
+      }),
+    ) as unknown as JsonValue,
   };
 }
 

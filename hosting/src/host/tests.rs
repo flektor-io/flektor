@@ -892,6 +892,8 @@ fn admission_returns_every_diagnostic_code_and_respects_bindings() {
 #[test]
 fn in_memory_hosts_skip_placement_admission() {
     let state = HostState {
+        #[cfg(feature = "ingress-http")]
+        http_ingress: None,
         mode: HostMode::InMemory,
         engine_identity: EngineIdentityOptions::default(),
         ports: RuntimePorts::default(),

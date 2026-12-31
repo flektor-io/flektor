@@ -43,6 +43,7 @@ use crate::domain::workflow::{
     MigrationPlan, MigrationPlanningError, MigrationReceipt, MigrationVersionDigest,
     RemoteReference, VersionSelector, WorkflowDocument, WorkflowRegistration,
 };
+use crate::domain::workflow::{SourceBinding, SourceBindingTarget};
 use crate::engine_core::host::host_state::HostLifecycleState;
 use crate::engine_core::host::plugin_status::HostPluginState;
 use crate::engine_core::host::product::FlektorRuntime;
@@ -915,6 +916,15 @@ impl ControlHost for EmbeddedControlHost {
         request: pb::PublishEventRequest,
     ) -> Result<pb::PublishEventResponse, ControlError> {
         self.dispatch_publish_event(context, request).await
+    }
+
+    async fn register_source_binding(
+        &self,
+        context: ControlRequestContext,
+        request: pb::RegisterSourceBindingRequest,
+    ) -> Result<pb::RegisterSourceBindingResponse, ControlError> {
+        self.dispatch_register_source_binding(context, request)
+            .await
     }
 
     async fn send_signal(

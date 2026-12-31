@@ -979,6 +979,11 @@ pub trait ControlHost: Send + Sync + 'static {
         context: ControlRequestContext,
         request: pb::PublishEventRequest,
     ) -> Result<pb::PublishEventResponse, ControlError>;
+    async fn register_source_binding(
+        &self,
+        context: ControlRequestContext,
+        request: pb::RegisterSourceBindingRequest,
+    ) -> Result<pb::RegisterSourceBindingResponse, ControlError>;
 
     async fn send_signal(
         &self,
@@ -1904,6 +1909,19 @@ impl pb::control_service_server::ControlService for ControlGrpcService {
         Ok(GrpcResponse::new(
             self.host
                 .publish_event(context, request)
+                .await
+                .map_err(Status::from)?,
+        ))
+    }
+
+    async fn register_source_binding(
+        &self,
+        request: Request<pb::RegisterSourceBindingRequest>,
+    ) -> Result<GrpcResponse<pb::RegisterSourceBindingResponse>, Status> {
+        let context = grpc_context(&request);
+        Ok(GrpcResponse::new(
+            self.host
+                .register_source_binding(context, request.into_inner())
                 .await
                 .map_err(Status::from)?,
         ))
