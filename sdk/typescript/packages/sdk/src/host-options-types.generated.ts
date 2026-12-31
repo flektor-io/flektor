@@ -27,7 +27,259 @@ export type HostSchemaSchemaSecretRefType = "secret_ref";
 
 export type HostSchemaSchemaHostDurabilityBase = "standard" | "minimal";
 
-export type HostSchemaSchemaHostDurabilityModulesItem = "core" | "state" | "timers" | "cluster" | "events" | "registry" | "promises" | "artifacts" | "visibility" | "retention" | "batch" | "deployments" | "schedules" | "locks" | "queues" | "entities" | "human-tasks" | "quarantine";
+export type HostSchemaSchemaHostDurabilityModulesItem = "core" | "state" | "timers" | "cluster" | "events" | "registry" | "promises" | "artifacts" | "visibility" | "retention" | "batch" | "deployments" | "schedules" | "locks" | "queues" | "entities" | "human-tasks" | "quarantine" | "audit";
+
+export interface HostSecretsOptions {
+  readonly backend: HostSchemaSchemaHostSecretsBackend;
+  readonly address: string;
+  readonly mount?: string;
+  readonly authentication: HostSchemaHostVaultAuthentication;
+  readonly requestTimeoutMs?: number;
+  readonly refreshBeforeExpiryMs?: number;
+  readonly maxRetries?: number;
+}
+
+export type HostSchemaSchemaHostSecretsBackend = "vault";
+
+export interface HostSchemaHostVaultAuthentication {
+  readonly method: HostSchemaSchemaHostVaultAuthenticationMethod;
+  readonly token?: HostSchemaSecretRef;
+  readonly roleId?: HostSchemaSecretRef;
+  readonly secretId?: HostSchemaSecretRef;
+  readonly role?: string;
+  readonly jwt?: HostSchemaSecretRef;
+  readonly mount?: string;
+}
+
+export type HostSchemaSchemaHostVaultAuthenticationMethod = "token" | "appRole" | "kubernetes";
+
+export interface HostCoordinationOptions {
+  readonly backend: HostSchemaSchemaHostCoordinationBackend;
+  readonly endpoint: string;
+  readonly username?: string;
+  readonly password?: HostSchemaSecretRef;
+  readonly namespace: string;
+  readonly components?: readonly HostSchemaSchemaHostCoordinationComponentsItem[];
+  readonly poolSize?: number;
+  readonly connectTimeoutMs?: number;
+  readonly commandTimeoutMs?: number;
+}
+
+export type HostSchemaSchemaHostCoordinationBackend = "redis";
+
+export type HostSchemaSchemaHostCoordinationComponentsItem = "flowControl" | "cache" | "circuitBreaker" | "workflowCircuitBreaker";
+
+export interface HostJobQueueOptions {
+  readonly backend: HostSchemaSchemaHostJobQueueBackend;
+  readonly bootstrapServers: string;
+  readonly topic: string;
+  readonly groupId: string;
+  readonly topology?: HostKafkaTopology;
+  readonly security?: HostKafkaSecurity;
+  readonly maxMessageBytes?: number;
+  readonly maxInFlight?: number;
+  readonly maxInFlightBytes?: number;
+}
+
+export type HostSchemaSchemaHostJobQueueBackend = "kafka";
+
+export interface HostKafkaTopology {
+  readonly partitions: number;
+  readonly replicationFactor: number;
+  readonly retentionMs: number;
+}
+
+export interface HostKafkaSecurity {
+  readonly protocol: HostSchemaSchemaHostKafkaSecurityProtocol;
+  readonly mechanism?: HostSchemaSchemaHostKafkaSecurityMechanism;
+  readonly username?: HostSchemaSecretRef;
+  readonly password?: HostSchemaSecretRef;
+  readonly ca?: HostSchemaSecretRef;
+}
+
+export type HostSchemaSchemaHostKafkaSecurityProtocol = "plaintext" | "tls" | "saslTls";
+
+export type HostSchemaSchemaHostKafkaSecurityMechanism = "PLAIN" | "SCRAM-SHA-256" | "SCRAM-SHA-512";
+
+export interface HostSchemaHostEventSource {
+  readonly backend: HostSchemaSchemaHostEventSourceBackend;
+  readonly name: string;
+  readonly bootstrapServers: string;
+  readonly topic: string;
+  readonly groupId: string;
+  readonly scope: HostEventSourceScope;
+  readonly bindingId?: string;
+  readonly topology?: HostKafkaTopology;
+  readonly security?: HostKafkaSecurity;
+  readonly maxMessageBytes?: number;
+}
+
+export type HostSchemaSchemaHostEventSourceBackend = "kafka";
+
+export interface HostEventSourceScope {
+  readonly organization: string;
+  readonly project: string;
+  readonly environment: string;
+}
+
+export interface HostObjectStorageOptions {
+  readonly backend: HostSchemaSchemaHostObjectStorageBackend;
+  readonly endpoint: string;
+  readonly region: string;
+  readonly bucket: string;
+  readonly prefix?: string;
+  readonly addressing?: HostSchemaSchemaHostObjectStorageAddressing;
+  readonly accessKey?: HostSchemaSecretRef;
+  readonly secretKey?: HostSchemaSecretRef;
+  readonly sessionToken?: HostSchemaSecretRef;
+  readonly stsEndpoint?: string;
+  readonly serverSideEncryption?: HostSchemaSchemaHostObjectStorageServerSideEncryption;
+  readonly kmsKeyId?: string;
+  readonly components?: readonly HostSchemaSchemaHostObjectStorageComponentsItem[];
+  readonly timeoutMs?: number;
+  readonly maxRetries?: number;
+  readonly partSizeBytes?: number;
+  readonly maxBlobBytes?: number;
+}
+
+export type HostSchemaSchemaHostObjectStorageBackend = "s3";
+
+export type HostSchemaSchemaHostObjectStorageAddressing = "path" | "virtualHosted";
+
+export type HostSchemaSchemaHostObjectStorageServerSideEncryption = "AES256" | "aws:kms";
+
+export type HostSchemaSchemaHostObjectStorageComponentsItem = "blobs" | "artifacts" | "catalogs";
+
+export interface HostHttpIngressOptions {
+  readonly listen: string;
+  readonly globalConcurrency?: number;
+  readonly maxConnections?: number;
+  readonly routes: readonly HostSchemaHostHttpIngressRoute[];
+}
+
+export interface HostSchemaHostHttpIngressRoute {
+  readonly path: string;
+  readonly scope: HostSchemaSchemaHostHttpIngressRouteScope;
+  readonly bindingId: string;
+  readonly principal: HostSchemaSchemaHostHttpIngressRoutePrincipal;
+  readonly profile?: HostSchemaHostHttpIngressProfile;
+  readonly bearer?: HostSchemaHostHttpIngressSecrets;
+  readonly limits?: HostSchemaSchemaHostHttpIngressRouteLimits;
+  readonly allowedRemoteIps?: readonly string[];
+}
+
+export interface HostSchemaSchemaHostHttpIngressRouteScope {
+  readonly organization: string;
+  readonly project: string;
+  readonly environment: string;
+}
+
+export interface HostSchemaSchemaHostHttpIngressRoutePrincipal {
+  readonly subject: string;
+  readonly kind: HostSchemaSchemaHostHttpIngressRoutePrincipalKind;
+  readonly onBehalfOf?: string;
+}
+
+export type HostSchemaSchemaHostHttpIngressRoutePrincipalKind = "system" | "user" | "service" | "delegated";
+
+export type HostSchemaHostHttpIngressProfile = HostSchemaSchemaHostHttpIngressProfileVariant0 | HostSchemaSchemaHostHttpIngressProfileVariant1;
+
+export interface HostSchemaSchemaHostHttpIngressProfileVariant0 {
+  readonly type: HostSchemaSchemaHostHttpIngressProfileVariant0Type;
+}
+
+export type HostSchemaSchemaHostHttpIngressProfileVariant0Type = "cloudEvents";
+
+export interface HostSchemaSchemaHostHttpIngressProfileVariant1 {
+  readonly type: HostSchemaSchemaHostHttpIngressProfileVariant1Type;
+  readonly secrets: HostSchemaHostHttpIngressSecrets;
+  readonly source: string;
+  readonly installation?: HostSchemaSchemaHostHttpIngressProfileVariant1Installation;
+  readonly events: Readonly<Record<string, HostSchemaSchemaHostHttpIngressProfileVariant1EventsValue>>;
+}
+
+export type HostSchemaSchemaHostHttpIngressProfileVariant1Type = "github";
+
+export interface HostSchemaHostHttpIngressSecrets {
+  readonly current: HostSchemaHostHttpIngressSecret;
+  readonly next?: HostSchemaHostHttpIngressSecret;
+}
+
+export interface HostSchemaHostHttpIngressSecret {
+  readonly secret: HostSchemaSecretRef;
+  readonly notBefore: string;
+  readonly notAfter: string;
+}
+
+export interface HostSchemaSchemaHostHttpIngressProfileVariant1Installation {
+  readonly jsonPointer: string;
+  readonly allowedIds: readonly string[];
+}
+
+export interface HostSchemaSchemaHostHttpIngressProfileVariant1EventsValue {
+  readonly required: readonly string[];
+  readonly identity?: HostSchemaSchemaHostHttpIngressProfileVariant1EventsValueIdentity;
+}
+
+export type HostSchemaSchemaHostHttpIngressProfileVariant1EventsValueIdentity = "payloadDigest" | "deliveryGuid";
+
+export interface HostSchemaSchemaHostHttpIngressRouteLimits {
+  readonly maxBodyBytes?: number;
+  readonly requestDeadlineMs?: number;
+  readonly requestsPerSecond?: number;
+  readonly maxConcurrency?: number;
+}
+
+export interface HostBusinessAuditOptions {
+  readonly backend: HostSchemaSchemaHostBusinessAuditBackend;
+  readonly cursorKey: HostSchemaSecretRef;
+  readonly producers: readonly HostSchemaSchemaHostBusinessAuditProducersItem[];
+  readonly query?: HostSchemaSchemaHostBusinessAuditQuery;
+}
+
+export type HostSchemaSchemaHostBusinessAuditBackend = "postgres";
+
+export interface HostSchemaSchemaHostBusinessAuditProducersItem {
+  readonly producerId: string;
+  readonly attributesSchema: Readonly<Record<string, unknown>>;
+}
+
+export interface HostSchemaSchemaHostBusinessAuditQuery {
+  readonly enabled?: boolean;
+}
+
+export interface HostVisibilityOptions {
+  readonly cursorKey: HostSchemaSecretRef;
+  readonly previousCursorKey?: HostSchemaSecretRef;
+  readonly scopes: readonly HostSchemaHostVisibilityScope[];
+}
+
+export interface HostSchemaHostVisibilityScope {
+  readonly organization: string;
+  readonly namespace: string;
+  readonly environment: string;
+}
+
+export interface HostIdentityOptions {
+  readonly issuer: string;
+  readonly jwksUrl: string;
+  readonly caFile?: string;
+  readonly callers?: readonly HostSchemaSchemaHostIdentityCallersItem[];
+}
+
+export interface HostSchemaSchemaHostIdentityCallersItem {
+  readonly subject: string;
+  readonly grants: readonly HostSchemaScopeGrant[];
+}
+
+export interface HostSchemaScopeGrant {
+  readonly organization: string;
+  readonly project?: string;
+  readonly environment?: string;
+  readonly role: AdminRole;
+}
+
+export type AdminRole = "workflow_user" | "tenant_operator" | "migration_operator" | "host_administrator";
 
 export interface HostRuntimeOptions {
   readonly profile?: HostSchemaSchemaRuntimeConfigProfile;
@@ -281,15 +533,6 @@ export interface HostSchemaScopeTokenCredential {
   readonly grants: readonly HostSchemaScopeGrant[];
 }
 
-export interface HostSchemaScopeGrant {
-  readonly organization: string;
-  readonly project?: string;
-  readonly environment?: string;
-  readonly role: AdminRole;
-}
-
-export type AdminRole = "workflow_user" | "tenant_operator" | "migration_operator" | "host_administrator";
-
 export interface HostSchemaScopeIdentityCredential {
   readonly identity: HostSchemaCredentialIdentity;
   readonly grants: readonly HostSchemaScopeGrant[];
@@ -429,6 +672,52 @@ export type HostSchemaSchemaCapacityProfileEnforcement = "warn" | "fail";
 
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MINIMUM = 1 as const;
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MAXIMUM = 4294967295 as const;
+export const HOST_OPTIONS_SECRETS_REQUESTTIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_SECRETS_REQUESTTIMEOUTMS_MAXIMUM = 30000 as const;
+export const HOST_OPTIONS_SECRETS_REFRESHBEFOREEXPIRYMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_SECRETS_REFRESHBEFOREEXPIRYMS_MAXIMUM = 300000 as const;
+export const HOST_OPTIONS_SECRETS_MAXRETRIES_MINIMUM = 0 as const;
+export const HOST_OPTIONS_SECRETS_MAXRETRIES_MAXIMUM = 3 as const;
+export const HOST_OPTIONS_COORDINATION_POOLSIZE_MINIMUM = 1 as const;
+export const HOST_OPTIONS_COORDINATION_POOLSIZE_MAXIMUM = 256 as const;
+export const HOST_OPTIONS_COORDINATION_CONNECTTIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_COORDINATION_CONNECTTIMEOUTMS_MAXIMUM = 60000 as const;
+export const HOST_OPTIONS_COORDINATION_COMMANDTIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_COORDINATION_COMMANDTIMEOUTMS_MAXIMUM = 30000 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_PARTITIONS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_PARTITIONS_MAXIMUM = 1024 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_REPLICATIONFACTOR_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_REPLICATIONFACTOR_MAXIMUM = 10 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_RETENTIONMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_RETENTIONMS_MAXIMUM = 31536000000 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXMESSAGEBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXMESSAGEBYTES_MAXIMUM = 16777216 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXINFLIGHT_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXINFLIGHT_MAXIMUM = 4096 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXINFLIGHTBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXINFLIGHTBYTES_MAXIMUM = 67108864 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_PARTITIONS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_PARTITIONS_MAXIMUM = 1024 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_REPLICATIONFACTOR_MINIMUM = 1 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_REPLICATIONFACTOR_MAXIMUM = 10 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_RETENTIONMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_RETENTIONMS_MAXIMUM = 31536000000 as const;
+export const HOST_OPTIONS_EVENTSOURCES_MAXMESSAGEBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_EVENTSOURCES_MAXMESSAGEBYTES_MAXIMUM = 16777216 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_TIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_TIMEOUTMS_MAXIMUM = 3600000 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_MAXRETRIES_MINIMUM = 0 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_MAXRETRIES_MAXIMUM = 5 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_PARTSIZEBYTES_MINIMUM = 5242880 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_PARTSIZEBYTES_MAXIMUM = 67108864 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_MAXBLOBBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_MAXBLOBBYTES_MAXIMUM = 16777216 as const;
+export const HOST_OPTIONS_HTTPINGRESS_GLOBALCONCURRENCY_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_MAXCONNECTIONS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_ROUTES_LIMITS_MAXBODYBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_ROUTES_LIMITS_REQUESTDEADLINEMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_ROUTES_LIMITS_REQUESTSPERSECOND_MINIMUM = 1 as const;
+export const HOST_OPTIONS_HTTPINGRESS_ROUTES_LIMITS_MAXCONCURRENCY_MINIMUM = 1 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_PROFILES_VERSION_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_MAXCONCURRENT_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_LIMITS_MAXTIMERMS_MINIMUM = 1 as const;
@@ -735,6 +1024,32 @@ export type HostOptionsRangeConstraint = {
 
 export const HOST_OPTIONS_RANGE_CONSTRAINTS: readonly HostOptionsRangeConstraint[] = [
   { path: "hostProfile.version", minimum: 1, maximum: 4294967295, integer: true },
+  { path: "secrets.requestTimeoutMs", minimum: 1, maximum: 30000, integer: true },
+  { path: "secrets.refreshBeforeExpiryMs", minimum: 1, maximum: 300000, integer: true },
+  { path: "secrets.maxRetries", minimum: 0, maximum: 3, integer: true },
+  { path: "coordination.poolSize", minimum: 1, maximum: 256, integer: true },
+  { path: "coordination.connectTimeoutMs", minimum: 1, maximum: 60000, integer: true },
+  { path: "coordination.commandTimeoutMs", minimum: 1, maximum: 30000, integer: true },
+  { path: "jobQueue.topology.partitions", minimum: 1, maximum: 1024, integer: true },
+  { path: "jobQueue.topology.replicationFactor", minimum: 1, maximum: 10, integer: true },
+  { path: "jobQueue.topology.retentionMs", minimum: 1, maximum: 31536000000, integer: true },
+  { path: "jobQueue.maxMessageBytes", minimum: 1, maximum: 16777216, integer: true },
+  { path: "jobQueue.maxInFlight", minimum: 1, maximum: 4096, integer: true },
+  { path: "jobQueue.maxInFlightBytes", minimum: 1, maximum: 67108864, integer: true },
+  { path: "eventSources[].topology.partitions", minimum: 1, maximum: 1024, integer: true },
+  { path: "eventSources[].topology.replicationFactor", minimum: 1, maximum: 10, integer: true },
+  { path: "eventSources[].topology.retentionMs", minimum: 1, maximum: 31536000000, integer: true },
+  { path: "eventSources[].maxMessageBytes", minimum: 1, maximum: 16777216, integer: true },
+  { path: "objectStorage.timeoutMs", minimum: 1, maximum: 3600000, integer: true },
+  { path: "objectStorage.maxRetries", minimum: 0, maximum: 5, integer: true },
+  { path: "objectStorage.partSizeBytes", minimum: 5242880, maximum: 67108864, integer: true },
+  { path: "objectStorage.maxBlobBytes", minimum: 1, maximum: 16777216, integer: true },
+  { path: "httpIngress.globalConcurrency", minimum: 1, integer: true },
+  { path: "httpIngress.maxConnections", minimum: 1, integer: true },
+  { path: "httpIngress.routes[].limits.maxBodyBytes", minimum: 1, integer: true },
+  { path: "httpIngress.routes[].limits.requestDeadlineMs", minimum: 1, integer: true },
+  { path: "httpIngress.routes[].limits.requestsPerSecond", minimum: 1, integer: true },
+  { path: "httpIngress.routes[].limits.maxConcurrency", minimum: 1, integer: true },
   { path: "runtime.host.profiles[].version", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].maxConcurrent", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].limits.maxTimerMs", minimum: 1, maximum: 31536000000, integer: true },

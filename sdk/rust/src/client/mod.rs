@@ -52,10 +52,10 @@ use crate::authoring::Workflow;
 #[cfg(feature = "protocol")]
 use crate::host::{
     AdapterDeclaration, AdapterRef, CacheCapacityOptions, CapacityProfile, CasRetryOptions,
-    ConnectorBindingConfig, HostAuditOptions, HostCompositionError, HostConfigError,
-    HostDurabilityOptions, HostExecutionOptions, HostQueueOptions, HostWorkerOptions, LimitSet,
-    ListenerOptions as HostListenerOptions, ObservabilityOptions, OperatorBinding,
-    PortBridgeProtocol, RetentionPolicy, SecurityOptions as HostSecurityOptions,
+    ConnectorBindingConfig, HostAdapterSections, HostAuditOptions, HostCompositionError,
+    HostConfigError, HostDurabilityOptions, HostExecutionOptions, HostQueueOptions,
+    HostWorkerOptions, LimitSet, ListenerOptions as HostListenerOptions, ObservabilityOptions,
+    OperatorBinding, PortBridgeProtocol, RetentionPolicy, SecurityOptions as HostSecurityOptions,
     WorkerBindingConfig,
 };
 #[cfg(feature = "protocol")]
@@ -157,6 +157,7 @@ mod protobuf_integer {
 
 #[cfg(feature = "protocol")]
 mod admin;
+mod artifacts;
 #[cfg(feature = "runtime")]
 mod builder;
 #[cfg(feature = "protocol")]
@@ -185,23 +186,27 @@ mod session;
 #[cfg(feature = "protocol")]
 mod types;
 #[cfg(feature = "protocol")]
+mod visibility_wire;
+#[cfg(feature = "protocol")]
 mod waits;
 #[cfg(feature = "protocol")]
 mod worker;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use admin::{
-    DeploymentBuildPage, HostAdminClient, HostAdminClientOptions, TenantUsageSnapshot, WorkerPage,
-    WorkerSummary, WorkflowVersionPage, WorkflowVersionStatus, WorkflowVersionSummary,
+    DeploymentBuildPage, HostAdminClient, HostAdminClientOptions, QuarantinePage,
+    QuarantinedIngressSummary, TenantUsageSnapshot, WorkerPage, WorkerSummary, WorkflowVersionPage,
+    WorkflowVersionStatus, WorkflowVersionSummary,
 };
+#[cfg(feature = "protocol")]
+#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
+pub use artifacts::Artifacts;
 #[cfg(feature = "runtime")]
 #[cfg_attr(docsrs, doc(cfg(feature = "runtime")))]
 pub use builder::{FlektorBuilder, Isolation, SessionTransport};
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use execution_status::ExecutionStatus;
-#[cfg(feature = "protocol")]
-#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use families::{
     Activations, BatchOperations, Diagnostics, Events, Executions, Plugins, PromiseOperations,
     Workflows,
@@ -1756,6 +1761,8 @@ impl LimitOptions {
 pub struct StorageOptions {
     pub(crate) runtime: RuntimeConfig,
     pub(crate) durability: HostDurabilityOptions,
+    #[serde(flatten)]
+    pub(crate) adapter_sections: HostAdapterSections,
     pub(crate) worker: HostWorkerOptions,
     pub(crate) executions: HostExecutionOptions,
     pub(crate) queue: HostQueueOptions,
@@ -1770,6 +1777,7 @@ impl Default for StorageOptions {
         Self {
             runtime: RuntimeConfig::development(),
             durability: HostDurabilityOptions::default(),
+            adapter_sections: HostAdapterSections::default(),
             worker: HostWorkerOptions::default(),
             executions: HostExecutionOptions::default(),
             queue: HostQueueOptions::default(),
@@ -1798,6 +1806,12 @@ impl StorageOptions {
         self.durability = durability;
         self.worker = worker;
         self.executions = executions;
+        self
+    }
+
+    /// Selects the adapter sections. Every section except `secrets` needs durable storage.
+    pub fn with_adapter_sections(mut self, sections: HostAdapterSections) -> Self {
+        self.adapter_sections = sections;
         self
     }
 

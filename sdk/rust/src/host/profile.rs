@@ -289,6 +289,7 @@ impl PortFamily {
             Self::Entities => matches!(
                 port,
                 RuntimePort::HumanTasks
+                    | RuntimePort::Quarantine
                     | RuntimePort::EntityStore
                     | RuntimePort::EntityInbox
                     | RuntimePort::EntityInvocation

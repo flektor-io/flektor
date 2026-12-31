@@ -15,10 +15,7 @@ use tokio::time::Instant as TimeInstant;
 use crate::adapters::remote::{PortBridgeAdapterService, PortBridgeRouter};
 #[cfg(feature = "plugin-manager")]
 use crate::host::HostProfileSelection;
-use crate::host::internal::{
-    HostServer, HostServerOptions, ManagedHost,
-    configured_durability_adapters_with_secrets_directory,
-};
+use crate::host::internal::{HostServer, HostServerOptions, ManagedHost};
 use crate::host::{
     AdapterBundle, CapabilityBinding, CapacityFinding, ConnectorProviderContext,
     ConnectorProviderFactory, HostComposition, HostCompositionError, HostCompositionParts,
@@ -51,6 +48,7 @@ use flektor_host::protocol_impl::engine_service::port_bridge::{
 };
 #[cfg(feature = "egress")]
 use flektor_host::remote_definition::SystemEgressResolver;
+use flektor_host::secrets::composite::SecretRefreshResource;
 use flektor_runtime::internal::CloseTimeout;
 
 use super::Worker;
@@ -149,6 +147,7 @@ struct ManagedRuntimeBuild {
     normalized: NormalizedHostConfig,
     scope_credentials: Vec<ScopedControlCredential>,
     composed_profile: Option<HostProfile>,
+    caller_identities: bool,
     #[cfg(feature = "plugin-manager")]
     bootstrap: ComponentBootstrapOptions,
     #[cfg(feature = "plugin-manager")]
@@ -168,6 +167,7 @@ struct ManagedSessionReady {
     scope: Scope,
     token: String,
     scope_credentials: Vec<ScopedControlCredential>,
+    caller_identities: bool,
     identity_verifier: Option<Arc<dyn RequestIdentityVerifier>>,
     transport: SessionTransport,
     response_limits: ResponseLimits,
@@ -464,8 +464,8 @@ impl FlektorBuilder {
             options,
             composition,
             operators,
-            secret_handle_resolver,
-            identity_verifier,
+            mut secret_handle_resolver,
+            mut identity_verifier,
             transport,
             #[cfg(feature = "plugin-manager")]
             bootstrap,
@@ -528,9 +528,27 @@ impl FlektorBuilder {
                     ErrorPhase::Planning,
                 ))
             })?;
-        let scope_credentials = normalized
+        let mut scope_credentials = normalized
             .security
             .resolve_credentials(secret_handle_resolver.as_deref())?;
+        if normalized.sections.identity.is_some() && identity_verifier.is_some() {
+            return Err(FlektorError::Host(
+                "the identity section cannot be used with a caller identity verifier".into(),
+            ));
+        }
+        let configured_identity =
+            normalized
+                .configured_caller_identity()
+                .await
+                .map_err(|error| {
+                    FlektorError::from(ErrorEnvelope::from_core(&error, ErrorPhase::Planning))
+                })?;
+        // A Host with its own identity section gives its token to no caller, only to its parts.
+        let caller_identities = configured_identity.is_some();
+        if let Some(identity) = configured_identity {
+            identity_verifier = Some(identity.verifier);
+            scope_credentials.extend(identity.credentials);
+        }
         if normalized
             .security
             .credentials
@@ -542,21 +560,53 @@ impl FlektorBuilder {
                 "scope identity credentials require a Host identity verifier".into(),
             ));
         }
-        if !normalized.durability.is_stateless() {
-            let adapters = configured_durability_adapters_with_secrets_directory(
-                &normalized.durability,
-                &normalized.engine_runtime.promises,
-                secret_handle_resolver.as_deref(),
-                environment.secrets_directory.as_deref(),
-            )
-            .await
-            .map_err(|error| {
-                FlektorError::from(ErrorEnvelope::from_core(&error, ErrorPhase::Planning))
-            })?
-            .ok_or_else(|| {
-                FlektorError::Host("durability adapter configuration is missing".into())
-            })?;
-            composition = composition.with_configured_durability(adapters)?;
+        let planning_error = |error: CoreError| {
+            FlektorError::from(ErrorEnvelope::from_core(&error, ErrorPhase::Planning))
+        };
+        if secret_handle_resolver.is_some() && normalized.sections.secrets.is_some() {
+            return Err(FlektorError::Host(
+                "the secrets section cannot be used with a caller secret resolver".into(),
+            ));
+        }
+        if !normalized.durability.is_stateless() || normalized.sections.secrets.is_some() {
+            let mut refresh = None;
+            let own_resolver = if secret_handle_resolver.is_none() {
+                let resolver = normalized
+                    .configured_secret_resolver_with_directory(
+                        environment.secrets_directory.as_deref(),
+                    )
+                    .await
+                    .map_err(planning_error)?;
+                refresh = SecretRefreshResource::for_resolver(&resolver);
+                Some(resolver)
+            } else {
+                None
+            };
+            // Operator adapters see the Host resolver only when the options select its sources.
+            if normalized.sections.secrets.is_some()
+                && let Some(resolver) = &own_resolver
+            {
+                secret_handle_resolver = Some(resolver.clone());
+            }
+            let secrets: Option<Arc<dyn SecretHandleResolver>> = match &own_resolver {
+                Some(resolver) => Some(resolver.clone()),
+                None => secret_handle_resolver.clone(),
+            };
+            if let Some(secrets) = secrets.filter(|_| !normalized.durability.is_stateless()) {
+                let mut adapters = normalized
+                    .configured_host_adapters(secrets)
+                    .await
+                    .map_err(planning_error)?
+                    .ok_or_else(|| {
+                        FlektorError::Host("durability adapter configuration is missing".into())
+                    })?;
+                if let Some(refresh) = refresh {
+                    adapters = adapters.resource(Arc::new(refresh));
+                }
+                composition = composition.with_configured_durability(adapters)?;
+            } else if let Some(refresh) = refresh {
+                composition = composition.with_resource(Arc::new(refresh));
+            }
         }
         composition.validate()?;
         #[cfg(feature = "plugin-manager")]
@@ -577,6 +627,7 @@ impl FlektorBuilder {
             normalized,
             scope_credentials,
             composed_profile,
+            caller_identities,
             #[cfg(feature = "plugin-manager")]
             bootstrap,
             #[cfg(feature = "plugin-manager")]
@@ -846,6 +897,7 @@ impl ManagedRuntimeBuild {
             normalized,
             scope_credentials,
             composed_profile,
+            caller_identities,
             #[cfg(feature = "plugin-manager")]
             bootstrap,
             #[cfg(feature = "plugin-manager")]
@@ -1105,6 +1157,7 @@ impl ManagedRuntimeBuild {
             scope,
             token,
             scope_credentials,
+            caller_identities,
             identity_verifier,
             transport,
             response_limits,
@@ -1127,6 +1180,7 @@ impl ManagedSessionReady {
             token,
             scope_credentials,
             identity_verifier,
+            caller_identities,
             transport,
             response_limits,
             close_timeout,
@@ -1158,6 +1212,11 @@ impl ManagedSessionReady {
             server
                 .with_control_identity_verifier(verifier)
                 .map_err(|error| FlektorError::Host(error.to_string()))?
+        } else {
+            server
+        };
+        let server = if caller_identities {
+            server.with_caller_identities()
         } else {
             server
         };

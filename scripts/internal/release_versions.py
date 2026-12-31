@@ -21,7 +21,9 @@ from release_version_schema import (
 
 NATIVE_HOST_SUPPORT_PATH = "sdk/metadata/inventory/native-host-support.json"
 SDK_PACKAGE_PATH = "sdk/typescript/packages/sdk/package.json"
-RUNTIME_PIN = re.compile(r'"(?P<name>@flektor-io/runtime-[a-z0-9-]+)": "(?P<version>[^"]+)"')
+RUNTIME_PIN = re.compile(r'"(?P<name>@flektor-io/(?:runtime|cli)-[a-z0-9-]+)": "(?P<version>[^"]+)"')
+CLI_PACKAGE_PATH = "apps/cli/npm/cli/package.json"
+PINNING_PACKAGES = (SDK_PACKAGE_PATH, CLI_PACKAGE_PATH)
 VERSIONED_INVENTORIES = (
     (NATIVE_HOST_SUPPORT_PATH, "sdkVersion"),
     ("plugins/manager/publication-catalog.json", "version"),
@@ -155,6 +157,11 @@ class ReleaseVersions:
             "flektor-host": "flektor-sdk",
             "flektor-plugin-api": "flektor-plugin-sdk",
             "flektor-plugin-sdk": "flektor-plugin-sdk",
+            "flektor-http": "flektor-sdk",
+            "flektor-s3": "flektor-sdk",
+            "flektor-decision-table": "flektor-sdk",
+            "flektor-provider-http": "flektor-sdk",
+            "flektor-provider-aws-s3": "flektor-sdk",
         }
         for selector, raw_version in workspace_dependencies.items():
             dependency = selector.removeprefix("workspace.dependencies.").removesuffix(".version")
@@ -181,8 +188,8 @@ class ReleaseVersions:
                         f"{tag} does not match flektor-sdk version {expected}"
                     )
         errors.extend(
-            f"{SDK_PACKAGE_PATH}: {name} uses {pinned}; expected {expected}"
-            for name, pinned in self._runtime_pins()
+            f"{path}: {name} uses {pinned}; expected {expected}"
+            for path, name, pinned in self._runtime_pins()
             if pinned != expected
         )
         support_path = self.root / NATIVE_HOST_SUPPORT_PATH
@@ -220,10 +227,12 @@ class ReleaseVersions:
                 contents_by_path[path] = ReleaseManifest._read_text(path).replace(
                     f'"{field}": "{current}"', f'"{field}": "{version}"'
                 )
-        package_path = self.root / SDK_PACKAGE_PATH
-        contents_by_path[package_path] = RUNTIME_PIN.sub(
-            rf'"\g<name>": "{version}"', contents_by_path[package_path]
-        )
+        for relative in PINNING_PACKAGES:
+            package_path = self.root / relative
+            if package_path in contents_by_path:
+                contents_by_path[package_path] = RUNTIME_PIN.sub(
+                    rf'"\g<name>": "{version}"', contents_by_path[package_path]
+                )
         changes = [
             FileChange(path=path, before=ReleaseManifest._read_text(path), after=contents)
             for path, contents in contents_by_path.items()
@@ -273,9 +282,17 @@ class ReleaseVersions:
         AtomicManifestWriter.write(changes)
         return changes
 
-    def _runtime_pins(self) -> list[tuple[str, str]]:
-        contents = ReleaseManifest._read_text(self.root / SDK_PACKAGE_PATH)
-        return [(match["name"], match["version"]) for match in RUNTIME_PIN.finditer(contents)]
+    def _runtime_pins(self) -> list[tuple[str, str, str]]:
+        pins = []
+        for relative in PINNING_PACKAGES:
+            path = self.root / relative
+            if path.is_file():
+                contents = ReleaseManifest._read_text(path)
+                pins.extend(
+                    (relative, match["name"], match["version"])
+                    for match in RUNTIME_PIN.finditer(contents)
+                )
+        return pins
 
     def _normalize(self, version: str) -> str:
         VersionMapping.parts(version)

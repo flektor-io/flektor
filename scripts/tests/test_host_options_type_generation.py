@@ -24,13 +24,18 @@ class HostOptionsTypeGenerationTests(unittest.TestCase):
             for name in re.findall(r"^    (\w+):", rust, re.MULTILINE)
         }
 
-        typescript = (ROOT / "sdk/typescript/packages/sdk/src/runtime-api.ts").read_text(
-            encoding="utf-8"
-        )
-        typescript = typescript.split("export type HostOptions = {", 1)[1].split("\n};", 1)[0]
-        typescript_sections = set(
-            re.findall(r"^\s+readonly\s+(\w+)\??:", typescript, re.MULTILINE)
-        )
+        source = ROOT / "sdk/typescript/packages/sdk/src"
+        typescript_sections: set[str] = set()
+        # HostOptions is an intersection of the adapter sections and its own fields.
+        for name, declaration in (
+            ("adapter-sections.ts", "export type HostAdapterSections = {"),
+            ("runtime-api.ts", "export type HostOptions = HostAdapterSections & {"),
+        ):
+            body = (source / name).read_text(encoding="utf-8")
+            body = body.split(declaration, 1)[1].split("\n};", 1)[0]
+            typescript_sections |= set(
+                re.findall(r"^\s+readonly\s+(\w+)\??:", body, re.MULTILINE)
+            )
         return {
             "rust": rust_sections & set(SECTIONS),
             "typescript": typescript_sections & set(SECTIONS),
@@ -45,7 +50,8 @@ class HostOptionsTypeGenerationTests(unittest.TestCase):
             path.rsplit(".", 1)[-1].removesuffix("[]")
             for section, paths in inventory["keys"].items()
             for path in paths
-            if path != section
+            # An array section lists its own item path, which names no field.
+            if path.removesuffix("[]") != section
         }
         actual_fields = set(
             re.findall(
@@ -55,7 +61,9 @@ class HostOptionsTypeGenerationTests(unittest.TestCase):
             )
         ) - {"path", "minimum", "maximum", "integer"}
         # The inventory lists no keys below the entries of a map such as the metric views.
-        actual_fields -= {"buckets", "keepLabels"}
+        actual_fields -= {"buckets", "keepLabels", "required"}
+        # The HTTP ingress routes have a field that shares its name with the range constraints.
+        expected_fields.discard("path")
 
         self.assertEqual(inventory["sections"], list(SECTIONS))
         self.assertEqual(LANGUAGES, ("typescript",))

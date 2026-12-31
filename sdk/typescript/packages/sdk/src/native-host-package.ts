@@ -49,27 +49,39 @@ const RUNTIME_CAPABILITIES = [
   'postgres',
   'workflow-circuit-breaker-control',
 ] as const;
-const PROFILE_CAPABILITIES = {
+export const PROFILE_CAPABILITIES = {
   runtime: RUNTIME_CAPABILITIES,
   testing: [...RUNTIME_CAPABILITIES, 'testing-session'],
   service: [
     ...RUNTIME_CAPABILITIES,
     'http',
+    'adapter-http-ingress',
     'cache-redis',
     'data-validation',
     'decision-table',
     'decimal',
     'telemetry-otlp',
+    'adapter-audit',
+    'adapter-vault',
+    'adapter-oidc',
+    'adapter-s3',
+    'adapter-redis',
   ],
 } as const;
 export const NATIVE_BRIDGE_ARTIFACT_CAPABILITIES = [
   ...RUNTIME_CAPABILITIES,
   'http',
+  'adapter-http-ingress',
   'cache-redis',
   'data-validation',
   'decision-table',
   'decimal',
   'telemetry-otlp',
+  'adapter-audit',
+  'adapter-vault',
+  'adapter-oidc',
+  'adapter-s3',
+  'adapter-redis',
   'testing-session',
 ] as const;
 

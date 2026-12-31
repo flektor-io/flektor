@@ -214,10 +214,9 @@ impl AwsS3Provider {
 }
 
 fn capability_catalog() -> Result<CapabilityProviderCatalog, ConnectorError> {
-    let document: Value = serde_json::from_str(include_str!(
-        "../../../../../contracts/1.0.0/capability-descriptors.json"
-    ))
-    .map_err(|error| ConnectorError::InvalidManifest(error.to_string()))?;
+    let document: Value =
+        serde_json::from_str(include_str!("../../resources/capability-descriptors.json"))
+            .map_err(|error| ConnectorError::InvalidManifest(error.to_string()))?;
     let capabilities = document["capabilities"]
         .as_array()
         .ok_or_else(|| {

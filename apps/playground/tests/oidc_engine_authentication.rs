@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
+use flektor_host::identity::{OidcIdentityVerifier, OidcOptions};
 use flektor_host::transport_impl::{
     EngineAuthenticator, IdentityAuthenticator, RequestMetadata, UnverifiedIdentity,
 };
-use flektor_identity_oidc::{OidcIdentityVerifier, OidcOptions};
 use url::Url;
 
 #[tokio::test]

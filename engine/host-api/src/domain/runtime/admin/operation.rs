@@ -155,6 +155,7 @@ pub enum AdminOperationKind {
     RevokeSession,
     ApplyEgressPolicy,
     ReprocessQuarantined,
+    ListQuarantined,
     DeploymentRead,
     SetRolloutPolicy,
     SetBuildState,
@@ -477,7 +478,7 @@ impl AdminCommandBody {
 }
 
 impl AdminOperationKind {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Status,
         Self::ListWorkers,
         Self::PauseAdmission,
@@ -493,6 +494,7 @@ impl AdminOperationKind {
         Self::RevokeSession,
         Self::ApplyEgressPolicy,
         Self::ReprocessQuarantined,
+        Self::ListQuarantined,
         Self::DeploymentRead,
         Self::SetRolloutPolicy,
         Self::SetBuildState,
@@ -521,7 +523,7 @@ impl AdminOperationKind {
             Self::SetAcceptedTokens => "credential.rotate",
             Self::RevokeSession => "credential.rotate",
             Self::ApplyEgressPolicy => "egress.control",
-            Self::ReprocessQuarantined => "ingress.reprocess",
+            Self::ReprocessQuarantined | Self::ListQuarantined => "ingress.reprocess",
             Self::DeploymentRead => "deployment.read",
             Self::SetRolloutPolicy | Self::SetBuildState => "deployment.rollout",
             Self::SetTenantQuota => "host.quota.configure",
@@ -548,7 +550,7 @@ impl AdminOperationKind {
             Self::SetAcceptedTokens => ChangeClass::Immediate,
             Self::RevokeSession => ChangeClass::Immediate,
             Self::ApplyEgressPolicy => ChangeClass::Immediate,
-            Self::ReprocessQuarantined => ChangeClass::Immediate,
+            Self::ReprocessQuarantined | Self::ListQuarantined => ChangeClass::Immediate,
             Self::DeploymentRead | Self::SetRolloutPolicy | Self::SetBuildState => {
                 ChangeClass::Immediate
             }
@@ -578,7 +580,7 @@ impl AdminOperationKind {
             Self::ApplyConfig | Self::RollbackConfig => AdminRollback::RestoreRuntimeConfig,
             Self::SetAcceptedTokens => AdminRollback::None,
             Self::RevokeSession | Self::ApplyEgressPolicy => AdminRollback::None,
-            Self::ReprocessQuarantined => AdminRollback::None,
+            Self::ReprocessQuarantined | Self::ListQuarantined => AdminRollback::None,
             Self::DeploymentRead | Self::SetRolloutPolicy | Self::SetBuildState => {
                 AdminRollback::None
             }
@@ -644,7 +646,7 @@ mod tests {
         });
 
         // Assert
-        assert_eq!(descriptors.len(), 26);
+        assert_eq!(descriptors.len(), 27);
         assert_eq!(descriptors[0].0, "host.status.read");
         assert_eq!(descriptors[0].1, ChangeClass::Immediate);
         assert_eq!(descriptors[0].2, AdminRollback::None);
@@ -672,34 +674,38 @@ mod tests {
         assert_eq!(descriptors[13].0, "egress.control");
         assert_eq!(descriptors[13].3, AdminAuditMode::Required);
         assert_eq!(descriptors[14].0, "ingress.reprocess");
-        assert_eq!(descriptors[15].0, "deployment.read");
+        assert_eq!(descriptors[15].0, "ingress.reprocess");
+        assert_eq!(descriptors[15].1, ChangeClass::Immediate);
+        assert_eq!(descriptors[15].2, AdminRollback::None);
         assert_eq!(descriptors[15].3, AdminAuditMode::BestEffort);
-        assert_eq!(descriptors[16].0, "deployment.rollout");
-        assert_eq!(descriptors[16].3, AdminAuditMode::Required);
+        assert_eq!(descriptors[16].0, "deployment.read");
+        assert_eq!(descriptors[16].3, AdminAuditMode::BestEffort);
         assert_eq!(descriptors[17].0, "deployment.rollout");
-        assert_eq!(descriptors[17].1, ChangeClass::Immediate);
-        assert_eq!(descriptors[17].2, AdminRollback::None);
         assert_eq!(descriptors[17].3, AdminAuditMode::Required);
-        assert_eq!(descriptors[18].0, "host.quota.configure");
+        assert_eq!(descriptors[18].0, "deployment.rollout");
         assert_eq!(descriptors[18].1, ChangeClass::Immediate);
         assert_eq!(descriptors[18].2, AdminRollback::None);
         assert_eq!(descriptors[18].3, AdminAuditMode::Required);
-        assert_eq!(descriptors[19].0, "host.status.read");
+        assert_eq!(descriptors[19].0, "host.quota.configure");
         assert_eq!(descriptors[19].1, ChangeClass::Immediate);
         assert_eq!(descriptors[19].2, AdminRollback::None);
-        assert_eq!(descriptors[19].3, AdminAuditMode::BestEffort);
+        assert_eq!(descriptors[19].3, AdminAuditMode::Required);
         assert_eq!(descriptors[20].0, "host.status.read");
+        assert_eq!(descriptors[20].1, ChangeClass::Immediate);
+        assert_eq!(descriptors[20].2, AdminRollback::None);
         assert_eq!(descriptors[20].3, AdminAuditMode::BestEffort);
         assert_eq!(descriptors[21].0, "host.status.read");
         assert_eq!(descriptors[21].3, AdminAuditMode::BestEffort);
-        assert_eq!(descriptors[22].0, "host.organization.offboard");
-        assert_eq!(descriptors[22].3, AdminAuditMode::Required);
+        assert_eq!(descriptors[22].0, "host.status.read");
+        assert_eq!(descriptors[22].3, AdminAuditMode::BestEffort);
         assert_eq!(descriptors[23].0, "host.organization.offboard");
         assert_eq!(descriptors[23].3, AdminAuditMode::Required);
         assert_eq!(descriptors[24].0, "host.organization.offboard");
         assert_eq!(descriptors[24].3, AdminAuditMode::Required);
-        assert_eq!(descriptors[25].0, "plugin.activate");
+        assert_eq!(descriptors[25].0, "host.organization.offboard");
         assert_eq!(descriptors[25].3, AdminAuditMode::Required);
+        assert_eq!(descriptors[26].0, "plugin.activate");
+        assert_eq!(descriptors[26].3, AdminAuditMode::Required);
         assert_eq!(descriptors[14].1, ChangeClass::Immediate);
         assert_eq!(descriptors[14].2, AdminRollback::None);
         assert_eq!(descriptors[14].3, AdminAuditMode::Required);

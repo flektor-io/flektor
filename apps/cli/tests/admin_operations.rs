@@ -14,7 +14,7 @@ use support::TestExpect;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use clap::Parser;
-use flektor_app_cli::operations::Cli;
+use flektor_cli::operations::Cli;
 use flektor_host::protocol_impl::flektor_admin_v1 as pb;
 use flektor_host::protocol_impl::flektor_admin_v1::host_admin_service_server::{
     HostAdminService, HostAdminServiceServer,
@@ -497,6 +497,14 @@ impl HostAdminService for FixtureHostAdmin {
     ) -> Result<Response<pb::TenantOffboardingReceipt>, Status> {
         self.authorize(&request)?;
         Err(Status::unimplemented("offboarding receipt fixture"))
+    }
+
+    async fn list_quarantined(
+        &self,
+        request: Request<pb::ListQuarantinedRequest>,
+    ) -> Result<Response<pb::ListQuarantinedResponse>, Status> {
+        self.authorize(&request)?;
+        Ok(Response::new(pb::ListQuarantinedResponse::default()))
     }
 
     async fn reprocess_quarantined(

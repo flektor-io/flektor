@@ -37,13 +37,13 @@ use flektor_contracts::ports::{
 };
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle, WorkflowSource};
+use flektor_host::queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_host::storage_postgres_implementation::{
     PostgresBase, PostgresJobOutbox, PostgresMigrator, PostgresModule, PostgresOptions,
     PostgresPromiseStore, PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage,
     PostgresStorageError, PostgresTimer, PostgresTls, PromiseEscrowKey, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
-use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_runtime::composition::internal::{
     ControlScope, ExecutionControlRequest, RemoteControlAction, StartOptions,
 };

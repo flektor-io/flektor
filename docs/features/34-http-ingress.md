@@ -3,7 +3,8 @@
 The HTTP ingress adapter is owned by the published `flektor-host` package. Enable it with the
 opt-in `flektor-host` feature `ingress-http`; its public module is `flektor_host::ingress_http`.
 The Rust SDK `server` feature enables that Host feature but does not reexport the module. The
-feature is disabled by default, and constructing the adapter does not bind a listener. The caller explicitly constructs `HttpIngressAdapter` and calls `bind`.
+feature is disabled by default, and constructing the adapter does not bind a listener. A caller of
+`flektor-host` constructs `HttpIngressAdapter` and calls `bind`, or uses the Host option below.
 
 The v1 profiles accept CloudEvents 1.0.2 in structured JSON and binary HTTP modes, or GitHub webhook
 deliveries. Routes bind one configured Host scope and source binding. The adapter checks the peer
@@ -31,6 +32,47 @@ binding's allowlist. The GitHub event name becomes the event type and all fields
 JSON object are forwarded through the existing `EventEnvelope.payload` JSON map after the declared
 shape has matched. Follow [GitHub's webhook validation guide](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)
 when configuring a proxy so it preserves the signed body bytes.
+
+## Host option
+
+The `httpIngress` Host option opens the listener for the Rust SDK (`server` feature), the
+TypeScript SDK (service profile) and `flektor-server`. It needs PostgreSQL durability. The Host
+reads the secrets and validates the routes while it is built, binds the listener when it starts, and
+stops accepting requests first when it shuts down. Each Host applies its own rate and concurrency
+limits.
+
+```ts
+const host = await Flektor.create({
+  scope,
+  durability,
+  httpIngress: {
+    listen: '127.0.0.1:8088',
+    routes: [{
+      path: '/events/payments',
+      scope,
+      bindingId: 'payments',
+      principal: { subject: 'payment-provider', kind: 'service' },
+      bearer: { current: {
+        secret: { type: 'secret_ref', ref: 'env:PAYMENTS_TOKEN' },
+        notBefore: '2027-01-01T00:00:00Z',
+        notAfter: '2027-04-01T00:00:00Z',
+      } },
+    }],
+  },
+});
+await host.events.registerSourceBinding({
+  bindingId: 'payments',
+  topic: 'payment.created',
+  target: { kind: 'workflow_trigger', triggerId: 'payment-trigger' },
+});
+```
+
+A route with `profile: { type: 'github', secrets, source, events }` verifies GitHub signatures.
+`registerSourceBinding` is also available as `events().register_source_binding` in Rust and as
+`ControlService.RegisterSourceBinding`. It requires `workflow.start` on the scope, and the binding
+and an entity that it targets must be in that scope. The listener needs its own port. Outside
+loopback it needs authentication on every route and external TLS termination, and in Kubernetes its
+own Service and NetworkPolicy rule.
 
 ## Replay and event binding
 

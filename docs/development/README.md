@@ -50,7 +50,7 @@ For package owners, first-feedback commands, and integration evidence, see the
 | Plugin or connector | `./scripts/check.sh plugins` or `./scripts/check.sh fast <package>`, then focused tests |
 | Schema or protobuf | `./scripts/check.sh contracts` |
 | Generated output | `./scripts/check.sh generated` |
-| CLI behavior or generated help | `./scripts/check.sh fast flektor-app-cli`, then `./scripts/check.sh cli-docs` |
+| CLI behavior or generated help | `./scripts/check.sh fast flektor-cli`, then `./scripts/check.sh cli-docs` |
 | Permanent documentation | `./scripts/check.sh docs` |
 | Repository scripts or policy | `./scripts/check.sh scripts` |
 

@@ -67,20 +67,30 @@ Data that only a newer binary understands makes the file breaking too.
 | --- | --- | --- |
 | `promises` | Promises, compositions, callbacks, and awakeable tokens. **Connected** | None |
 | `artifacts` | Blob references, object catalog, and S3 records | None |
-| `visibility` | Search index | None |
+| `visibility` | Search index. **Connected** | None |
 | `retention` | Policies, archives, and holds | None |
 | `batch` | Batch recovery previews and ledger | `visibility`, `retention` |
 | `deployments` | Worker builds, placement, and rollouts | `cluster` |
 | `schedules` | Recurring workflows and the audit of their changes. **Connected** | None |
-| `locks` | Resource locks and waiters | None |
+| `locks` | Resource locks and waiters. **Connected** | None |
 | `queues` | Virtual queues | None |
 | `entities` | Entities and their command outbox | None |
-| `human-tasks` | Human tasks | None |
-| `quarantine` | Quarantined ingress payloads | None |
+| `human-tasks` | Human tasks. **Connected** | None |
+| `quarantine` | Quarantined ingress payloads. **Connected** | None |
 
 - A *connected* module gives the Rust and TypeScript SDKs its feature as soon as a Host selects it.
   Every other optional module only creates its tables: it adds no SDK feature yet. `flektorctl storage
   migrate` and `flektorctl storage status` list the selected ones in `unconnected`.
+- `quarantine` composes the Host `quarantine` port, removes expired payloads once a minute after
+  seven days of retention, and serves the `ListQuarantined` and `ReprocessQuarantined` operations of
+  the admin service. Both need a tenant selector and the `ingress.reprocess` permission. Without the
+  module they return an error that names the `quarantine module`. The CLI commands are
+  `flektorctl host ingress list-quarantined` and `reprocess-quarantined`.
+- `visibility` composes the execution search port and its indexer when the `visibility` section of the Host options is
+  set: a `cursorKey` secret of 64 hexadecimal characters and the `scopes` to index. The SDK search
+  and count operations then work for those scopes. Only executions that change after a scope is
+  enabled are indexed, and removing a scope from the configuration does not disable it in the
+  database. Custom search attributes cannot be set yet.
 - `promises` requires `promiseEscrowKey`, a secret reference to a key of 64 hexadecimal characters.
   Create one with `openssl rand -hex 32`. Every Host of the database must use the same key, and a
   new key cannot read the tokens of the waiting workflows.

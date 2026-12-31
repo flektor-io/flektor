@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain::context::{ProductScope, WorkerPage};
 use crate::domain::deployment::{DeploymentBuild, DeploymentId};
 use crate::domain::error::CoreError;
+use crate::domain::runtime::QuarantineState;
 use crate::domain::runtime::{
     AdminCommand, AdminCommandBody, AdminCommandId, AdminCommandIdentity, AdminReceipt, AdminScope,
     AdminSelector, AdminStatusSnapshot, AdmissionSnapshot, OffboardingArchivePolicy,
@@ -14,6 +15,7 @@ use crate::domain::runtime::{
     TenantUsageSnapshot, TenantUsageWindow,
 };
 use crate::domain::workflow::{TagHistoryEntry, WorkflowVersionPage, WorkflowVersionsQuery};
+use crate::ports::QuarantinePage;
 #[cfg(feature = "egress-policy")]
 use crate::ports::TenantEgressPolicySnapshot;
 use crate::ports::deployment::DeploymentBuildPage;
@@ -132,6 +134,19 @@ pub trait HostAdminCommandsPort: Send + Sync {
     ) -> Result<WorkerPage, CoreError> {
         Err(CoreError::AdapterNotConfigured {
             adapter: "HostAdminCommandsPort.list_workers".into(),
+        })
+    }
+
+    async fn list_quarantined(
+        &self,
+        _identity: &VerifiedIdentity,
+        _selector: &AdminSelector,
+        _state: Option<QuarantineState>,
+        _page_size: u32,
+        _page_token: Option<&str>,
+    ) -> Result<QuarantinePage, CoreError> {
+        Err(CoreError::AdapterNotConfigured {
+            adapter: "HostAdminCommandsPort.list_quarantined".into(),
         })
     }
 

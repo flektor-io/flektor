@@ -44,6 +44,9 @@ pub enum AuthorizationPermission {
     ExecutionBulk,
     ExecutionTerminate,
     RetentionHold,
+    /// Reads business audit events. No role lists it: the audit read authorization of the Host
+    /// gives it to the tenant operator and the Host administrator.
+    AuditRead,
 }
 
 /// A role grant bound to an organization and optional narrower selectors.
@@ -179,6 +182,7 @@ impl AuthorizationPermission {
             Self::ExecutionBulk => "execution.bulk",
             Self::ExecutionTerminate => "execution.terminate",
             Self::RetentionHold => "retention.hold",
+            Self::AuditRead => "audit.read",
         }
     }
 }

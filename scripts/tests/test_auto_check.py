@@ -21,9 +21,9 @@ from plan_change import load_change_classes
 
 
 GRAPH = CargoGraph(
-    names_by_id={"c": "flektor-connector-http", "a": "flektor-app-cli", "h": "flektor-contracts"},
+    names_by_id={"c": "flektor-connector-http", "a": "flektor-cli", "h": "flektor-contracts"},
     roots_by_id={"c": "connectors/http", "a": "apps/cli", "h": "engine/host-api"},
-    ids_by_name={"flektor-connector-http": "c", "flektor-app-cli": "a", "flektor-contracts": "h"},
+    ids_by_name={"flektor-connector-http": "c", "flektor-cli": "a", "flektor-contracts": "h"},
     reverse_dependencies={"c": frozenset({"a"}), "a": frozenset(), "h": frozenset()},
 )
 RULES = load_change_classes(ROOT)
@@ -40,16 +40,16 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(labels("docs/guides/a.md", graph=None), ["docs"])
 
     def test_rust_selects_affected_packages_and_reverse_dependencies(self):
-        self.assertEqual(labels("apps/cli/src/lib.rs"), ["affected flektor-app-cli"])
+        self.assertEqual(labels("apps/cli/src/lib.rs"), ["affected flektor-cli"])
         self.assertEqual(labels("connectors/http/src/lib.rs"),
-                         ["affected flektor-app-cli flektor-connector-http", "api"])
+                         ["affected flektor-cli flektor-connector-http", "api"])
 
     def test_mixed_changes_take_the_union(self):
         self.assertEqual(labels("apps/cli/src/lib.rs", "docs/a.md"),
-                         ["affected --docs flektor-app-cli"])
+                         ["affected --docs flektor-cli"])
         self.assertEqual(
             labels("apps/cli/src/lib.rs", "sdk/typescript/packages/sdk/src/index.ts"),
-            ["affected flektor-app-cli", "contracts",
+            ["affected flektor-cli", "contracts",
              "cd sdk/typescript && bun install --frozen-lockfile",
              "cd sdk/typescript && bun run check"])
 

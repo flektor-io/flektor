@@ -375,6 +375,14 @@
       "ring": "core"
     },
     {
+      "id": "host-admin-operation-host-ingress-quarantine-list",
+      "group": "host",
+      "capability": "host.ingress.quarantine.list",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
       "id": "host-admin-operation-host-ingress-quarantine-reprocess",
       "group": "host",
       "capability": "host.ingress.quarantine.reprocess",
@@ -546,6 +554,10 @@
   "publicSurface": {
     "rustFeatures": [
       {
+        "name": "kafka",
+        "ring": "extended"
+      },
+      {
         "name": "authoring",
         "ring": "core"
       },
@@ -580,6 +592,10 @@
       {
         "name": "host",
         "ring": "core"
+      },
+      {
+        "name": "identity-oidc",
+        "ring": "extended"
       },
       {
         "name": "json-schema-derive",
@@ -626,12 +642,20 @@
         "ring": "core"
       },
       {
+        "name": "redis",
+        "ring": "extended"
+      },
+      {
         "name": "remote-url",
         "ring": "core"
       },
       {
         "name": "runtime",
         "ring": "core"
+      },
+      {
+        "name": "s3",
+        "ring": "extended"
       },
       {
         "name": "schedules-tz",
@@ -658,7 +682,15 @@
         "ring": "core"
       },
       {
+        "name": "vault",
+        "ring": "extended"
+      },
+      {
         "name": "yaml",
+        "ring": "core"
+      },
+      {
+        "name": "audit",
         "ring": "core"
       }
     ],
@@ -865,6 +897,10 @@
       },
       {
         "name": "core.lock",
+        "ring": "core"
+      },
+      {
+        "name": "core.log",
         "ring": "core"
       },
       {
@@ -1223,6 +1259,10 @@
       },
       {
         "name": "contracts/1.0.0/fixtures/runtime-config.snapshot.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/runtime-event.json",
         "ring": "core"
       },
       {

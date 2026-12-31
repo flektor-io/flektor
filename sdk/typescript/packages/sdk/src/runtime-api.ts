@@ -1,6 +1,7 @@
 import {
   isManagedNativeProfile,
   type ManagedNativeProfile,
+  PROFILE_CAPABILITIES,
 } from './native-host-package.js';
 import type { ApplicationExpressionFunctionRegistry } from './expression-functions.js';
 import {
@@ -64,6 +65,8 @@ import type {
   PreviewRestartResponse,
   PublishEventRequest,
   PublishEventResponse,
+  RegisterSourceBindingResponse,
+  SourceBinding,
   RestartAsNewRequest,
   RestartReceipt,
   ResetToPointRequest,
@@ -106,6 +109,7 @@ import type {
 import { AdapterComposer } from '@flektor-io/runtime/adapter-composition';
 import type { AdapterBundle, RemoteAdapter } from './adapter-bundle.js';
 import { adapterCapabilities, flattenAdapterBundle } from './adapter-bundle.js';
+import { ArtifactOperations } from './artifacts.js';
 import { CodeLogDelivery } from './code-log-delivery.js';
 import {
   createManagedHostToken,
@@ -128,6 +132,12 @@ import {
   type LogSink,
 } from '@flektor-io/contracts';
 import { FlektorError, preflightDocument, WorkflowRef } from '@flektor-io/core';
+import {
+  type HostAdapterSections,
+  requireAdapterCapabilities,
+  selectedAdapterSections,
+  usesAdapterSections,
+} from './adapter-sections.js';
 import type { JsonObject, JsonValue } from '@flektor-io/types';
 import type { Workflow } from './authoring.js';
 import {
@@ -316,7 +326,7 @@ export type BundledConnector =
       readonly settings?: JsonObject;
     };
 
-export type HostOptions = {
+export type HostOptions = HostAdapterSections & {
   readonly hostProfile?: HostProfileSelection;
   readonly durability?: HostDurabilityOptions;
   readonly token?: string;
@@ -508,6 +518,16 @@ export type EventPublishOptions = Omit<PublishEventRequest, 'scope'> & {
   readonly scope?: Scope;
 };
 
+export type SourceBindingOptions = Omit<
+  SourceBinding,
+  'sourceKind' | 'revision' | 'enabled'
+> & {
+  readonly scope?: Scope;
+  readonly sourceKind?: string;
+  readonly revision?: number;
+  readonly enabled?: boolean;
+};
+
 export type ExecutionStatusSnapshot = {
   readonly executionId: string;
   readonly status: ExecutionStatus;
@@ -569,6 +589,8 @@ type RuntimeScopedRequest<Request extends { readonly scope: Scope }> = Omit<
 > & { readonly scope?: Scope };
 
 export interface Worker {
+  /** Writes, reads, and retains artifacts. The Host needs an artifact store. */
+  readonly artifacts: ArtifactOperations;
   withScope(scope: Scope): Worker;
   capabilities(): NegotiatedSession;
   health(): Promise<JsonObject>;
@@ -714,6 +736,9 @@ export interface Worker {
     scope?: Scope,
   ): Promise<CommandReceiptResult>;
   publishEvent(options: EventPublishOptions): Promise<PublishEventResponse>;
+  registerSourceBinding(
+    options: SourceBindingOptions,
+  ): Promise<RegisterSourceBindingResponse>;
   settlePromise(
     token: string,
     outcome: { readonly value: JsonValue } | { readonly error: PromiseError },
@@ -878,6 +903,7 @@ export namespace HostOptionsProjection {
       ...(options.durability === undefined
         ? {}
         : { durability: options.durability }),
+      ...selectedAdapterSections(options),
       ...(Object.keys(adapterConfig).length === 0
         ? {}
         : { adapters: adapterConfig }),
@@ -1026,9 +1052,10 @@ export namespace SessionRuntimeFactory {
       );
     HostOptionsProjection.validateSections(options);
     const bundledConnectors = selectBundledConnectors(options);
+    requireAdapterCapabilities(options, PROFILE_CAPABILITIES.service);
     const nativeProfile = await selectNativeProfile(
       bootstrap,
-      bundledConnectors.length > 0,
+      bundledConnectors.length > 0 || usesAdapterSections(options),
     );
     if (nativeProfile !== (bootstrap?.profile ?? 'runtime'))
       bootstrap = { ...bootstrap, profile: nativeProfile };
@@ -1630,6 +1657,7 @@ class RemoteRuntime implements Worker {
   private readonly shared: RemoteRuntimeState;
   private readonly closeTimeoutMs: number;
   private readonly messages: MessageOperations;
+  readonly artifacts: ArtifactOperations;
   constructor(
     options: FlektorConnection,
     client: FlektorControlClient,
@@ -1653,6 +1681,7 @@ class RemoteRuntime implements Worker {
     };
     this.resultWaits = this.shared.resultWaits;
     this.messages = new MessageOperations(client, this.scope, this.timeoutMs);
+    this.artifacts = new ArtifactOperations(client, this.scope, this.timeoutMs);
     this.session = session;
     this.workerId = uniqueId('sdk-worker');
   }
@@ -2325,6 +2354,26 @@ class RemoteRuntime implements Worker {
     this.ensureOpen();
     return this.client.publishEvent(
       { ...options, scope: options.scope ?? this.scope },
+      this.timeoutMs === undefined ? undefined : { timeoutMs: this.timeoutMs },
+    );
+  }
+
+  async registerSourceBinding(
+    options: SourceBindingOptions,
+  ): Promise<RegisterSourceBindingResponse> {
+    this.ensureOpen();
+    const {
+      scope,
+      sourceKind = 'http',
+      revision = 1,
+      enabled = true,
+      ...binding
+    } = options;
+    return this.client.registerSourceBinding(
+      {
+        scope: scope ?? this.scope,
+        binding: { ...binding, sourceKind, revision, enabled },
+      },
       this.timeoutMs === undefined ? undefined : { timeoutMs: this.timeoutMs },
     );
   }

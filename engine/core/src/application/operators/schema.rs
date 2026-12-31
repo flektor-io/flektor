@@ -216,6 +216,18 @@ impl OperatorSchemaBuilder {
         }))
     }
 
+    pub fn log_schema() -> JsonMap {
+        Self::closed_schema(json!({
+            "type": "object",
+            "properties": {
+                "level": {"type": "string"},
+                "message": {"type": "string", "minLength": 1},
+                "fields": {"type": "object"}
+            },
+            "required": ["message"]
+        }))
+    }
+
     pub fn delay_schema() -> JsonMap {
         let mut schema = Self::closed_schema(json!({
             "type": "object",

@@ -35,7 +35,6 @@ use flektor_host::protocol_impl::{
     EmbeddedControlHost, EmbeddedControlOptions, ResultReservationWindow, ServerTransportLimits,
 };
 #[cfg(feature = "secret-env")]
-use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_runtime::operational_limits::CloseTimeout;
 #[cfg(not(feature = "service"))]
 use flektor_sdk::PolicyEgressAuthorizer;
@@ -47,7 +46,7 @@ use flektor_sdk::code::host;
 #[cfg(feature = "graph-code")]
 use flektor_sdk::code::host::CodeWorkerRegistry;
 use flektor_sdk::host::native::{
-    HostAdminServerOptions, HostServer, HostServerOptions, configured_durability_adapters,
+    HostAdminServerOptions, HostServer, HostServerOptions, SecretRefreshResource,
 };
 use flektor_sdk::host::{
     CapacityFinding, HostDurabilityOptions, HostProfile, HostProfileSelection, OtlpExportProfile,
@@ -346,12 +345,16 @@ fn start_thread(options: LoopbackOptions) -> Result<ReadyHost, (i32, String)> {
                             transport_limits,
                             admin_options,
                             egress_control,
+                            caller_identities,
                         ) = build_control(&startup_options, token.clone(), startup_deadline)
                             .await?;
                         let mut server = HostServer::from_embedded_control(control, token.clone())
                             .map_err(|error| error.to_string())?
                             .with_options(server_options)
                             .with_transport_limits(transport_limits);
+                        if caller_identities {
+                            server = server.with_caller_identities();
+                        }
                         if let Some(admin_options) = admin_options {
                             server = server.with_admin_server(admin_options);
                         }
@@ -516,6 +519,7 @@ async fn build_control(
         ServerTransportLimits,
         Option<HostAdminServerOptions>,
         Option<Arc<dyn EgressPolicyControlPort>>,
+        bool,
     ),
     String,
 > {
@@ -548,6 +552,18 @@ async fn build_control(
             reason: "hostProfile does not match the selected durability backend".into(),
         }));
     }
+    let caller_identity = normalized
+        .configured_caller_identity()
+        .await
+        .map_err(profile_startup_error)?;
+    let host_secrets = normalized
+        .configured_secret_resolver()
+        .await
+        .map_err(profile_startup_error)?;
+    let host_adapters = normalized
+        .configured_host_adapters(host_secrets.clone())
+        .await
+        .map_err(profile_startup_error)?;
     let durability = normalized.durability;
     let runtime_config = normalized.runtime;
     let bridge = normalized.port_bridge;
@@ -573,7 +589,6 @@ async fn build_control(
     let mut engine_config = normalized.engine_runtime;
     #[cfg(feature = "service")]
     let metric_views = engine_config.observability.metrics.clone();
-    let promise_limits = engine_config.promises;
     let mut host_options_paths = normalized.host_options_paths;
     if summary_export_enabled {
         engine_config.observability.summary_events_enabled = true;
@@ -609,16 +624,15 @@ async fn build_control(
     }
     #[cfg(feature = "service")]
     if let Some(options) = normalized.otlp {
-        builder = otlp::install(builder, options, metric_views, &EnvSecretHandles::default())
+        builder = otlp::install(builder, options, metric_views, host_secrets.as_ref())
             .map_err(profile_startup_error)?;
     }
     #[cfg(feature = "graph-code")]
     let mut accepts_remote_workers = true;
-    if !durability.is_stateless() {
-        let adapters = configured_durability_adapters(&durability, &promise_limits, None)
-            .await
-            .map_err(profile_startup_error)?
-            .ok_or_else(|| "durability adapter configuration is missing".to_owned())?;
+    if let Some(refresh) = SecretRefreshResource::for_resolver(&host_secrets) {
+        builder = builder.with_resource(Arc::new(refresh));
+    }
+    if let Some(adapters) = host_adapters {
         #[cfg(feature = "graph-code")]
         {
             accepts_remote_workers = adapters.profile_has_port(DURABLE_ACTIVATION_PORT_NAME);
@@ -656,7 +670,7 @@ async fn build_control(
             builder = connector_profile::install(
                 builder,
                 profile,
-                Arc::new(EnvSecretHandles::default()),
+                Arc::clone(&host_secrets) as _,
                 Some(Arc::clone(&authorizer)),
             )
             .map_err(profile_startup_error)?;
@@ -689,7 +703,7 @@ async fn build_control(
     {
         #[cfg(feature = "service")]
         let providers = FirstPartyProviders {
-            secrets: Some(Arc::new(EnvSecretHandles::default())),
+            secrets: Some(Arc::clone(&host_secrets) as _),
             egress: Some(Arc::clone(&authorizer) as _),
         }
         .for_activated(&plugins)
@@ -769,6 +783,14 @@ async fn build_control(
         },
         Some((selected_profile.id().to_owned(), selected_profile.version())),
     )?;
+    let caller_identities = caller_identity.is_some();
+    let mut credentials = Vec::new();
+    if let Some(identity) = caller_identity {
+        control
+            .configure_control_identity_verifier(identity.verifier)
+            .map_err(|_| "identity verifier could not be installed".to_owned())?;
+        credentials = identity.credentials;
+    }
     if let Some(scope) = options.managed_scope.as_ref() {
         let credential = ScopedControlCredential::static_token(
             token,
@@ -788,9 +810,12 @@ async fn build_control(
             ],
         )
         .map_err(|_| "managed session credential is invalid".to_owned())?;
+        credentials.push(credential);
+    }
+    if !credentials.is_empty() {
         control
-            .configure_scope_credentials(vec![credential])
-            .map_err(|_| "managed session credential could not be installed".to_owned())?;
+            .configure_scope_credentials(credentials)
+            .map_err(|_| "session credentials could not be installed".to_owned())?;
     }
     Ok((
         control,
@@ -798,6 +823,7 @@ async fn build_control(
         transport_limits,
         admin_options,
         egress_control,
+        caller_identities,
     ))
 }
 
@@ -1003,12 +1029,21 @@ fn bridge_capabilities() -> Vec<&'static str> {
     if cfg!(feature = "service") {
         capabilities.extend([
             "http",
+            "adapter-http-ingress",
             "cache-redis",
             "data-validation",
             "decision-table",
             "decimal",
             "telemetry-otlp",
+            "adapter-audit",
+            "adapter-vault",
+            "adapter-oidc",
+            "adapter-s3",
+            "adapter-redis",
         ]);
+    }
+    if cfg!(feature = "kafka") {
+        capabilities.push("adapter-kafka");
     }
     if cfg!(feature = "test-session") {
         capabilities.push("testing-session");

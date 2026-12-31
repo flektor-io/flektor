@@ -4,9 +4,9 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::io::Result as IoResult;
-use std::net::{IpAddr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr, TcpListener as StdTcpListener};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 use tokio::time::sleep as TimeSleep;
@@ -46,6 +46,7 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::runtime::Handle;
 use tokio::sync::{Mutex as AsyncMutex, Semaphore};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant as TokioInstant, timeout_at};
@@ -1486,6 +1487,11 @@ impl HttpIngressAdapter {
         let listener = TcpListener::bind(self.listener)
             .await
             .map_err(|_| AdapterConfigError::ListenerUnavailable)?;
+        self.serve(listener)
+    }
+
+    /// Serves a bound listener on the current Tokio runtime.
+    fn serve(self, listener: TcpListener) -> Result<RunningHttpIngress, AdapterConfigError> {
         let local_addr = listener
             .local_addr()
             .map_err(|_| AdapterConfigError::ListenerUnavailable)?;
@@ -2361,3 +2367,91 @@ impl<'a> CloudEventMediaType<'a> {
 #[cfg(test)]
 #[path = "ingress_http_tests.rs"]
 mod tests;
+
+/// An HTTP ingress listener that a Host opens once it has its event source and binding registry.
+///
+/// Secrets are read once, when the Host is built. The listener binds when the Host starts.
+pub struct HttpIngressSettings {
+    /// Listener address, routes, and limits.
+    pub config: HttpIngressConfig,
+    /// Payload profile of each route that does not accept CloudEvents.
+    pub profiles: Vec<HttpIngressProfileRoute>,
+    /// Resolves the secret handles that the routes name.
+    pub secrets: Arc<dyn SecretHandleResolver>,
+}
+
+impl HttpIngressSettings {
+    pub(crate) fn into_resource(
+        self,
+        source: Arc<dyn RuntimeEventSource>,
+        bindings: Arc<dyn SourceBindingRegistryPort>,
+        readiness: &HostReadinessHandle,
+    ) -> Result<Arc<dyn ResourceLifecycle>, AdapterConfigError> {
+        let adapter = HttpIngressAdapter::new_with_profiles(
+            self.config,
+            self.profiles,
+            source,
+            bindings,
+            self.secrets.as_ref(),
+        )?
+        .with_host_readiness_handle(readiness);
+        Ok(Arc::new(HostHttpIngress {
+            pending: Mutex::new(Some(adapter)),
+            running: OnceLock::new(),
+        }))
+    }
+}
+
+/// Ties the listener to the Host lifecycle.
+struct HostHttpIngress {
+    pending: Mutex<Option<HttpIngressAdapter>>,
+    running: OnceLock<RunningHttpIngress>,
+}
+
+impl HostHttpIngress {
+    fn open(&self) -> Result<(), AdapterConfigError> {
+        let unavailable = |_| AdapterConfigError::ListenerUnavailable;
+        let mut pending = self
+            .pending
+            .lock()
+            .map_err(|_| AdapterConfigError::ListenerUnavailable)?;
+        let Some(adapter) = pending.as_ref() else {
+            return Ok(());
+        };
+        Handle::try_current().map_err(|_| AdapterConfigError::ListenerUnavailable)?;
+        // A failed bind keeps the adapter, so that the Host can retry its start.
+        let listener = StdTcpListener::bind(adapter.listener).map_err(unavailable)?;
+        listener.set_nonblocking(true).map_err(unavailable)?;
+        let listener = TcpListener::from_std(listener).map_err(unavailable)?;
+        if let Some(adapter) = pending.take() {
+            let _ = self.running.set(adapter.serve(listener)?);
+        }
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl ResourceLifecycle for HostHttpIngress {
+    fn name(&self) -> &str {
+        "http-ingress"
+    }
+
+    fn start(&self) -> Result<(), CoreError> {
+        self.open().map_err(|error| CoreError::Store {
+            reason: error.to_string(),
+        })
+    }
+
+    fn quiesce(&self) {
+        if let Some(running) = self.running.get() {
+            running.state.stop_accepting.cancel();
+        }
+    }
+
+    async fn shutdown(&self, deadline: Duration) -> Result<(), CoreError> {
+        match self.running.get() {
+            Some(running) => running.shutdown(deadline).await.map_err(CoreError::from),
+            None => Ok(()),
+        }
+    }
+}

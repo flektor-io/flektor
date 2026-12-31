@@ -2,7 +2,7 @@
 //! identities, and a separate administration listener.
 
 use std::collections::BTreeSet;
-use std::fs::{read as FsRead, read_to_string as FsReadToString};
+use std::fs::read_to_string as FsReadToString;
 use std::future::Future;
 use std::io::{Write, stderr as IoStderr};
 use std::net::SocketAddr;
@@ -22,21 +22,21 @@ use flektor_contracts::ports::{
 use flektor_host::embedded_host::{
     EmbeddedControlHost, EmbeddedControlOptions, ScopedControlCredential,
 };
-use flektor_host::protocol_impl::{CONTROL_PROTOCOL, HOST_ADMIN_AUDIENCE, SystemEgressResolver};
-use flektor_identity_oidc::{OidcIdentityVerifier, OidcOptions};
+use flektor_host::protocol_impl::{HOST_ADMIN_AUDIENCE, SystemEgressResolver};
 use flektor_plugin_sdk::{CapabilityInvoker, HTTP_GRAPHQL_CAPABILITY, HTTP_REQUEST_CAPABILITY};
 use flektor_provider_http::{HttpProvider, package as http_package};
 use flektor_sdk::host::native::{
-    HostAdminServerOptions, HostServer, HostServerError, StartedHostServer,
-    configured_durability_adapters,
+    HostAdminServerOptions, HostServer, HostServerError, SecretRefreshResource, StartedHostServer,
 };
-use flektor_sdk::host::{CapabilityBinding, HostConfigNormalizer, HostDurabilityOptions};
+use flektor_sdk::host::{
+    CapabilityBinding, HostAdapterSections, HostConfigNormalizer, HostDurabilityOptions,
+    HostIdentityOptions,
+};
 use flektor_sdk::runtime::RuntimeBuilder;
 use flektor_sdk::{HostOptions, PolicyEgressAuthorizer};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use thiserror::Error;
-use url::Url;
 
 use crate::local::LocalHostProcess;
 
@@ -76,14 +76,6 @@ struct ListenerProfile {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct IdentityProfile {
-    issuer: String,
-    jwks_url: String,
-    ca_file: Option<PathBuf>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CallerProfile {
     subject: String,
     grants: Vec<ScopeGrant>,
@@ -103,7 +95,9 @@ pub struct ServerProfile {
     schema_version: u32,
     listener: ListenerProfile,
     durability: HostDurabilityOptions,
-    identity: IdentityProfile,
+    #[serde(flatten)]
+    sections: HostAdapterSections,
+    identity: HostIdentityOptions,
     callers: Vec<CallerProfile>,
     admin: Option<AdminProfile>,
     #[serde(default)]
@@ -134,6 +128,11 @@ impl ServerProfile {
         if self.schema_version != SCHEMA_VERSION {
             return Err(ServerProfileError::Invalid("schemaVersion must be 1"));
         }
+        if !self.identity.callers.is_empty() {
+            return Err(ServerProfileError::Invalid(
+                "list the callers in callers, not in identity",
+            ));
+        }
         if self.callers.is_empty() {
             return Err(ServerProfileError::Invalid(
                 "callers must grant access to at least one subject",
@@ -159,14 +158,17 @@ impl ServerProfile {
 
     /// Checks storage and identity keys, and only then opens the listeners.
     pub async fn start(self) -> Result<StartedHostServer, ServerProfileError> {
-        let verifier = self.identity.verifier()?;
+        let verifier = self.identity.verifier().map_err(|error| match error {
+            CoreError::Store { .. } => ServerProfileError::Unreadable("identity CA file"),
+            _ => ServerProfileError::Invalid("identity has an invalid value"),
+        })?;
         verifier
             .warm_up()
             .await
             .map_err(|_| ServerProfileError::IdentityKeys)?;
         let admin = self.admin.as_ref().map(AdminProfile::server).transpose()?;
         let credentials = self.credentials()?;
-        let options: HostOptions = serde_json::from_value(json!({
+        let mut options = json!({
             "listener": {
                 "grpcBind": self.listener.grpc_bind,
                 "httpBind": self.listener.http_bind,
@@ -176,23 +178,42 @@ impl ServerProfile {
             },
             "durability": self.durability,
             "egressOrigins": self.egress_origins,
-        }))
-        .map_err(|_| ServerProfileError::Invalid("the Host options are invalid"))?;
+        });
+        if let (Value::Object(options), Ok(Value::Object(sections))) =
+            (&mut options, serde_json::to_value(&self.sections))
+        {
+            options.extend(sections);
+        }
+        let options: HostOptions = serde_json::from_value(options)
+            .map_err(|_| ServerProfileError::Invalid("the Host options are invalid"))?;
         let normalized = HostConfigNormalizer::normalize_options(&options).map_err(|_| {
             ServerProfileError::Invalid("durability or egressOrigins has an invalid value")
         })?;
-        let adapters = configured_durability_adapters(
-            &normalized.durability,
-            &normalized.engine_runtime.promises,
-            None,
-        )
-        .await
-        .map_err(|_| ServerProfileError::Storage)?;
+        let secrets = normalized
+            .configured_secret_resolver()
+            .await
+            .map_err(|_| ServerProfileError::Storage)?;
+        let adapters = normalized
+            .configured_host_adapters(secrets.clone())
+            .await
+            .map_err(|_| ServerProfileError::Storage)?;
         // Workflow authors choose HTTP requests, so this provider can read no secret of the server.
         let http: Arc<dyn CapabilityInvoker> = Arc::new(
             HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])
                 .map_err(|_| ServerProfileError::HttpClient)?,
         );
+        // The callers of the server are the ones that can read the audit.
+        let business_audit = adapters
+            .as_ref()
+            .and_then(|adapters| adapters.configured_business_audit())
+            .cloned();
+        if let Some(audit) = &business_audit {
+            for caller in &self.callers {
+                audit
+                    .authorization()
+                    .grant(&self.identity.issuer, &caller.subject, &caller.grants);
+            }
+        }
         let mut builder = RuntimeBuilder::new()
             .with_config(normalized.runtime)
             .with_tenant_quota_defaults(normalized.tenant_quota_defaults)
@@ -215,6 +236,9 @@ impl ServerProfile {
                 CapabilityBinding::new(capability, Arc::clone(&http))
                     .map_err(|_| ServerProfileError::Runtime)?,
             );
+        }
+        if let Some(refresh) = SecretRefreshResource::for_resolver(&secrets) {
+            builder = builder.with_resource(Arc::new(refresh));
         }
         if let Some(adapters) = adapters {
             builder = builder.with_in_process_adapters(adapters);
@@ -246,6 +270,9 @@ impl ServerProfile {
             .with_options(normalized.listener)
             .with_transport_limits(normalized.transport_limits)
             .with_caller_identities();
+        if let Some(audit) = business_audit {
+            server = server.with_business_audit(audit);
+        }
         if self.workflow_api {
             server = server.with_workflow_api();
         }
@@ -280,21 +307,6 @@ impl ServerProfile {
                 })
             })
             .collect()
-    }
-}
-
-impl IdentityProfile {
-    fn verifier(&self) -> Result<OidcIdentityVerifier, ServerProfileError> {
-        let invalid = || ServerProfileError::Invalid("identity has an invalid value");
-        let jwks_url = Url::parse(&self.jwks_url).map_err(|_| invalid())?;
-        let mut options = OidcOptions::new(jwks_url, [self.issuer.clone()], CONTROL_PROTOCOL)
-            .map_err(|_| invalid())?;
-        if let Some(path) = &self.ca_file {
-            let pem =
-                FsRead(path).map_err(|_| ServerProfileError::Unreadable("identity CA file"))?;
-            options = options.with_root_certificates_pem(pem);
-        }
-        OidcIdentityVerifier::new(options).map_err(|_| invalid())
     }
 }
 

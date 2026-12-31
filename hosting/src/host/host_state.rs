@@ -1,3 +1,4 @@
+use crate::engine_core::host::builder::EventSourceConsumer;
 use std::fmt::{Formatter, Result as FmtResult};
 use std::sync::Arc;
 use std::time::Duration;
@@ -149,6 +150,29 @@ impl Host {
         self.state.ports.source_bindings = Some(port);
     }
 
+    /// Turns the pending HTTP ingress settings into a resource that starts with the Host.
+    #[cfg(feature = "ingress-http")]
+    pub(crate) fn install_http_ingress(&mut self) -> Result<(), CoreError> {
+        let Some(settings) = self.state.http_ingress.take() else {
+            return Ok(());
+        };
+        let (Some(source), Some(bindings)) = (
+            self.state.ports.event_source.clone(),
+            self.state.ports.source_bindings.clone(),
+        ) else {
+            return Err(CoreError::CapabilityUnavailable {
+                capability: "HTTP ingress event source".into(),
+            });
+        };
+        let resource = settings
+            .into_resource(source, bindings, &self.readiness)
+            .map_err(|error| CoreError::InvalidCommand {
+                reason: error.to_string(),
+            })?;
+        self.state.ports.resources.push(resource);
+        Ok(())
+    }
+
     pub(crate) fn install_entity_invocation_port(&mut self, port: Arc<dyn EntityInvocationPort>) {
         self.state.ports.entity_invocation = Some(port);
     }
@@ -216,6 +240,11 @@ impl Host {
 
     pub fn event_ingress(&self) -> Option<&Arc<dyn EventIngressPort>> {
         self.state.ports.event_ingress.as_ref()
+    }
+
+    /// Returns the intakes of external events that wait for the event source of the Host.
+    pub(crate) fn event_consumers(&self) -> &[Arc<dyn EventSourceConsumer>] {
+        &self.state.event_consumers
     }
 
     pub fn event_source(&self) -> Option<&Arc<dyn RuntimeEventSource>> {

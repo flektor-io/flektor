@@ -8,7 +8,7 @@ server, registers the workflows of
 the scenarios over HTTP/JSON. `--also` then runs another client against the same server:
 
 ```sh
-cargo build -p flektor-app-cli --bins
+cargo build -p flektor-cli --features server --bins
 python3 scripts/conformance/clients/workflow_api.py --server target/debug/flektor-server \
   --also bun sdk/typescript/packages/client/scripts/workflow-api-conformance.ts
 ```

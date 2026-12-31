@@ -6,11 +6,15 @@ name = "flektor-app-benchmarks"
 
 [packages."apps/cli/Cargo.toml"]
 path = "apps/cli"
-name = "flektor-app-cli"
+name = "flektor-cli"
 
 [packages."apps/component-runner/Cargo.toml"]
 path = "apps/component-runner"
 name = "flektor-app-component-runner"
+
+[packages."apps/conformance-host/Cargo.toml"]
+path = "apps/conformance-host"
+name = "flektor-app-conformance-host"
 
 [packages."apps/loopback/Cargo.toml"]
 path = "apps/loopback"
@@ -172,25 +176,6 @@ name = "flektor-host"
 path = "hosting/testkit"
 name = "flektor-hosting-testkit"
 
-[packages."infrastructure/audit/Cargo.toml"]
-path = "infrastructure/audit"
-name = "flektor-infrastructure-audit"
-
-[packages."infrastructure/control/redis/Cargo.toml"]
-path = "infrastructure/control/redis"
-name = "flektor-infrastructure-control-redis"
-
-[packages."infrastructure/identity/oidc/Cargo.toml"]
-path = "infrastructure/identity/oidc"
-name = "flektor-infrastructure-identity-oidc"
-
-[packages."infrastructure/queue/kafka/Cargo.toml"]
-path = "infrastructure/queue/kafka"
-name = "flektor-infrastructure-queue-kafka"
-
-[packages."infrastructure/secrets/vault/Cargo.toml"]
-path = "infrastructure/secrets/vault"
-name = "flektor-infrastructure-secrets-vault"
 
 [packages."infrastructure/telemetry/Cargo.toml"]
 path = "infrastructure/telemetry"

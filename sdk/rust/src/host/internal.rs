@@ -10,12 +10,18 @@ use tokio::task::JoinHandle as TaskJoinHandle;
 use tokio::time::Instant as TimeInstant;
 use tokio::time::timeout_at as TimeTimeoutAt;
 
+#[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+use crate::host::audit_query::ControlAuditAuthenticator;
 #[cfg(feature = "protocol")]
 use async_trait::async_trait;
 #[cfg(feature = "protocol")]
 use axum::Router;
 #[cfg(feature = "protocol")]
 use chrono::Utc;
+#[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+use flektor_host::business_audit::BusinessAudit;
+#[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+use flektor_host::transport_impl::audit_read::audit_query_router;
 #[cfg(feature = "protocol")]
 #[cfg(feature = "protocol")]
 use futures::StreamExt;
@@ -38,8 +44,6 @@ pub(crate) use crate::EgressAuthorizer;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use crate::host::durability::configured_durability_adapters;
-#[cfg(feature = "runtime")]
-pub(crate) use crate::host::durability::configured_durability_adapters_with_secrets_directory;
 #[cfg(feature = "protocol")]
 use crate::runtime::FlektorRuntime;
 #[cfg(feature = "protocol")]
@@ -223,6 +227,8 @@ pub struct HostServer {
     secret_allowlists: Option<Arc<dyn TenantSecretAllowlistControlPort>>,
     workflow_api: bool,
     caller_identities: bool,
+    #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+    business_audit: Option<BusinessAudit>,
 }
 
 #[cfg(feature = "protocol")]
@@ -297,6 +303,8 @@ impl HostServer {
             secret_allowlists: None,
             workflow_api: false,
             caller_identities: false,
+            #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+            business_audit: None,
         })
     }
 
@@ -409,6 +417,13 @@ impl HostServer {
     /// of this server. Each service still authenticates every request.
     pub fn with_caller_identities(mut self) -> Self {
         self.caller_identities = true;
+        self
+    }
+
+    /// Serves `POST /audit/v1/events/query` for the business audit when its query is enabled.
+    #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+    pub fn with_business_audit(mut self, audit: BusinessAudit) -> Self {
+        self.business_audit = Some(audit);
         self
     }
 
@@ -563,9 +578,20 @@ impl HostServer {
             routes.clone(),
             gateway_probes,
         )?;
-        let router = control_router(Arc::clone(&control), discovery)
-            .merge(connect_router)
-            .layer(PanicContainmentLayer::new());
+        let router = control_router(Arc::clone(&control), discovery).merge(connect_router);
+        #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+        let router = match self
+            .business_audit
+            .as_ref()
+            .filter(|audit| audit.query_enabled())
+        {
+            Some(audit) => router.merge(audit_query_router(ControlAuditAuthenticator::service(
+                Arc::clone(&self.control),
+                audit,
+            ))),
+            None => router,
+        };
+        let router = router.layer(PanicContainmentLayer::new());
         let grpc_server = Server::builder()
             .layer(PanicContainmentLayer::new())
             .concurrency_limit_per_connection(transport_limits.concurrency_per_connection)

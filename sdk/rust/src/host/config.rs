@@ -4,6 +4,7 @@ use std::fmt::Display as FmtDisplay;
 use std::fmt::Formatter as FmtFormatter;
 use std::fmt::Result as ClippyStdFmtResult;
 use std::fmt::{Debug, Formatter, Result as FmtResult};
+use std::mem::take;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 #[cfg(target_os = "linux")]
@@ -27,7 +28,12 @@ use crate::host::capacity::{
     CapacityProfile,
 };
 use crate::host::internal::HostServerOptions;
-use crate::host::{CapacityFindingSeverity, HostProfileSelection};
+use crate::host::{
+    CapacityFindingSeverity, HostAdapterSections, HostBusinessAuditOptions,
+    HostCoordinationOptions, HostEventSourceOptions, HostHttpIngressOptions, HostIdentityOptions,
+    HostJobQueueOptions, HostObjectStorageOptions, HostProfileSelection, HostSecretsOptions,
+    HostVisibilityOptions,
+};
 use crate::plugins::api::ConnectorProfile;
 use crate::runtime::{RemoteAuxiliaryPort, RuntimeConfig, WorkflowRegistryLimits};
 use flektor_contracts::domain::error::CoreError;
@@ -566,6 +572,8 @@ host_storage_modules! {
     HumanTasks => "human-tasks",
     /// Quarantined ingress payloads.
     Quarantine => "quarantine",
+    /// Append-only business audit events.
+    Audit => "audit",
 }
 
 impl HostStorageModule {
@@ -583,6 +591,12 @@ impl HostStorageModule {
                 | Self::Registry
                 | Self::Promises
                 | Self::Schedules
+                | Self::Quarantine
+                | Self::Locks
+                | Self::HumanTasks
+                | Self::Visibility
+                | Self::Audit
+                | Self::Artifacts
         )
     }
 }
@@ -631,6 +645,12 @@ impl HostDurabilityOptions {
                 Ok(())
             }
         }
+    }
+
+    /// Reports whether PostgreSQL durability lists the `visibility` module.
+    fn selects_visibility(&self) -> bool {
+        matches!(self, Self::Postgres { modules, .. }
+            if modules.contains(&HostStorageModule::Visibility))
     }
 
     /// Returns whether this configuration keeps workflow state in memory only.
@@ -1088,6 +1108,16 @@ pub struct HostConfigEnvelope {
     host_profile: Option<HostProfileSelection>,
     #[serde(default)]
     durability: HostDurabilityOptions,
+    secrets: Option<HostSecretsOptions>,
+    coordination: Option<HostCoordinationOptions>,
+    job_queue: Option<HostJobQueueOptions>,
+    #[serde(default)]
+    event_sources: Vec<HostEventSourceOptions>,
+    object_storage: Option<HostObjectStorageOptions>,
+    http_ingress: Option<HostHttpIngressOptions>,
+    business_audit: Option<HostBusinessAuditOptions>,
+    visibility: Option<HostVisibilityOptions>,
+    identity: Option<HostIdentityOptions>,
     runtime: Option<RuntimeConfig>,
     workflow_call_poll_interval_ms: Option<u64>,
     worker: Option<HostWorkerOptions>,
@@ -1294,6 +1324,15 @@ impl HostConfigEnvelope {
             schema_version: Some(1),
             host_profile: None,
             durability: options.storage.durability.clone(),
+            secrets: options.storage.adapter_sections.secrets.clone(),
+            coordination: options.storage.adapter_sections.coordination.clone(),
+            job_queue: options.storage.adapter_sections.job_queue.clone(),
+            event_sources: options.storage.adapter_sections.event_sources.clone(),
+            object_storage: options.storage.adapter_sections.object_storage.clone(),
+            http_ingress: options.storage.adapter_sections.http_ingress.clone(),
+            business_audit: options.storage.adapter_sections.business_audit.clone(),
+            visibility: options.storage.adapter_sections.visibility.clone(),
+            identity: options.storage.adapter_sections.identity.clone(),
             runtime: Some(options.storage.runtime.clone()),
             workflow_call_poll_interval_ms: options.limits.workflow_call_poll_interval_ms,
             worker: Some(options.storage.worker.clone()),
@@ -1321,6 +1360,20 @@ impl HostConfigEnvelope {
             sessions: options.limits.sessions,
             admin: None,
             capacity: options.limits.capacity.clone(),
+        }
+    }
+
+    fn take_adapter_sections(&mut self) -> HostAdapterSections {
+        HostAdapterSections {
+            secrets: self.secrets.take(),
+            coordination: self.coordination.take(),
+            job_queue: self.job_queue.take(),
+            event_sources: take(&mut self.event_sources),
+            object_storage: self.object_storage.take(),
+            http_ingress: self.http_ingress.take(),
+            business_audit: self.business_audit.take(),
+            visibility: self.visibility.take(),
+            identity: self.identity.take(),
         }
     }
 
@@ -1850,6 +1903,7 @@ impl FmtDebug for PortBridgeEndpoint {
 pub struct NormalizedHostConfig {
     pub host_profile: Option<HostProfileSelection>,
     pub durability: HostDurabilityOptions,
+    pub sections: HostAdapterSections,
     pub runtime: RuntimeConfig,
     pub engine_runtime: EngineRuntimeConfig,
     pub workflow_registry_limits: WorkflowRegistryLimits,
@@ -1893,6 +1947,33 @@ impl FmtDebug for NormalizedHostConfig {
 pub struct HostConfigNormalizer;
 
 impl HostConfigNormalizer {
+    /// An identity section needs callers, and no subject can have grants in two places.
+    fn validate_identity(
+        identity: &HostIdentityOptions,
+        security: &SecurityOptions,
+    ) -> Result<(), HostConfigError> {
+        let invalid = || HostConfigError::invalid("hostConfig.identity");
+        identity.validate().map_err(|_| invalid())?;
+        let mut mapped = security
+            .credentials
+            .iter()
+            .filter_map(|credential| credential.identity.as_ref())
+            .peekable();
+        if identity.callers.is_empty() && mapped.peek().is_none() {
+            return Err(invalid());
+        }
+        if mapped.any(|credential| {
+            credential.issuer == identity.issuer
+                && identity
+                    .callers
+                    .iter()
+                    .any(|caller| caller.subject == credential.subject)
+        }) {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+
     /// Normalizes Host settings while preserving package-scoped connector provider settings.
     pub fn normalize(
         mut envelope: HostConfigEnvelope,
@@ -1923,6 +2004,17 @@ impl HostConfigNormalizer {
                 .map_err(|_| HostConfigError::invalid("hostConfig.observability.metrics"))?;
         }
         envelope.durability.validate()?;
+        let sections = envelope.take_adapter_sections();
+        if envelope.durability.is_stateless()
+            && let Some(section) = sections.first_section_that_needs_storage()
+        {
+            return Err(HostConfigError::invalid(format!("hostConfig.{section}")));
+        }
+        if let Some(visibility) = &sections.visibility
+            && !(visibility.is_valid() && envelope.durability.selects_visibility())
+        {
+            return Err(HostConfigError::invalid("hostConfig.visibility"));
+        }
         if envelope.listener.probe_endpoints == Some(true)
             && !envelope.listener.http_bind.ip().is_loopback()
             && !envelope.listener.allow_non_loopback
@@ -1972,14 +2064,22 @@ impl HostConfigNormalizer {
             .flatten();
         let host_profile = envelope.host_profile;
         let security = envelope.security.unwrap_or_default();
+        if let Some(identity) = &sections.identity {
+            Self::validate_identity(identity, &security)?;
+        }
         let tenant_quota_defaults = envelope.tenant_quotas.clone();
         let engine_membership_adapter_configured =
             envelope.adapters.contains_key("engineMembership");
+        let mut engine_runtime = host_runtime.config;
+        if sections.visibility.is_some() {
+            engine_runtime.visibility.enabled = true;
+        }
         Ok(NormalizedHostConfig {
             host_profile,
             durability: envelope.durability,
+            sections,
             runtime,
-            engine_runtime: host_runtime.config,
+            engine_runtime,
             workflow_registry_limits,
             worker_concurrency_host_option: host_runtime.worker_concurrency_host_option,
             worker_concurrency_environment: host_runtime.worker_concurrency_environment,

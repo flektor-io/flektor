@@ -507,9 +507,11 @@ mod control_authentication_inventory_tests {
         "validate_graph_workflow",
         "start_node_test",
         "publish_event",
+        "register_source_binding",
         "send_signal",
         "settle_promise",
         "get_promise",
+        "invoke_artifact",
         "create_schedule",
         "get_schedule",
         "get_schedule_receipt",
@@ -1179,6 +1181,19 @@ mod control_authentication_inventory_tests {
         assert_authentication_rejection!(
             host,
             tested,
+            "register_source_binding",
+            context,
+            host.register_source_binding(
+                context,
+                pb::RegisterSourceBindingRequest {
+                    scope: proto_scope(),
+                    ..pb::RegisterSourceBindingRequest::default()
+                }
+            )
+        );
+        assert_authentication_rejection!(
+            host,
+            tested,
             "send_signal",
             context,
             host.send_signal(
@@ -1222,6 +1237,20 @@ mod control_authentication_inventory_tests {
                     }),
                     name: "inventory-promise".into(),
                     ..pb::GetPromiseRequest::default()
+                }
+            )
+        );
+        assert_authentication_rejection!(
+            host,
+            tested,
+            "invoke_artifact",
+            context,
+            host.invoke_artifact(
+                context,
+                pb::ArtifactRequest {
+                    scope: proto_scope(),
+                    operation: "describe".into(),
+                    ..pb::ArtifactRequest::default()
                 }
             )
         );

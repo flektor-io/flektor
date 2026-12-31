@@ -19,8 +19,8 @@ pub use config::{
 };
 pub use descriptors::DescriptorBuilder;
 pub use executors::{
-    Assert, Custom, CustomRunFn, CustomValidateFn, Delay, End, EntityCall, Mapping, Patch, Set,
-    State, WaitEvent, WorkflowCall,
+    Assert, Custom, CustomRunFn, CustomValidateFn, Delay, End, EntityCall, Log, Mapping, Patch,
+    Set, State, WaitEvent, WorkflowCall,
 };
 pub use helpers::OperatorInput;
 pub use registry::BuiltinOperators;

@@ -22,9 +22,9 @@ use crate::contracts::ports::{
     DurableActivationError, DurableActivationLease, DurableActivationPort,
     DurableActivationReconcileRequest, DurableActivationRecord, DurableActivationReleaseRequest,
     DurableActivationRenewal, EngineMembershipConfig, EngineMembershipState, EventDeliveryPolicy,
-    JobConsumer, JobQueue, LogRecord, MetricRecord, MetricsSink, PersistenceCapabilities,
-    PlacementPort, ResourceLifecycle, RuntimeEvent, RuntimeEventSink, RuntimePorts, SecretError,
-    SecretProvider, SemanticCommitRequest, StateStorePort,
+    JobConsumer, JobQueue, LogRecord, LogSink as LogSinkPort, MetricRecord, MetricsSink,
+    PersistenceCapabilities, PlacementPort, ResourceLifecycle, RuntimeEvent, RuntimeEventSink,
+    RuntimePorts, SecretError, SecretProvider, SemanticCommitRequest, StateStorePort,
 };
 use crate::contracts::telemetry::{
     DecisionTraceEvent, DecisionTraceLevel, DecisionTraceLimits, WorkflowMetricsBudgets,
@@ -892,9 +892,12 @@ fn admission_returns_every_diagnostic_code_and_respects_bindings() {
 #[test]
 fn in_memory_hosts_skip_placement_admission() {
     let state = HostState {
+        #[cfg(feature = "ingress-http")]
+        http_ingress: None,
         mode: HostMode::InMemory,
         engine_identity: EngineIdentityOptions::default(),
         ports: RuntimePorts::default(),
+        event_consumers: Vec::new(),
         limits_declared: false,
         metrics: None,
         registry: Arc::new(BuiltinRegistry::new()),
@@ -1889,4 +1892,133 @@ fn workflow_metric_admission_enforces_budgets_and_descriptor_shapes() {
             .iter()
             .any(|diagnostic| diagnostic.code == HostDiagnosticCode::MetricsDescriptorConflict)
     );
+}
+
+#[derive(Default)]
+struct RecordingSinks {
+    logs: Mutex<Vec<LogRecord>>,
+    events: Mutex<Vec<RuntimeEvent>>,
+}
+
+#[async_trait]
+impl LogSinkPort for RecordingSinks {
+    async fn emit(&self, _context: &NodeContext, record: LogRecord) -> Result<(), CoreError> {
+        self.logs.lock().expect("log records").push(record);
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl RuntimeEventSink for RecordingSinks {
+    async fn emit(&self, _context: &NodeContext, event: RuntimeEvent) -> Result<(), CoreError> {
+        self.events.lock().expect("runtime events").push(event);
+        Ok(())
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_log_node_reaches_the_sinks_with_redacted_captured_values() {
+    // Arrange
+    let queue = VolatileJobQueue::new(8);
+    let store = VolatileExecutionStore::new(Some(queue.clone()));
+    let clock = Arc::new(VolatileClock::default());
+    let membership = Arc::new(
+        InMemoryEngineMembership::new(clock.clone(), EngineMembershipConfig::default())
+            .expect("membership"),
+    );
+    let sinks = Arc::new(RecordingSinks::default());
+    let host = HostBuilder::new()
+        .queue(queue.clone(), queue.clone())
+        .store(store)
+        .clock(clock)
+        .engine_membership_port(membership)
+        .id_generator(Arc::new(TestIdGen::default()))
+        .log_sink(sinks.clone())
+        .event_sink(sinks.clone())
+        .builtins_all()
+        .build()
+        .expect("durable host");
+    let region = NodeDefinition {
+        id: "region".into(),
+        operation: Operation::Set,
+        input: JsonMap::from_iter([("set".into(), json!({"region": "ar"}))]),
+        ..NodeDefinition::default()
+    };
+    let mut document = document_with(
+        "observed",
+        vec![
+            region,
+            NodeDefinition {
+                id: "note".into(),
+                operation: Operation::from_kind("log"),
+                input: JsonMap::from_iter([
+                    ("level".into(), json!("warn")),
+                    ("message".into(), json!("priced")),
+                    ("fields".into(), json!({"total": 5, "cardNumber": "4111"})),
+                ]),
+                trace: serde_json::from_value(json!({"input": {}, "output": {}})).expect("trace"),
+                ..NodeDefinition::default()
+            },
+        ],
+    );
+    document.workflow.entry = vec!["region".into(), "note".into()];
+    document.workflow.sensitive_data = vec!["cardNumber".into()];
+    let mut runtime = FlektorRuntime::from_host(host).expect("runtime");
+    runtime
+        .register(WorkflowSource::Document(document))
+        .expect("registration");
+    runtime.serve().expect("serve");
+
+    // Act
+    runtime
+        .start_durable("observed", json!({}), json!({}))
+        .await
+        .expect("durable start");
+    timeout(Duration::from_secs(5), async {
+        while !sinks
+            .events
+            .lock()
+            .expect("runtime events")
+            .iter()
+            .any(|event| event.event_type.as_str() == "workflow_finished")
+        {
+            TaskYieldNow().await;
+        }
+    })
+    .await
+    .expect("workflow finishes");
+
+    // Assert
+    let logs = sinks.logs.lock().expect("log records");
+    assert_eq!(logs.len(), 2);
+    let written = logs
+        .iter()
+        .find(|record| record.node_id.as_deref() == Some("region"))
+        .expect("built-in record");
+    assert_eq!(written.fields["set"], json!(["region"]));
+    assert!(!format!("{:?}", written.fields).contains("\"ar\""));
+    let authored = logs
+        .iter()
+        .find(|record| record.node_id.as_deref() == Some("note"))
+        .expect("authored record");
+    assert_eq!(authored.message, "priced");
+    assert_eq!(authored.fields["total"], 5);
+    assert_ne!(authored.fields["cardNumber"], "4111");
+    let events = sinks.events.lock().expect("runtime events");
+    let finished = |node: &str| {
+        events
+            .iter()
+            .find(|event| {
+                event.event_type.as_str() == "node_finished"
+                    && event.node_id.as_deref() == Some(node)
+            })
+            .expect("node_finished")
+    };
+    let note = finished("note");
+    assert_eq!(note.attributes["input"]["message"], "priced");
+    assert_eq!(note.attributes["output"]["level"], "warn");
+    assert!(!format!("{:?}", note.attributes).contains("4111"));
+    let region = finished("region");
+    assert!(!region.attributes.contains_key("input"));
+    assert!(!region.attributes.contains_key("output"));
 }

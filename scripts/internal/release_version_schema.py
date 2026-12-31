@@ -39,6 +39,11 @@ RELEASED_CARGO_DEPENDENCIES = {
     "flektor-host",
     "flektor-plugin-api",
     "flektor-plugin-sdk",
+    "flektor-http",
+    "flektor-s3",
+    "flektor-decision-table",
+    "flektor-provider-http",
+    "flektor-provider-aws-s3",
 }
 IGNORED_DIRECTORIES = {
     ".git",

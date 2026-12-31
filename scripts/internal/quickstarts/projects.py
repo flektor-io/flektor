@@ -138,7 +138,7 @@ class ProjectInstaller:
         extracted_packages.mkdir(parents=True, exist_ok=True)
         package_roots: dict[str, Path] = {}
         for package_name in RUST_PUBLIC_PACKAGES:
-            archives = sorted(artifact.glob(f"{package_name}-*.crate"))
+            archives = sorted(artifact.glob(f"{package_name}-[0-9]*.crate"))
             if len(archives) != 1:
                 raise ValueError(
                     f"Rust artifact bundle must contain one {package_name} archive; found {len(archives)}"

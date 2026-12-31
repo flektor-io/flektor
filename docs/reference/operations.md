@@ -2,7 +2,7 @@
 
 This page combines the versioned workflow operator catalog with the versioned Host Admin and Control operation catalogs. Schemas, limits, effects, authorization, and stable identifiers remain defined by those contract inputs.
 
-Operation catalog `1.0.0` contains **47** workflow operations.
+Operation catalog `1.0.0` contains **48** workflow operations.
 
 ## Workflow operations
 
@@ -42,6 +42,7 @@ Operation catalog `1.0.0` contains **47** workflow operations.
 | `core.for_each` | For each | idempotent | durable_state, orchestration | 1.0.0 |
 | `core.human_task` | Human task | idempotent | human_task, orchestration | 1.0.0 |
 | `core.lock` | Lock | idempotent | lock | 1.0.0 |
+| `core.log` | Log | pure | observability | 1.0.0 |
 | `core.mapping` | Mapping | pure | internal | 1.0.0 |
 | `core.match` | Match | pure | deterministic, orchestration | 1.0.0 |
 | `core.patch` | Patch | pure | deterministic | 1.0.0 |
@@ -58,7 +59,7 @@ Operation catalog `1.0.0` contains **47** workflow operations.
 
 ## Host Admin operations
 
-The catalog contains **34** operations. Changes are authorized by the associated permission and follow the recorded change, rollback, audit, and stability policies.
+The catalog contains **35** operations. Changes are authorized by the associated permission and follow the recorded change, rollback, audit, and stability policies.
 
 | Operation | Permission | Stability | Change | Rollback | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -79,6 +80,7 @@ The catalog contains **34** operations. Changes are authorized by the associated
 | `host.execution.migration.plan` | `execution.migrate.plan` | experimental | read_only | not_applicable | best_effort |
 | `host.execution.migration.receipt.read` | `execution.migrate.read` | experimental | read_only | not_applicable | best_effort |
 | `host.execution.pins.repin` | `execution.repin` | experimental | registry | not_applicable | required |
+| `host.ingress.quarantine.list` | `ingress.reprocess` | experimental | read_only | not_applicable | best_effort |
 | `host.ingress.quarantine.reprocess` | `ingress.reprocess` | experimental | reversible_containment | not_applicable | required |
 | `host.operators.allow` | `plugin.activate` | experimental | registry | not_applicable | required |
 | `host.operators.allow_set.read` | `host.status.read` | experimental | read_only | not_applicable | best_effort |
@@ -113,6 +115,7 @@ The catalog contains **34** operations. Changes are authorized by the associated
 | read | `flektor.control.v1.ControlService.GetMigrationReceipt` | experimental | yes | — | durable_execution_store |
 | mutation | `flektor.control.v1.ControlService.GetPromise` | experimental | yes | no | — |
 | read | `flektor.control.v1.ControlService.GetSchedule` | experimental | yes | — | durable_schedule_store |
+| mutation | `flektor.control.v1.ControlService.InvokeArtifact` | experimental | no | no | — |
 | read | `flektor.control.v1.ControlService.ListSchedules` | experimental | yes | — | durable_schedule_store |
 | mutation | `flektor.control.v1.ControlService.PauseBatch` | experimental | yes | yes | command_id |
 | mutation | `flektor.control.v1.ControlService.PauseSchedule` | experimental | yes | yes | command_id |

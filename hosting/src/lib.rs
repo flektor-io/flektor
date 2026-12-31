@@ -20,6 +20,8 @@ pub mod plugin_manager;
 #[cfg(feature = "plugin-host")]
 pub mod plugin_runtime;
 
+#[cfg(all(flektor_host_composition, feature = "audit"))]
+pub mod business_audit;
 #[cfg(flektor_host_composition)]
 pub mod host;
 
@@ -32,8 +34,14 @@ pub use s3_archive::S3ArchiveExporter;
 pub use support::external_execution;
 #[cfg(feature = "host-support")]
 pub use support::host_support;
+#[cfg(feature = "coordination-redis")]
+pub mod coordination_redis;
+#[cfg(all(feature = "identity-oidc", not(target_arch = "wasm32")))]
+pub mod identity;
 #[cfg(feature = "ingress-http")]
 pub mod ingress_http;
+#[cfg(feature = "queue-kafka")]
+pub mod queue_kafka;
 
 #[cfg(feature = "host-support")]
 pub use support::{HOST_ADMIN_AUDIT_PRODUCER, HOST_ADMIN_AUDIT_SCHEMA, HostAdminAuditStore};
@@ -50,7 +58,7 @@ pub(crate) use sqlx_facade::{
 };
 #[cfg(feature = "archive-s3")]
 pub mod objects_s3;
-#[cfg(any(feature = "secret-env", feature = "secret-file"))]
+#[cfg(any(feature = "host", feature = "secret-env", feature = "secret-file"))]
 pub mod secrets;
 #[cfg(feature = "postgres")]
 pub mod storage_postgres_implementation;

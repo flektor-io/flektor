@@ -1,0 +1,30 @@
+{
+  "name": "@flektor-io/cli",
+  "version": "0.1.2",
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "flektorctl: the command-line interface for operating Flektor hosts",
+  "license": "MIT",
+  "repository": "https://github.com/flektor-io/flektor",
+  "bin": {
+    "flektorctl": "bin/flektorctl.js"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "bin"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "optionalDependencies": {
+    "@flektor-io/cli-darwin-arm64": "0.1.2",
+    "@flektor-io/cli-linux-arm64-gnu": "0.1.2",
+    "@flektor-io/cli-linux-arm64-musl": "0.1.2",
+    "@flektor-io/cli-linux-x64-gnu": "0.1.2",
+    "@flektor-io/cli-linux-x64-musl": "0.1.2",
+    "@flektor-io/cli-win32-x64-msvc": "0.1.2"
+  }
+}

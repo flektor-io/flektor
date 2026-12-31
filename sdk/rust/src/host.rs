@@ -8,6 +8,11 @@ pub mod ports {
 }
 
 #[cfg(feature = "protocol")]
+#[cfg_attr(not(feature = "runtime"), allow(dead_code))]
+mod adapters;
+#[cfg(all(feature = "audit", feature = "protocol", not(target_arch = "wasm32")))]
+mod audit_query;
+#[cfg(feature = "protocol")]
 mod capacity;
 #[cfg(feature = "protocol")]
 #[cfg_attr(not(feature = "runtime"), allow(dead_code))]
@@ -22,7 +27,10 @@ mod host_profile;
 #[cfg(all(feature = "protocol", feature = "postgres"))]
 mod secret_resolution;
 #[cfg(feature = "protocol")]
+mod sections;
+#[cfg(feature = "protocol")]
 mod storage_admin;
+mod visibility_options;
 
 #[cfg(feature = "runtime")]
 #[cfg_attr(docsrs, doc(cfg(feature = "runtime")))]
@@ -43,8 +51,6 @@ pub use composition::{ConnectorProviderContext, HostComposition, HostComposition
 pub(crate) use composition::{ConnectorProviderFactory, HostCompositionParts, StorageMode};
 #[cfg(feature = "runtime")]
 pub(crate) use config::PortBridgeEndpoint;
-#[cfg(feature = "protocol")]
-#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use config::{
     AdapterDeclaration, AdapterFailurePolicy, CacheCapacityOptions, CasRetryOptions,
     CredentialIdentity, HostAuditOptions, HostConfigEnvelope, HostConfigError, HostConfigInputs,
@@ -91,10 +97,25 @@ pub use host_profile::{
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
+pub use sections::{
+    HostAdapterSections, HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
+    HostCallerOptions, HostCoordinationComponent, HostCoordinationOptions, HostEventSourceOptions,
+    HostEventSourceScope, HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation,
+    HostHttpIngressLimits, HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute,
+    HostHttpIngressScope, HostHttpIngressSecret, HostHttpIngressSecrets, HostIdentityOptions,
+    HostJobQueueOptions, HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity,
+    HostKafkaTopology, HostObjectStorageComponent, HostObjectStorageOptions, HostS3Addressing,
+    HostS3Encryption, HostS3ObjectStorageOptions, HostSecretsOptions, HostVaultAuthentication,
+};
+#[cfg(feature = "protocol")]
+#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use storage_admin::{
     HostStorage, HostStorageBackend, HostStorageError, HostStorageMigrationReport,
     HostStorageMigrationStatus, HostStorageModuleVersion,
 };
+#[cfg(feature = "protocol")]
+#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
+pub use visibility_options::{HostVisibilityOptions, HostVisibilityScope};
 
 pub(crate) mod internal;
 
@@ -109,9 +130,13 @@ pub use flektor_host::host::ObservabilityBundle;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub mod native {
+    pub use crate::host::adapters::CallerIdentity;
     pub use crate::host::internal::{
         HostAdminServerOptions, HostServer, HostServerError, HostServerOptions, StartedHostServer,
         configured_durability_adapters,
+    };
+    pub use flektor_host::secrets::composite::{
+        CompositeSecretResolver, SecretRefreshResource, SecretScheme,
     };
 }
 

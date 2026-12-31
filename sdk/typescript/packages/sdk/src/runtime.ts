@@ -146,6 +146,7 @@ export type {
   MetricsSink,
   RuntimeEvent,
   RuntimeEventSink,
+  RuntimeEventType,
 } from '@flektor-io/contracts';
 export type { PortWireRequest as PortRequest } from '@flektor-io/contracts';
 export type { PortAdapter, PortStreamAdapter } from './adapter-bundle.js';
@@ -187,9 +188,17 @@ export type {
   ScheduleTarget,
   ScheduleWriteReceipt,
 } from './schedules.js';
+export type { HostAdapterSections } from './adapter-sections.js';
 export type {
   HostProfileSelection,
   HostDurabilityOptions,
+  HostSecretsOptions,
+  HostCoordinationOptions,
+  HostJobQueueOptions,
+  HostSchemaHostEventSource,
+  HostObjectStorageOptions,
+  HostHttpIngressOptions,
+  HostBusinessAuditOptions,
   HostSchemaSecretRef,
   HostRuntimeOptions,
   HostSchemaRuntimeHost,
@@ -255,6 +264,7 @@ export type {
   ExecutionQuery,
   ExecutionControlAction,
   EventPublishOptions,
+  SourceBindingOptions,
   ReplayExport,
   ControlAction,
 } from './runtime-api.js';

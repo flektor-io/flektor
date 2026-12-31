@@ -118,3 +118,16 @@ export type {
   MetricsPolicy,
   NodeMetricsPolicy,
 } from '@flektor-io/core';
+export type {
+  ArtifactManifest,
+  ArtifactOperations,
+  ArtifactOwner,
+  ArtifactPart,
+  ArtifactPartition,
+  ArtifactProducer,
+  ArtifactRef,
+  ArtifactRetention,
+  ArtifactScope,
+  ArtifactWriteHandle,
+  ArtifactWriteMetadata,
+} from './artifacts.js';

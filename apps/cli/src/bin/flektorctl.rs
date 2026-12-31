@@ -7,11 +7,11 @@ use std::thread::Builder as ThreadBuilder;
 
 use anstream::AutoStream;
 use clap::Parser;
-use flektor_app_cli::LocalHostRunner;
-use flektor_app_cli::operation_error::OperationError;
-use flektor_app_cli::operations::{Cli, execute};
-use flektor_app_cli::ui::console::Console;
-use flektor_app_cli::ui::terminal::Terminal;
+use flektor_cli::LocalHostRunner;
+use flektor_cli::operation_error::OperationError;
+use flektor_cli::operations::{Cli, execute};
+use flektor_cli::ui::console::Console;
+use flektor_cli::ui::terminal::Terminal;
 use tokio::runtime::Builder as RuntimeBuilder;
 
 const COMMAND_STACK_BYTES: usize = 8 * 1024 * 1024;

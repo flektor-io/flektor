@@ -73,7 +73,9 @@ mod remote_operation;
 
 mod adapters;
 use adapters::ManagedResourceLifecycle;
-pub use adapters::{AdapterBundle, ConnectorAdapter, HostBuildError, HostPort};
+pub use adapters::{
+    AdapterBundle, ConnectorAdapter, EventSourceConsumer, HostBuildError, HostPort,
+};
 mod install;
 
 /// Collects configuration and ports, then validates and builds a Host.
@@ -117,9 +119,12 @@ impl Default for HostBuilder {
     fn default() -> Self {
         Self {
             state: HostState {
+                #[cfg(feature = "ingress-http")]
+                http_ingress: None,
                 mode: HostMode::Production,
                 engine_identity: EngineIdentityOptions::default(),
                 ports: RuntimePorts::default(),
+                event_consumers: Vec::new(),
                 limits_declared: false,
                 metrics: None,
                 registry: Arc::new(BuiltinRegistry::new()),

@@ -7,7 +7,7 @@ contracts define behavior until the work of an RFC lands.
 
 Goal: every adapter that the repository implements is selectable and documented from the SDKs.
 
-All RFCs target 0.2.0.
+All RFCs target 0.1.3.
 
 | RFC | Subject | Depends on |
 | --- | --- | --- |
@@ -35,12 +35,13 @@ All RFCs target 0.2.0.
 
 ## Owner decisions
 
-Taken on 2026-12-30:
+Taken on 2026-12-30, and the first one revised on 2026-12-31:
 
-1. All capabilities ship in the same release, 0.2.0. This follows the
-   [versioning policy](../reference/versioning-policy.md), where additions increment the minor
-   version during 0.x.
-2. Cross-module dependencies are resolved inside 0.2.0.
+1. All capabilities ship in the same release, 0.1.3. On 2026-12-31 this replaced the earlier target
+   of 0.2.0. It is an exception to the
+   [versioning policy](../reference/versioning-policy.md#exception-for-013), under which additions
+   increment the minor version during 0.x.
+2. Cross-module dependencies are resolved inside 0.1.3.
 3. OIDC caller identity is part of the scope.
 
 ## Delivery order

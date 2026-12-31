@@ -400,6 +400,17 @@
       ]
     },
     {
+      "name": "host.ingress.quarantine.list",
+      "permission": "ingress.reprocess",
+      "stability": "experimental",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
       "name": "host.ingress.quarantine.reprocess",
       "permission": "ingress.reprocess",
       "stability": "experimental",
@@ -617,6 +628,13 @@
     }
   ],
   "controlOperations": [
+    {
+      "name": "flektor.control.v1.ControlService.InvokeArtifact",
+      "stability": "experimental",
+      "idempotent": false,
+      "receipt": false,
+      "keyFields": []
+    },
     {
       "name": "flektor.control.v1.ControlService.SettlePromise",
       "stability": "experimental",

@@ -51,6 +51,8 @@ pub enum RuntimePort {
     Promises,
     /// Human task state and completion.
     HumanTasks,
+    /// Poisoned ingress records that operators list and reprocess.
+    Quarantine,
     /// Secret lookup for workflow execution.
     Secrets,
     /// Secret storage and administration.
@@ -127,6 +129,7 @@ impl RuntimePort {
             "source_bindings" => Self::SourceBindings,
             "promises" => Self::Promises,
             "human_tasks" => Self::HumanTasks,
+            "quarantine" => Self::Quarantine,
             "secrets" => Self::Secrets,
             "runtime_profile" | "runtime_profiles" => Self::RuntimeProfile,
             "secret_store" => Self::SecretStore,
@@ -162,6 +165,7 @@ impl RuntimePort {
             Self::Events | Self::EventIngress | Self::EventSource => "events",
             Self::Promises => "promises",
             Self::HumanTasks => "human-tasks",
+            Self::Quarantine => "quarantine",
             Self::BlobStore | Self::ArtifactStore => "artifacts",
             Self::EntityStore
             | Self::EntityInbox
@@ -193,6 +197,7 @@ impl RuntimePort {
             Self::SourceBindings => "source_bindings",
             Self::Promises => "promises",
             Self::HumanTasks => "human_tasks",
+            Self::Quarantine => "quarantine",
             Self::Secrets => "secrets",
             Self::RuntimeProfile => "runtime_profile",
             Self::SecretStore => "secret_store",

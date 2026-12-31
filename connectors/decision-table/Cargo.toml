@@ -6,7 +6,6 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Provider-neutral decision table connector for Flektor"
-publish = false
 [lib]
 doctest = false
 

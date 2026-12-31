@@ -181,6 +181,7 @@ export type {
   MetricsSink,
   RuntimeEvent,
   RuntimeEventSink,
+  RuntimeEventType,
 } from './observability.js';
 export type {
   QueueMetric,

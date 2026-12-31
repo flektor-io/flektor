@@ -21,6 +21,15 @@ INVENTORY = ROOT / "sdk/metadata/inventory/host-options-inventory.json"
 SECTIONS = (
     "hostProfile",
     "durability",
+    "secrets",
+    "coordination",
+    "jobQueue",
+    "eventSources",
+    "objectStorage",
+    "httpIngress",
+    "businessAudit",
+    "visibility",
+    "identity",
     "runtime",
     "worker",
     "queue",
@@ -41,6 +50,15 @@ LANGUAGES = ("typescript",)
 PUBLIC_SECTION_TYPES = {
     "hostProfile": "HostProfileSelection",
     "durability": "HostDurabilityOptions",
+    "secrets": "HostSecretsOptions",
+    "coordination": "HostCoordinationOptions",
+    "jobQueue": "HostJobQueueOptions",
+    "eventSources": "HostEventSourceOptions",
+    "objectStorage": "HostObjectStorageOptions",
+    "httpIngress": "HostHttpIngressOptions",
+    "businessAudit": "HostBusinessAuditOptions",
+    "visibility": "HostVisibilityOptions",
+    "identity": "HostIdentityOptions",
     "runtime": "HostRuntimeOptions",
     "worker": "HostWorkerOptions",
     "queue": "HostQueueOptions",
@@ -71,6 +89,9 @@ PUBLIC_REF_TYPES = {
     "serverLimits": "HostServerOptions",
     "sessionLimits": "HostSessionOptions",
     "hostAdminOptions": "HostAdminOptions",
+    "hostKafkaSecurity": "HostKafkaSecurity",
+    "hostKafkaTopology": "HostKafkaTopology",
+    "hostEventSourceScope": "HostEventSourceScope",
 }
 
 

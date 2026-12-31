@@ -17,6 +17,12 @@ declared for the target.
 
 | Kind | Product | Version | Any target | `aarch64-apple-darwin` | `aarch64-pc-windows-msvc` | `aarch64-unknown-linux-gnu` | `aarch64-unknown-linux-musl` | `x86_64-apple-darwin` | `x86_64-pc-windows-msvc` | `x86_64-unknown-linux-gnu` | `x86_64-unknown-linux-musl` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cargo | `flektor-cli` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-connector-decision-table` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-connector-http` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-connector-http-provider` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-connector-s3` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-connector-s3-provider` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
 | cargo | `flektor-contracts` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
 | cargo | `flektor-core` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
 | cargo | `flektor-host` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
@@ -40,5 +46,7 @@ declared for the target.
 | connector | `flektor-sql` | 0.1.2 | — | planned | — | planned | planned | — | planned | planned | planned |
 | connector | `flektor-ssh` | 0.1.2 | — | planned | — | planned | planned | — | planned | planned | planned |
 | native-host | `flektor-native-host` | 0.1.2 | — | planned | excluded | planned | planned | excluded | planned | planned | planned |
+| npm | `@flektor-io/cli` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
+| npm | `@flektor-io/cli-*` | 0.1.2 | — | planned | — | planned | planned | — | planned | planned | planned |
 | npm | `@flektor-io/runtime-*` | 0.1.2 | — | planned | — | planned | planned | — | planned | planned | planned |
 | npm | `@flektor-io/sdk` | 0.1.2 | planned | — | — | — | — | — | — | — | — |

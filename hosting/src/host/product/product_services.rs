@@ -11,6 +11,7 @@ use crate::domain::context::{ControlReceiptContext, ExecutionContext, ExecutionR
 use crate::domain::error::CoreError;
 use crate::domain::node::WakeReason;
 use crate::domain::state::{ExecutionView, HumanTaskCompletion, STATE_CLAIMS};
+use flektor_contracts::domain::context::ProductScope;
 use serde_json::Value;
 
 /// Borrows the execution services shared by the writable and read-only product facades.
@@ -138,11 +139,25 @@ impl RuntimeProductControl<'_> {
     ) -> Result<ExecutionView, CoreError> {
         request.validate()?;
         let execution = request.execution.clone();
-        let metadata = ExecutionContext {
+        let mut metadata = ExecutionContext {
             namespace: request.scope.namespace.clone(),
             environment: request.scope.environment.clone(),
             ..ExecutionContext::default()
         };
+        // The human task store is keyed by all three parts of the product scope. Other actions keep
+        // the default one, which the cancellation of workflow-call children depends on.
+        if matches!(
+            &request.action,
+            RemoteControlAction::CompleteHumanTask { .. }
+                | RemoteControlAction::RejectHumanTask { .. }
+                | RemoteControlAction::CancelHumanTask { .. }
+        ) {
+            metadata.scope = ProductScope::new(
+                request.scope.organization.clone(),
+                request.scope.namespace.clone(),
+                request.scope.environment.clone(),
+            )?;
+        }
         let mut context = NodeContext::new().with_execution(&execution, "", &metadata);
         if let Some(receipt) = receipt {
             context = context.with_control_receipt(receipt);
@@ -221,11 +236,8 @@ impl RuntimeProductControl<'_> {
                     &execution,
                     &task_id,
                     HumanTaskCompletion {
-                        input: if input.is_empty() {
-                            Value::Null
-                        } else {
-                            Value::Object(input)
-                        },
+                        // An empty object is valid input for a form without required fields.
+                        input: Value::Object(input),
                         principal,
                         form_fingerprint: None,
                         request_correlation: Some(request.command_id),

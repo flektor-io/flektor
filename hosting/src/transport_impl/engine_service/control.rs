@@ -979,6 +979,11 @@ pub trait ControlHost: Send + Sync + 'static {
         context: ControlRequestContext,
         request: pb::PublishEventRequest,
     ) -> Result<pb::PublishEventResponse, ControlError>;
+    async fn register_source_binding(
+        &self,
+        context: ControlRequestContext,
+        request: pb::RegisterSourceBindingRequest,
+    ) -> Result<pb::RegisterSourceBindingResponse, ControlError>;
 
     async fn send_signal(
         &self,
@@ -1043,6 +1048,17 @@ pub trait ControlHost: Send + Sync + 'static {
         Err(ControlError::new(
             ControlErrorCode::Unavailable,
             "promise reads are not configured on this control host",
+        ))
+    }
+
+    async fn invoke_artifact(
+        &self,
+        _context: ControlRequestContext,
+        _request: pb::ArtifactRequest,
+    ) -> Result<pb::ArtifactResponse, ControlError> {
+        Err(ControlError::new(
+            ControlErrorCode::Unavailable,
+            "artifact operations are not configured on this control host",
         ))
     }
 
@@ -1909,6 +1925,19 @@ impl pb::control_service_server::ControlService for ControlGrpcService {
         ))
     }
 
+    async fn register_source_binding(
+        &self,
+        request: Request<pb::RegisterSourceBindingRequest>,
+    ) -> Result<GrpcResponse<pb::RegisterSourceBindingResponse>, Status> {
+        let context = grpc_context(&request);
+        Ok(GrpcResponse::new(
+            self.host
+                .register_source_binding(context, request.into_inner())
+                .await
+                .map_err(Status::from)?,
+        ))
+    }
+
     async fn send_signal(
         &self,
         request: Request<pb::SendSignalRequest>,
@@ -1982,6 +2011,19 @@ impl pb::control_service_server::ControlService for ControlGrpcService {
         Ok(GrpcResponse::new(
             self.host
                 .get_promise(context, request.into_inner())
+                .await
+                .map_err(Status::from)?,
+        ))
+    }
+
+    async fn invoke_artifact(
+        &self,
+        request: Request<pb::ArtifactRequest>,
+    ) -> Result<GrpcResponse<pb::ArtifactResponse>, Status> {
+        let context = grpc_context(&request);
+        Ok(GrpcResponse::new(
+            self.host
+                .invoke_artifact(context, request.into_inner())
                 .await
                 .map_err(Status::from)?,
         ))

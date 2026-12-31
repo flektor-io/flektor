@@ -1,7 +1,7 @@
 # RFC 0005: S3 object storage
 
 - **Status:** Draft
-- **Target:** 0.2.0
+- **Target:** 0.1.3
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md), the `artifacts` module
 
 ## Summary
@@ -65,6 +65,12 @@ PostgreSQL until uploaded.
 
 Removing `objectStorage` after data exists leaves references that cannot be read. The Host must
 refuse to start in that case.
+
+## Delivered scope
+
+The `blobs`, `artifacts`, and `catalogs` components ship. `snapshots` does not: a Host has no port or
+operation that writes snapshots, so the section rejects it. The archive remains pending, as described
+below.
 
 ## Archive
 

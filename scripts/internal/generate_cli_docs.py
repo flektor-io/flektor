@@ -160,7 +160,7 @@ def binary() -> list[str]:
     if configured:
         return [configured]
     subprocess.run(
-        ["cargo", "build", "--locked", "--quiet", "-p", "flektor-app-cli"],
+        ["cargo", "build", "--locked", "--quiet", "-p", "flektor-cli"],
         cwd=ROOT,
         check=True,
     )

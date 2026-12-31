@@ -20,12 +20,10 @@ flektor-plugin-sdk.workspace = true
 
 flektor-runtime.workspace = true
 flektor-contracts = { workspace = true }
-flektor-host = { workspace = true, features = ["host", "postgres"] }
+flektor-host = { workspace = true, features = ["queue-kafka", "coordination-redis", "host", "postgres"] }
 
 async-trait.workspace = true
 chrono.workspace = true
-flektor-control-redis = { workspace = true, features = ["redis"] }
-flektor-queue-kafka = { workspace = true, features = ["kafka"] }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt-multi-thread", "sync", "time"] }
 

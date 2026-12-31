@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the six independently publishable Rust package owners."""
+"""Check the publishable Rust package owners."""
 
 from __future__ import annotations
 
@@ -20,6 +20,12 @@ PUBLIC_PACKAGES = {
     "flektor-host": "hosting/Cargo.toml",
     "flektor-plugin-sdk": "plugins/api/Cargo.toml",
     "flektor-sdk": "sdk/rust/Cargo.toml",
+    "flektor-connector-http": "connectors/http/Cargo.toml",
+    "flektor-connector-s3": "connectors/s3/Cargo.toml",
+    "flektor-connector-decision-table": "connectors/decision-table/Cargo.toml",
+    "flektor-connector-http-provider": "connectors/http/provider/Cargo.toml",
+    "flektor-connector-s3-provider": "connectors/s3/provider/Cargo.toml",
+    "flektor-cli": "apps/cli/Cargo.toml",
 }
 SDK_OWNER_DEPENDENCIES = {
     "flektor-contracts",
@@ -143,7 +149,7 @@ def main() -> int:
         for error in errors:
             print(f"published package check: {error}", file=sys.stderr)
         return 1
-    print("The six Rust owner packages are the only publishable workspace packages.")
+    print("The reviewed Rust packages are the only publishable workspace packages.")
     return 0
 
 

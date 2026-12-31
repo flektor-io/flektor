@@ -17,6 +17,9 @@ egress = [
 ]
 archive-s3 = [
     "postgres",
+    "dep:serde",
+    "dep:serde_json",
+    "tokio/fs",
     "dep:bytes",
     "dep:reqwest",
     "dep:url",
@@ -45,8 +48,16 @@ host-support = [
     "dep:chrono",
     "dep:hex",
 ]
+# Business audit capabilities, operators, and the PostgreSQL store.
+audit = ["host"]
 secret-env = ["host"]
 secret-file = ["host", "dep:libc"]
+secret-vault = [
+    "host",
+    "dep:reqwest",
+    "dep:url",
+    "flektor-contracts/tls-provider",
+]
 ingress-http = [
     "dep:async-trait",
     "dep:axum",
@@ -66,6 +77,19 @@ ingress-http = [
     "dep:zeroize",
 ]
 security-test-support = ["ingress-http"]
+identity-oidc = [
+    "dep:async-trait",
+    "dep:base64",
+    "dep:chrono",
+    "dep:flektor-contracts",
+    "flektor-contracts/tls-provider",
+    "dep:jsonwebtoken",
+    "dep:reqwest",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:tokio",
+    "dep:url",
+]
 postgres-promises = ["host", "postgres"]
 postgres = [
     "dep:async-trait",
@@ -119,6 +143,18 @@ host = [
     "flektor-contracts/metrics",
 ]
 host-memory = ["host", "dep:sysinfo"]
+queue-kafka = [
+    "host",
+    "postgres",
+    "dep:rdkafka",
+    "dep:rdkafka-sys",
+    "dep:sasl2-sys",
+    "dep:zeroize",
+    "rdkafka/tokio",
+    "rdkafka/ssl-vendored",
+    "rdkafka/sasl",
+]
+coordination-redis = ["host", "dep:redis", "dep:url", "dep:zeroize"]
 protocol = [
     "host",
     "dep:axum",
@@ -186,8 +222,9 @@ doctest = false
 [lints]
 workspace = true
 # Generated gRPC code in OUT_DIR uses tonic-prost; cargo-machete does not scan build outputs.
+# `rdkafka-sys` and `sasl2-sys` are declared only to select how the Kafka libraries are built.
 [package.metadata.cargo-machete]
-ignored = ["tonic-prost"]
+ignored = ["rdkafka-sys", "sasl2-sys", "tonic-prost"]
 
 [dependencies]
 async-trait = { workspace = true, optional = true }
@@ -196,6 +233,7 @@ flektor-core = { workspace = true, optional = true, features = ["full"] }
 flektor-contracts = { package = "flektor-contracts", path = "../engine/host-api", version = "0.1.0", default-features = false, optional = true }
 flektor-plugin-sdk.workspace = true
 hmac = { workspace = true, optional = true }
+jsonwebtoken = { workspace = true, optional = true }
 ring = { workspace = true, optional = true }
 flektor-runtime = { workspace = true, optional = true }
 axum = { workspace = true, optional = true }
@@ -204,7 +242,11 @@ futures = { workspace = true, optional = true }
 hashlink = { workspace = true, optional = true }
 hex = { workspace = true, optional = true }
 metrics = { workspace = true, optional = true }
+rdkafka = { workspace = true, optional = true }
+rdkafka-sys = { version = "4.11.0", default-features = false, optional = true }
+sasl2-sys = { workspace = true, optional = true }
 prost = { workspace = true, optional = true }
+redis = { workspace = true, optional = true, features = ["cluster-async", "connection-manager", "script", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
 reqwest = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -241,11 +283,19 @@ serde_json.workspace = true
 tonic-prost-build.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, optional = true, features = ["io-util", "net", "process", "rt-multi-thread"] }
+[target.'cfg(windows)'.dependencies]
+# The default librdkafka build invokes a POSIX configure script, so MSVC uses CMake.
+rdkafka-sys = { version = "4.11.0", default-features = false, features = ["cmake-build"], optional = true }
+sasl2-sys = { workspace = true, optional = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { workspace = true, optional = true }
 [dev-dependencies]
 async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+ring.workspace = true
 bytes.workspace = true
+reqwest.workspace = true
 chrono.workspace = true
 proptest.workspace = true
 rustls.workspace = true
@@ -261,14 +311,34 @@ flektor-hosting-testkit = { path = "testkit", default-features = false, features
 tokio-util.workspace = true
 tonic.workspace = true
 tempfile.workspace = true
-testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+testcontainers-modules = { version = "0.15.0", features = ["kafka", "postgres", "hashicorp_vault", "redis"] }
 futures.workspace = true
 sqlx = { workspace = true, features = ["postgres", "chrono", "json", "tls-rustls-ring-webpki"] }
+
+[[test]]
+name = "vault_conformance"
+path = "tests/vault_conformance.rs"
+required-features = ["secret-vault"]
 
 [[test]]
 name = "s3_artifact_store"
 path = "tests/s3_artifact_store.rs"
 required-features = ["testing", "archive-s3", "host-support"]
+
+[[test]]
+name = "kafka_queue"
+path = "tests/kafka_queue.rs"
+required-features = ["queue-kafka"]
+
+[[test]]
+name = "kafka_ingress"
+path = "tests/kafka_ingress.rs"
+required-features = ["queue-kafka"]
+
+[[test]]
+name = "redis_control"
+path = "tests/redis_control.rs"
+required-features = ["coordination-redis"]
 
 [[test]]
 name = "s3_compatibility"

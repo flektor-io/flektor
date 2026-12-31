@@ -82,7 +82,7 @@ class ArtifactSizeWorkflowTests(unittest.TestCase):
         # Assert
         self.assertTrue(stages_all_package_families)
         self.assertIn(
-            "cargo bloat --release --crates -n 40 --package flektor-app-cli --bin flektorctl",
+            "cargo bloat --release --crates -n 40 --package flektor-cli --bin flektorctl",
             validate_commands,
         )
         self.assertIn(

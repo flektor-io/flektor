@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "protocol")]
+use base64::engine::general_purpose::STANDARD;
 
 #[cfg(feature = "protocol")]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -449,6 +451,11 @@ pub enum ControlAction {
 
 #[cfg(feature = "protocol")]
 impl ControlAction {
+    /// Encodes a JSON document for a protobuf `bytes` field.
+    fn bytes_value(document: &Value) -> Value {
+        Value::String(STANDARD.encode(document.to_string()))
+    }
+
     pub(super) fn as_value(&self) -> Value {
         let (name, fields) = match self {
             Self::Pause => ("pause", serde_json::Map::new()),
@@ -464,7 +471,7 @@ impl ControlAction {
                 "wakeWait",
                 serde_json::Map::from_iter([
                     (String::from("node"), json!(node)),
-                    (String::from("payloadJson"), payload.clone()),
+                    (String::from("payloadJson"), Self::bytes_value(payload)),
                 ]),
             ),
             Self::ResumeFromBreakpoint {
@@ -487,7 +494,7 @@ impl ControlAction {
                 serde_json::Map::from_iter([
                     (
                         String::from("targetDefinitionJson"),
-                        target_definition.clone(),
+                        Self::bytes_value(target_definition),
                     ),
                     (String::from("targetVersion"), json!(target_version)),
                 ]),
@@ -501,7 +508,7 @@ impl ControlAction {
                 "completeHumanTask",
                 serde_json::Map::from_iter([
                     (String::from("taskId"), json!(task_id)),
-                    (String::from("inputJson"), input.clone()),
+                    (String::from("inputJson"), Self::bytes_value(input)),
                     (String::from("principal"), json!(principal)),
                     (String::from("formFingerprint"), json!(form_fingerprint)),
                 ]),
@@ -515,7 +522,7 @@ impl ControlAction {
                 "rejectHumanTask",
                 serde_json::Map::from_iter([
                     (String::from("taskId"), json!(task_id)),
-                    (String::from("inputJson"), input.clone()),
+                    (String::from("inputJson"), Self::bytes_value(input)),
                     (String::from("reason"), json!(reason)),
                     (String::from("principal"), json!(principal)),
                 ]),
@@ -539,7 +546,7 @@ impl ControlAction {
                     (String::from("upToSequence"), json!(up_to_sequence)),
                     (
                         String::from("targetDefinitionJson"),
-                        target_definition.clone(),
+                        Self::bytes_value(target_definition),
                     ),
                     (String::from("targetVersion"), json!(target_version)),
                     (String::from("previewDigest"), json!(preview_digest)),
@@ -594,8 +601,9 @@ impl ControlAction {
             ),
             Self::Custom { action, fields } => (action.as_str(), fields.clone()),
         };
-        let mut object = fields;
-        object.insert("action".to_owned(), Value::String(name.to_owned()));
+        // The Host reads the protobuf JSON form of the `action` oneof.
+        let mut object = serde_json::Map::new();
+        object.insert(name.to_owned(), Value::Object(fields));
         Value::Object(object)
     }
 }

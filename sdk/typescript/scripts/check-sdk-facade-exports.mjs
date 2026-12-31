@@ -25,9 +25,9 @@ const checks = [
     facade: 'packages/sdk/src/runtime.ts',
     specifier: '@flektor-io/contracts',
     source: 'packages/contracts/src/index.ts',
-    sourceCount: 209,
+    sourceCount: 210,
     sourceDigest:
-      '672a4986db16b70e3bf09d2c29b082c51d5b452abefa03b36d5f46a6c3c6f83c',
+      '96c47a2e85bc45276e5df895e2221dca83230734742099c8ebc386c23c64474b',
   },
 ];
 

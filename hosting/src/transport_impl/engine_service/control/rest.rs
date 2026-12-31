@@ -67,6 +67,10 @@ pub fn control_router(host: Arc<dyn ControlHost>, discovery: ControlDiscovery) -
             post(rest_start_node_test),
         )
         .route("/control/v1/event/publish", post(rest_publish_event))
+        .route(
+            "/control/v1/source-binding/register",
+            post(rest_register_source_binding),
+        )
         .route("/control/v1/signal/send", post(rest_send_signal))
         .route("/control/v1/promise/settle", post(rest_settle_promise))
         .route("/control/v1/promise/get", post(rest_get_promise))
@@ -173,6 +177,9 @@ define_rest_control_routes! {
     rest_publish_event => (pb::PublishEventRequest, pb::PublishEventResponse, |host, context, request| async move {
         let request = validate_publish_event_request(request).map_err(RestError::from)?;
         host.publish_event(context, request).await.map_err(RestError::from)
+    });
+    rest_register_source_binding => (pb::RegisterSourceBindingRequest, pb::RegisterSourceBindingResponse, |host, context, request| async move {
+        host.register_source_binding(context, request).await.map_err(RestError::from)
     });
     rest_submit_control => (pb::SubmitControlRequest, pb::CommandReceipt, |host, context, request| async move {
         let request = control_request_from(request).map_err(RestError::from)?;

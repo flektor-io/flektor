@@ -220,7 +220,7 @@ function migrateStorage(arguments_: readonly string[]): void {
       'run',
       '--locked',
       '-p',
-      'flektor-app-cli',
+      'flektor-cli',
       '--bin',
       'flektorctl',
       '--',

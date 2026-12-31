@@ -1,8 +1,10 @@
-use super::*;
 #[cfg(feature = "protocol")]
+use super::visibility_wire::VisibilityWire;
+use super::*;
 use super::{publish_event_request, with_method_scope};
 #[cfg(feature = "runtime")]
 use crate::host::internal::{IN_MEMORY_ENDPOINT, InMemoryHost};
+use flektor_contracts::domain::workflow::SourceBinding;
 #[cfg(feature = "protocol")]
 use flektor_contracts::tls;
 #[cfg(feature = "protocol")]
@@ -405,7 +407,7 @@ impl Worker {
         query: VisibilityQuery,
     ) -> Result<VisibilityQueryPage, FlektorError> {
         let body = with_scope(serde_json::to_value(query)?, &self.scope);
-        from_value(
+        VisibilityWire::page(
             self.call("/flektor.control.v1.ControlService/QueryExecutions", body)
                 .await?,
         )
@@ -415,11 +417,8 @@ impl Worker {
         &self,
         filter: VisibilityFilter,
     ) -> Result<VisibilityCount, FlektorError> {
-        let body = with_scope(
-            serde_json::to_value(serde_json::json!({ "filter": filter }))?,
-            &self.scope,
-        );
-        from_value(
+        let body = with_scope(json!({ "filter": filter }), &self.scope);
+        VisibilityWire::count(
             self.call("/flektor.control.v1.ControlService/CountExecutions", body)
                 .await?,
         )
@@ -650,6 +649,21 @@ impl Worker {
         self.call(
             "/flektor.control.v1.ControlService/PublishEvent",
             publish_event_request(request, &self.scope)?,
+        )
+        .await
+    }
+
+    /// Registers the source binding that an HTTP ingress route or an event source delivers to.
+    ///
+    /// The binding, and an entity that it targets, must be in the scope of this session.
+    pub async fn register_source_binding(
+        &self,
+        binding: SourceBinding,
+    ) -> Result<Value, FlektorError> {
+        let binding = STANDARD.encode(serde_json::to_vec(&binding)?);
+        self.call(
+            "/flektor.control.v1.ControlService/RegisterSourceBinding",
+            json!({ "scope": self.scope, "bindingJson": binding }),
         )
         .await
     }
