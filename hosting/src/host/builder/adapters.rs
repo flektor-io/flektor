@@ -2,6 +2,7 @@
 
 use crate::contracts::durable::{ExecutionCommandPort, InvocationPort};
 use crate::contracts::entity::{EntityCommandOutboxPort, EntityInboxPort};
+use crate::contracts::ports::ConnectorKey;
 use crate::contracts::ports::{
     ArtifactStorePort, AssetResolverPort, BatchBufferPort, BlobStorePort, CacheControlPort,
     CacheProvider, CircuitBreakerStore, ConfigProvider, DurableActivationConnectorKey,
@@ -263,6 +264,15 @@ impl AdapterBundle {
         self.port_names.push(kind.clone());
         self.ports
             .push(Box::new(move |builder| builder.port(&kind, adapter)));
+        self
+    }
+
+    /// Adds an adapter for a port that a connector key names.
+    pub fn connector_port<K: ConnectorKey>(mut self, adapter: Arc<K::Port>) -> Self {
+        self.port_names.push(K::NAME.to_owned());
+        self.ports.push(Box::new(move |builder| {
+            Ok(builder.connector_port::<K>(adapter))
+        }));
         self
     }
 

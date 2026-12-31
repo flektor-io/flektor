@@ -14,6 +14,7 @@ export interface HostDurabilityOptions {
   readonly base?: HostSchemaSchemaHostDurabilityBase;
   readonly modules?: readonly HostSchemaSchemaHostDurabilityModulesItem[];
   readonly promiseEscrowKey?: HostSchemaSecretRef;
+  readonly visibility?: HostSchemaHostVisibility;
 }
 
 export type HostSchemaSchemaHostDurabilityBackend = "stateless" | "postgres";
@@ -28,6 +29,18 @@ export type HostSchemaSchemaSecretRefType = "secret_ref";
 export type HostSchemaSchemaHostDurabilityBase = "standard" | "minimal";
 
 export type HostSchemaSchemaHostDurabilityModulesItem = "core" | "state" | "timers" | "cluster" | "events" | "registry" | "promises" | "artifacts" | "visibility" | "retention" | "batch" | "deployments" | "schedules" | "locks" | "queues" | "entities" | "human-tasks" | "quarantine";
+
+export interface HostSchemaHostVisibility {
+  readonly cursorKey: HostSchemaSecretRef;
+  readonly previousCursorKey?: HostSchemaSecretRef;
+  readonly scopes: readonly HostSchemaHostVisibilityScope[];
+}
+
+export interface HostSchemaHostVisibilityScope {
+  readonly organization: string;
+  readonly namespace: string;
+  readonly environment: string;
+}
 
 export interface HostSecretsOptions {
   readonly backend: HostSchemaSchemaHostSecretsBackend;

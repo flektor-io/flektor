@@ -6,6 +6,8 @@ use std::ffi::OsString;
 use std::sync::Arc;
 
 use crate::host::HostDurabilityOptions;
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+use crate::host::HostVisibilityOptions;
 #[cfg(feature = "postgres")]
 use crate::host::secret_resolution::{DefaultHostSecretResolver, HostSecretResolutionError};
 use crate::plugins::api::SecretHandleResolver;
@@ -27,7 +29,7 @@ use flektor_host::storage_postgres_implementation::{
     PostgresJobQueue, PostgresLockPort, PostgresMembership, PostgresModule, PostgresOptions,
     PostgresQuarantineStore, PostgresScheduleControlStore, PostgresScheduleDispatcher,
     PostgresScheduler, PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer,
-    PromiseEscrowKey,
+    PromiseEscrowKey, VisibilityCursorKeys,
 };
 use flektor_runtime::internal::PromiseLimitsConfig;
 
@@ -67,6 +69,7 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
             base,
             modules,
             promise_escrow_key,
+            visibility,
         } => {
             #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
             {
@@ -162,6 +165,15 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     );
                     adapters = adapters.port("lock", locks);
                 }
+                if let Some(visibility) = visibility {
+                    let keys = DurabilityComposer::visibility_cursor_keys(
+                        visibility,
+                        secrets,
+                        secrets_directory,
+                    )
+                    .await?;
+                    adapters = visibility.compose(adapters, &storage, keys).await?;
+                }
                 if modules.contains(PostgresModule::Quarantine) {
                     let quarantine = PostgresQuarantineStore::new(
                         storage.clone(),
@@ -188,6 +200,7 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     base,
                     modules,
                     promise_escrow_key,
+                    visibility,
                     promises,
                     secrets,
                     secrets_directory,
@@ -244,7 +257,19 @@ impl DurabilityComposer {
                 reason: "the promises module requires durability.promiseEscrowKey".into(),
             })?
             .reference;
-        let encoded = match secrets {
+        let encoded =
+            Self::secret_bytes(reference, secrets, secrets_directory, "promise escrow key").await?;
+        PromiseEscrowKey::from_hex(encoded)
+    }
+
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+    async fn secret_bytes(
+        reference: &str,
+        secrets: Option<&dyn SecretHandleResolver>,
+        secrets_directory: Option<&OsStr>,
+        name: &str,
+    ) -> Result<Vec<u8>, CoreError> {
+        match secrets {
             Some(resolver) => resolver.resolve(reference),
             None => {
                 let resolver =
@@ -255,9 +280,31 @@ impl DurabilityComposer {
             }
         }
         .map_err(|_| CoreError::Store {
-            reason: "promise escrow key secret is unavailable".into(),
-        })?;
-        PromiseEscrowKey::from_hex(encoded)
+            reason: format!("{name} secret is unavailable"),
+        })
+    }
+
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+    async fn visibility_cursor_keys(
+        options: &HostVisibilityOptions,
+        secrets: Option<&dyn SecretHandleResolver>,
+        secrets_directory: Option<&OsStr>,
+    ) -> Result<VisibilityCursorKeys, CoreError> {
+        const NAME: &str = "visibility cursor key";
+        let current = Self::secret_bytes(
+            &options.cursor_key.reference,
+            secrets,
+            secrets_directory,
+            NAME,
+        )
+        .await?;
+        let previous = match &options.previous_cursor_key {
+            Some(key) => {
+                Some(Self::secret_bytes(&key.reference, secrets, secrets_directory, NAME).await?)
+            }
+            None => None,
+        };
+        VisibilityCursorKeys::from_hex(current, previous).map_err(DurabilityComposer::storage_error)
     }
 
     #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]

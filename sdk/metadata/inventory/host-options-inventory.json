@@ -44,7 +44,19 @@
       "durability.modules[]",
       "durability.promiseEscrowKey",
       "durability.promiseEscrowKey.type",
-      "durability.promiseEscrowKey.ref"
+      "durability.promiseEscrowKey.ref",
+      "durability.visibility",
+      "durability.visibility.cursorKey",
+      "durability.visibility.cursorKey.type",
+      "durability.visibility.cursorKey.ref",
+      "durability.visibility.previousCursorKey",
+      "durability.visibility.previousCursorKey.type",
+      "durability.visibility.previousCursorKey.ref",
+      "durability.visibility.scopes",
+      "durability.visibility.scopes[]",
+      "durability.visibility.scopes[].organization",
+      "durability.visibility.scopes[].namespace",
+      "durability.visibility.scopes[].environment"
     ],
     "secrets": [
       "secrets",
@@ -476,6 +488,8 @@
   "registryKeys": [
     "durability.connection.ref",
     "durability.promiseEscrowKey.ref",
+    "durability.visibility.cursorKey.ref",
+    "durability.visibility.previousCursorKey.ref",
     "runtime.host.lanes[].limits.maxTimerMs",
     "runtime.host.lanes[].limits.retainedPayloadBytes",
     "runtime.host.limits.maxTimerMs",
@@ -568,7 +582,19 @@
         "durability.modules[]",
         "durability.promiseEscrowKey",
         "durability.promiseEscrowKey.type",
-        "durability.promiseEscrowKey.ref"
+        "durability.promiseEscrowKey.ref",
+        "durability.visibility",
+        "durability.visibility.cursorKey",
+        "durability.visibility.cursorKey.type",
+        "durability.visibility.cursorKey.ref",
+        "durability.visibility.previousCursorKey",
+        "durability.visibility.previousCursorKey.type",
+        "durability.visibility.previousCursorKey.ref",
+        "durability.visibility.scopes",
+        "durability.visibility.scopes[]",
+        "durability.visibility.scopes[].organization",
+        "durability.visibility.scopes[].namespace",
+        "durability.visibility.scopes[].environment"
       ],
       "secrets": [
         "secrets",

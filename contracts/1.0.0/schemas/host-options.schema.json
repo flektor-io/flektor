@@ -2450,7 +2450,7 @@
           ]
         },
         "modules": {
-          "description": "Schema modules to add to the base. The modules that they require are added too. Only promises and schedules add an SDK feature beyond the base; the other optional modules only create their tables.",
+          "description": "Schema modules to add to the base. The modules that they require are added too. Only promises, schedules, quarantine, locks, human-tasks and visibility add an SDK feature beyond the base; the other optional modules only create their tables.",
           "type": "array",
           "uniqueItems": true,
           "items": {
@@ -2479,6 +2479,10 @@
         "promiseEscrowKey": {
           "description": "Secret with 64 hexadecimal characters that encrypts awakeable tokens. The promises module requires it, and every Host of the database must use the same one.",
           "$ref": "#/$defs/secretRef"
+        },
+        "visibility": {
+          "description": "Execution search settings. The visibility module must be listed in modules. Without them the Host indexes nothing.",
+          "$ref": "#/$defs/hostVisibility"
         }
       },
       "allOf": [
@@ -2528,6 +2532,58 @@
           }
         }
       ]
+    },
+    "hostVisibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cursorKey",
+        "scopes"
+      ],
+      "properties": {
+        "cursorKey": {
+          "description": "Secret with 64 hexadecimal characters that signs page cursors. Every Host of the database must use the same one.",
+          "$ref": "#/$defs/secretRef"
+        },
+        "previousCursorKey": {
+          "description": "The previous cursor key, valid for pages that are open during a key change.",
+          "$ref": "#/$defs/secretRef"
+        },
+        "scopes": {
+          "description": "Scopes that the Host indexes.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/hostVisibilityScope"
+          }
+        }
+      }
+    },
+    "hostVisibilityScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "organization",
+        "namespace",
+        "environment"
+      ],
+      "properties": {
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organization of the scope."
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Namespace of the scope."
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Environment of the scope."
+        }
+      }
     },
     "secretRef": {
       "type": "object",

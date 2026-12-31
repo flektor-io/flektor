@@ -28,6 +28,7 @@ mod secret_resolution;
 mod sections;
 #[cfg(feature = "protocol")]
 mod storage_admin;
+mod visibility_options;
 
 #[cfg(feature = "runtime")]
 #[cfg_attr(docsrs, doc(cfg(feature = "runtime")))]
@@ -48,8 +49,6 @@ pub use composition::{ConnectorProviderContext, HostComposition, HostComposition
 pub(crate) use composition::{ConnectorProviderFactory, HostCompositionParts, StorageMode};
 #[cfg(feature = "runtime")]
 pub(crate) use config::PortBridgeEndpoint;
-#[cfg(feature = "protocol")]
-#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use config::{
     AdapterDeclaration, AdapterFailurePolicy, CacheCapacityOptions, CasRetryOptions,
     CredentialIdentity, HostAuditOptions, HostConfigEnvelope, HostConfigError, HostConfigInputs,
@@ -106,6 +105,9 @@ pub use storage_admin::{
     HostStorage, HostStorageBackend, HostStorageError, HostStorageMigrationReport,
     HostStorageMigrationStatus, HostStorageModuleVersion,
 };
+#[cfg(feature = "protocol")]
+#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
+pub use visibility_options::{HostVisibilityOptions, HostVisibilityScope};
 
 pub(crate) mod internal;
 

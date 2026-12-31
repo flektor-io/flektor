@@ -1,5 +1,6 @@
-use super::*;
 #[cfg(feature = "protocol")]
+use super::visibility_wire::VisibilityWire;
+use super::*;
 use super::{publish_event_request, with_method_scope};
 #[cfg(feature = "runtime")]
 use crate::host::internal::{IN_MEMORY_ENDPOINT, InMemoryHost};
@@ -404,8 +405,8 @@ impl Worker {
         &self,
         query: VisibilityQuery,
     ) -> Result<VisibilityQueryPage, FlektorError> {
-        let body = with_scope(serde_json::to_value(query)?, &self.scope);
-        from_value(
+        let body = with_scope(VisibilityWire::query_request(query)?, &self.scope);
+        VisibilityWire::page(
             self.call("/flektor.control.v1.ControlService/QueryExecutions", body)
                 .await?,
         )
@@ -416,10 +417,10 @@ impl Worker {
         filter: VisibilityFilter,
     ) -> Result<VisibilityCount, FlektorError> {
         let body = with_scope(
-            serde_json::to_value(serde_json::json!({ "filter": filter }))?,
+            json!({ "filter": VisibilityWire::filter(&filter)? }),
             &self.scope,
         );
-        from_value(
+        VisibilityWire::count(
             self.call("/flektor.control.v1.ControlService/CountExecutions", body)
                 .await?,
         )

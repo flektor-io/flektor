@@ -23,6 +23,7 @@ use thiserror::Error;
 use url::Url;
 
 use crate::client::{HostLimitsOptions, HostOptions};
+use crate::host::HostVisibilityOptions;
 use crate::host::capacity::{
     CapacityCheckOptions, CapacityEnforcement, CapacityFinding, CapacityInvariantChecker,
     CapacityProfile,
@@ -478,6 +479,10 @@ pub enum HostDurabilityOptions {
             skip_serializing_if = "Option::is_none"
         )]
         promise_escrow_key: Option<SecretRef>,
+        /// Execution search settings. The `visibility` module must be listed in `modules`. Without
+        /// them the Host creates the tables of the module and indexes nothing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        visibility: Option<Box<HostVisibilityOptions>>,
     },
 }
 
@@ -591,6 +596,7 @@ impl HostStorageModule {
                 | Self::Quarantine
                 | Self::Locks
                 | Self::HumanTasks
+                | Self::Visibility
         )
     }
 }
@@ -610,6 +616,7 @@ impl HostDurabilityOptions {
                 schema,
                 modules,
                 promise_escrow_key,
+                visibility,
                 ..
             } => {
                 if connection.r#type != "secret_ref"
@@ -636,9 +643,21 @@ impl HostDurabilityOptions {
                         "hostConfig.durability.promiseEscrowKey",
                     ));
                 }
+                if visibility
+                    .as_ref()
+                    .is_some_and(|options| !options.is_valid())
+                    || (visibility.is_some() && !modules.contains(&HostStorageModule::Visibility))
+                {
+                    return Err(HostConfigError::invalid("hostConfig.durability.visibility"));
+                }
                 Ok(())
             }
         }
+    }
+
+    /// Reports whether the Host indexes executions for search.
+    fn indexes_executions(&self) -> bool {
+        matches!(self, Self::Postgres { visibility, .. } if visibility.is_some())
     }
 
     /// Returns whether this configuration keeps workflow state in memory only.
@@ -2017,12 +2036,16 @@ impl HostConfigNormalizer {
         let tenant_quota_defaults = envelope.tenant_quotas.clone();
         let engine_membership_adapter_configured =
             envelope.adapters.contains_key("engineMembership");
+        let mut engine_runtime = host_runtime.config;
+        if envelope.durability.indexes_executions() {
+            engine_runtime.visibility.enabled = true;
+        }
         Ok(NormalizedHostConfig {
             host_profile,
             durability: envelope.durability,
             sections,
             runtime,
-            engine_runtime: host_runtime.config,
+            engine_runtime,
             workflow_registry_limits,
             worker_concurrency_host_option: host_runtime.worker_concurrency_host_option,
             worker_concurrency_environment: host_runtime.worker_concurrency_environment,

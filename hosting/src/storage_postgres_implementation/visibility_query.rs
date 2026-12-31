@@ -2,6 +2,7 @@ use crate::storage_postgres_implementation::PostgresModule;
 use crate::storage_postgres_implementation::PostgresStorageError;
 use std::iter::once as IterOnce;
 use std::sync::Arc;
+use zeroize::Zeroizing;
 
 use chrono::{DateTime, Duration, Utc};
 use flektor_contracts::domain::context::{ExecutionRef, ProductScope};
@@ -30,6 +31,27 @@ pub struct VisibilityCursorKeys {
 }
 
 impl VisibilityCursorKeys {
+    /// Reads keys of 64 hexadecimal characters.
+    pub fn from_hex(
+        current: Vec<u8>,
+        previous: Option<Vec<u8>>,
+    ) -> Result<Self, PostgresStorageError> {
+        let decode = |encoded: Vec<u8>| {
+            let encoded = Zeroizing::new(encoded);
+            let mut key = [0_u8; 32];
+            hex::decode_to_slice(encoded.as_slice(), &mut key).map_err(|_| {
+                PostgresStorageError::InvalidOption {
+                    name: "visibility cursor key",
+                }
+            })?;
+            Ok::<_, PostgresStorageError>(key)
+        };
+        Ok(Self::new(
+            decode(current)?,
+            previous.map(decode).transpose()?,
+        ))
+    }
+
     #[must_use]
     pub fn new(current: [u8; 32], previous: Option<[u8; 32]>) -> Self {
         Self { current, previous }

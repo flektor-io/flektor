@@ -94,11 +94,21 @@ impl SecretSources {
         if let HostDurabilityOptions::Postgres {
             connection,
             promise_escrow_key,
+            visibility,
             ..
         } = &config.durability
         {
             storage.push(connection.reference.clone());
             storage.extend(promise_escrow_key.iter().map(|key| key.reference.clone()));
+            if let Some(visibility) = visibility {
+                storage.push(visibility.cursor_key.reference.clone());
+                storage.extend(
+                    visibility
+                        .previous_cursor_key
+                        .iter()
+                        .map(|key| key.reference.clone()),
+                );
+            }
         }
         let mut references = storage.clone();
         if let Some(otlp) = &config.otlp {

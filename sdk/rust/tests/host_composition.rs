@@ -18,7 +18,7 @@ use tokio::{task::yield_now, time::sleep};
 
 use async_trait::async_trait;
 use flektor_contracts::domain::error::ErrorCode;
-use flektor_contracts::ports::SecretRef;
+use flektor_contracts::ports::{SecretRef, VisibilityFilter, VisibilityOrder, VisibilityQuery};
 #[cfg(all(
     feature = "postgres",
     feature = "protocol",
@@ -47,7 +47,7 @@ use flektor_sdk::host::{
     HostDurabilityOptions, HostExecutionOptions, HostWorkerOptions, WorkflowExtension,
 };
 #[cfg(feature = "postgres")]
-use flektor_sdk::host::{HostStorage, HostStorageBase, HostStorageModule};
+use flektor_sdk::host::{HostStorage, HostStorageBase, HostStorageModule, HostVisibilityOptions};
 use flektor_sdk::plugins::api::{
     CAPABILITY_PROVIDER_FAILED, CapabilityInvoker, ConnectorPackage, ConnectorPackagePin,
     ConnectorProfile, EffectClass, EffectDeclaration, HTTP_REQUEST_CAPABILITY, Invocation,
@@ -279,6 +279,7 @@ impl SecretHandleResolver for PostgresHostSecretResolver {
         match handle {
             "postgres/test-host-dsn" => Ok(self.0.as_bytes().to_vec()),
             "promises/test-escrow-key" => Ok("5a".repeat(32).into_bytes()),
+            "visibility/test-cursor-key" => Ok("7b".repeat(32).into_bytes()),
             _ => Err(OperatorError::new(
                 "secret.not_found",
                 "secret is unavailable",
@@ -370,6 +371,7 @@ async fn configured_postgres_host_migrates_and_recovers_interrupted_work() {
         base: None,
         modules: vec![HostStorageModule::Visibility],
         promise_escrow_key: None,
+        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -558,6 +560,93 @@ async fn wait_for_end(host: &Flektor, execution: &ExecutionRef) -> TestResult<Ex
 }
 
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+fn test_visibility() -> Result<Box<HostVisibilityOptions>, serde_json::Error> {
+    serde_json::from_value(json!({
+        "cursorKey": {"type": "secret_ref", "ref": "visibility/test-cursor-key"},
+        "scopes": [{"organization": "test-org", "namespace": "test-project", "environment": "test"}]
+    }))
+}
+
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn a_postgres_host_with_the_visibility_module_searches_a_completed_execution() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let durability = HostDurabilityOptions::Postgres {
+        connection: SecretRef::new("postgres/test-host-dsn"),
+        schema: Some("flektor_host_search".into()),
+        base: None,
+        modules: vec![HostStorageModule::Visibility],
+        promise_escrow_key: None,
+        visibility: Some(test_visibility().expect("visibility options")),
+    };
+    let options = HostOptions::builder()
+        .storage(StorageOptions::default().with_durability(
+            durability.clone(),
+            HostWorkerOptions::default(),
+            HostExecutionOptions::default(),
+        ))
+        .build()
+        .expect("valid Host durability options");
+    HostStorage::migrate(&durability, Some(resolver.as_ref()))
+        .await
+        .expect("apply PostgreSQL migrations explicitly");
+    let host = Flektor::builder(Scope::new("test-org", "test-project", "test"))
+        .options(options)
+        .secret_handle_resolver(resolver)
+        .build()
+        .await
+        .expect("build PostgreSQL Host with search");
+    let registration = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "postgres-search", "entry": ["finish"]},
+            "nodes": [{"id": "finish", "operation": "core.end", "input": {}}],
+            "edges": []
+        }))
+        .await
+        .expect("register a workflow");
+    host.run(registration.workflow_id, json!({}))
+        .await
+        .expect("run the workflow");
+
+    // Act
+    let filter = VisibilityFilter {
+        workflow_ids: vec!["postgres-search".to_owned()],
+        ..VisibilityFilter::default()
+    };
+    let mut matches = 0;
+    for _ in 0..5_000 {
+        let page = host
+            .executions()
+            .search(VisibilityQuery {
+                filter: filter.clone(),
+                page_size: 10,
+                order: VisibilityOrder::default(),
+                cursor: None,
+            })
+            .await
+            .expect("search executions");
+        matches = page.executions.len();
+        if matches == 1 {
+            break;
+        }
+        yield_now().await;
+    }
+
+    // Assert
+    let count = host
+        .executions()
+        .count(filter)
+        .await
+        .expect("count executions");
+    assert_eq!(matches, 1);
+    assert_eq!(count.count, 1);
+}
+
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 #[tokio::test]
 async fn a_postgres_host_with_the_locks_module_acquires_a_fenced_lock() {
     // Arrange
@@ -570,6 +659,7 @@ async fn a_postgres_host_with_the_locks_module_acquires_a_fenced_lock() {
         base: None,
         modules: vec![HostStorageModule::Locks],
         promise_escrow_key: None,
+        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -626,6 +716,7 @@ async fn a_postgres_host_with_the_human_tasks_module_resumes_a_workflow_at_the_t
         base: None,
         modules: vec![HostStorageModule::HumanTasks],
         promise_escrow_key: None,
+        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -690,6 +781,7 @@ async fn a_minimal_postgres_host_resumes_state_retries_and_delays_after_a_restar
         base: Some(HostStorageBase::Minimal),
         modules: Vec::new(),
         promise_escrow_key: None,
+        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -805,6 +897,7 @@ async fn a_minimal_postgres_host_refuses_remote_workers_while_it_is_built() {
         base: Some(HostStorageBase::Minimal),
         modules: Vec::new(),
         promise_escrow_key: None,
+        visibility: None,
     };
     HostStorage::migrate(&durability, Some(resolver.as_ref()))
         .await
@@ -839,6 +932,7 @@ async fn postgres_host_options_return_capability_unavailable_without_feature() {
         base: None,
         modules: Vec::new(),
         promise_escrow_key: None,
+        visibility: None,
     };
 
     // Act
@@ -1284,6 +1378,7 @@ async fn a_postgres_host_stores_the_state_that_a_workflow_writes() {
         base: Some(HostStorageBase::Minimal),
         modules: Vec::new(),
         promise_escrow_key: None,
+        visibility: None,
     };
     HostStorage::migrate(&durability, Some(resolver.as_ref()))
         .await
@@ -1326,12 +1421,17 @@ impl ModuleHost {
         let promise_escrow_key = modules
             .contains(&HostStorageModule::Promises)
             .then(|| SecretRef::new("promises/test-escrow-key"));
+        let visibility = modules
+            .contains(&HostStorageModule::Visibility)
+            .then(test_visibility)
+            .transpose()?;
         let durability = HostDurabilityOptions::Postgres {
             connection: SecretRef::new("postgres/test-host-dsn"),
             schema: None,
             base: None,
             modules,
             promise_escrow_key,
+            visibility,
         };
         HostStorage::migrate(&durability, Some(resolver.as_ref())).await?;
         let options = HostOptions::builder()
@@ -1640,6 +1740,7 @@ async fn a_typed_control_action_reaches_a_waiting_human_task() {
         base: None,
         modules: vec![HostStorageModule::HumanTasks],
         promise_escrow_key: None,
+        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
