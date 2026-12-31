@@ -2583,17 +2583,55 @@
       "properties": {}
     },
     "hostBusinessAudit": {
-      "description": "Append-only business audit store.",
+      "description": "Append-only business audit store. It needs the audit storage module.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "backend"
+        "backend",
+        "cursorKey",
+        "producers"
       ],
       "properties": {
         "backend": {
           "enum": [
             "postgres"
           ]
+        },
+        "cursorKey": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "producers": {
+          "description": "The producers that workflows can append as.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "producerId",
+              "attributesSchema"
+            ],
+            "properties": {
+              "producerId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "attributesSchema": {
+                "description": "JSON Schema of the attributes object.",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "query": {
+          "description": "The external query route of flektor-server.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -2653,7 +2691,8 @@
               "queues",
               "entities",
               "human-tasks",
-              "quarantine"
+              "quarantine",
+              "audit"
             ]
           }
         },

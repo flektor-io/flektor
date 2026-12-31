@@ -4,6 +4,8 @@ mod activation;
 mod archive;
 mod batch_recovery;
 mod blob_refs;
+#[cfg(feature = "audit")]
+mod business_audit;
 mod capabilities;
 mod circuit_breaker;
 mod command_receipts;
@@ -49,6 +51,8 @@ pub use batch_recovery::{PostgresBatchLedgerStore, PostgresBatchPreviewStore};
 pub use blob_refs::{
     BlobUploadLease, MAX_POSTGRES_BLOB_UPLOAD_BATCH, PostgresBlobReferenceRegistry,
 };
+#[cfg(feature = "audit")]
+pub use business_audit::PostgresAuditStore;
 pub use capabilities::{
     POSTGRES_PORT_CAPABILITIES, PostgresPortCapabilities, postgres_port_capabilities,
 };

@@ -36,6 +36,10 @@ ASSETS = {
     "contracts/1.0.0/limits.json": "hosting/resources/contracts/limits.json",
     "contracts/1.0.0/deployment-profiles.json": "hosting/resources/contracts/deployment-profiles.json",
     "contracts/1.0.0/retry-catalog.json": "hosting/resources/contracts/retry-catalog.json",
+    "contracts/1.0.0/schemas/flektor.audit.append.v1-request.schema.json": "hosting/resources/contracts/schemas/flektor.audit.append.v1-request.schema.json",
+    "contracts/1.0.0/schemas/flektor.audit.append.v1-response.schema.json": "hosting/resources/contracts/schemas/flektor.audit.append.v1-response.schema.json",
+    "contracts/1.0.0/schemas/flektor.audit.query.v1-request.schema.json": "hosting/resources/contracts/schemas/flektor.audit.query.v1-request.schema.json",
+    "contracts/1.0.0/schemas/flektor.audit.query.v1-response.schema.json": "hosting/resources/contracts/schemas/flektor.audit.query.v1-response.schema.json",
     "contracts/1.0.0/sdk-capability-matrix.json": "hosting/resources/contracts/sdk-capability-matrix.json",
     "contracts/1.0.0/contract-baseline.json": "hosting/resources/contracts/contract-baseline.json",
 }

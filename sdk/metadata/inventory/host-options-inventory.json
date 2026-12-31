@@ -121,7 +121,16 @@
     ],
     "businessAudit": [
       "businessAudit",
-      "businessAudit.backend"
+      "businessAudit.backend",
+      "businessAudit.cursorKey",
+      "businessAudit.cursorKey.type",
+      "businessAudit.cursorKey.ref",
+      "businessAudit.producers",
+      "businessAudit.producers[]",
+      "businessAudit.producers[].producerId",
+      "businessAudit.producers[].attributesSchema",
+      "businessAudit.query",
+      "businessAudit.query.enabled"
     ],
     "visibility": [
       "visibility",
@@ -537,14 +546,15 @@
     ]
   },
   "registryKeys": [
-    "visibility.cursorKey.ref",
-    "visibility.previousCursorKey.ref",
     "jobQueue.security.username.ref",
     "jobQueue.security.password.ref",
     "jobQueue.security.ca.ref",
     "eventSources[].security.username.ref",
     "eventSources[].security.password.ref",
     "eventSources[].security.ca.ref",
+    "businessAudit.cursorKey.ref",
+    "visibility.cursorKey.ref",
+    "visibility.previousCursorKey.ref",
     "durability.connection.ref",
     "durability.promiseEscrowKey.ref",
     "runtime.host.lanes[].limits.maxTimerMs",
@@ -715,7 +725,16 @@
       ],
       "businessAudit": [
         "businessAudit",
-        "businessAudit.backend"
+        "businessAudit.backend",
+        "businessAudit.cursorKey",
+        "businessAudit.cursorKey.type",
+        "businessAudit.cursorKey.ref",
+        "businessAudit.producers",
+        "businessAudit.producers[]",
+        "businessAudit.producers[].producerId",
+        "businessAudit.producers[].attributesSchema",
+        "businessAudit.query",
+        "businessAudit.query.enabled"
       ],
       "visibility": [
         "visibility",

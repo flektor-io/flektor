@@ -50,6 +50,7 @@ campaign-metrics = ["flektor-contracts/campaign-metrics", "flektor-runtime?/camp
 postgres = ["runtime", "flektor-host/postgres", "flektor-host/postgres-promises"]
 memory-diagnostics = ["runtime", "flektor-host/memory-diagnostics"]
 kafka = ["postgres", "flektor-host/queue-kafka"]
+audit = ["postgres", "flektor-host/audit", "flektor-host/host-support"]
 [lib]
 name = "flektor_sdk"
 crate-type = ["rlib", "cdylib"]

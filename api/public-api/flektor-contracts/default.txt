@@ -20362,6 +20362,7 @@ impl core::marker::UnsafeUnpin for flektor_contracts::ports::AuthorizationMode
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::AuthorizationMode
 impl !core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::AuthorizationMode
 pub enum flektor_contracts::ports::AuthorizationPermission
+pub flektor_contracts::ports::AuthorizationPermission::AuditRead
 pub flektor_contracts::ports::AuthorizationPermission::ConfigApply
 pub flektor_contracts::ports::AuthorizationPermission::CredentialRotate
 pub flektor_contracts::ports::AuthorizationPermission::DefinitionBind

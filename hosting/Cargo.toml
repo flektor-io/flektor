@@ -45,6 +45,8 @@ host-support = [
     "dep:chrono",
     "dep:hex",
 ]
+# Business audit capabilities, operators, and the PostgreSQL store.
+audit = ["host"]
 secret-env = ["host"]
 secret-file = ["host", "dep:libc"]
 ingress-http = [

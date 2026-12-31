@@ -672,6 +672,10 @@
       {
         "name": "yaml",
         "ring": "core"
+      },
+      {
+        "name": "audit",
+        "ring": "core"
       }
     ],
     "typescriptExports": [

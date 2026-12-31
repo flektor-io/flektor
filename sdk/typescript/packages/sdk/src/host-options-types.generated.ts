@@ -27,7 +27,7 @@ export type HostSchemaSchemaSecretRefType = "secret_ref";
 
 export type HostSchemaSchemaHostDurabilityBase = "standard" | "minimal";
 
-export type HostSchemaSchemaHostDurabilityModulesItem = "core" | "state" | "timers" | "cluster" | "events" | "registry" | "promises" | "artifacts" | "visibility" | "retention" | "batch" | "deployments" | "schedules" | "locks" | "queues" | "entities" | "human-tasks" | "quarantine";
+export type HostSchemaSchemaHostDurabilityModulesItem = "core" | "state" | "timers" | "cluster" | "events" | "registry" | "promises" | "artifacts" | "visibility" | "retention" | "batch" | "deployments" | "schedules" | "locks" | "queues" | "entities" | "human-tasks" | "quarantine" | "audit";
 
 export interface HostSecretsOptions {
   readonly backend: HostSchemaSchemaHostSecretsBackend;
@@ -106,9 +106,21 @@ export interface HostHttpIngressOptions {
 
 export interface HostBusinessAuditOptions {
   readonly backend: HostSchemaSchemaHostBusinessAuditBackend;
+  readonly cursorKey: HostSchemaSecretRef;
+  readonly producers: readonly HostSchemaSchemaHostBusinessAuditProducersItem[];
+  readonly query?: HostSchemaSchemaHostBusinessAuditQuery;
 }
 
 export type HostSchemaSchemaHostBusinessAuditBackend = "postgres";
+
+export interface HostSchemaSchemaHostBusinessAuditProducersItem {
+  readonly producerId: string;
+  readonly attributesSchema: Readonly<Record<string, unknown>>;
+}
+
+export interface HostSchemaSchemaHostBusinessAuditQuery {
+  readonly enabled?: boolean;
+}
 
 export interface HostVisibilityOptions {
   readonly cursorKey: HostSchemaSecretRef;

@@ -571,6 +571,8 @@ host_storage_modules! {
     HumanTasks => "human-tasks",
     /// Quarantined ingress payloads.
     Quarantine => "quarantine",
+    /// Append-only business audit events.
+    Audit => "audit",
 }
 
 impl HostStorageModule {
@@ -592,6 +594,7 @@ impl HostStorageModule {
                 | Self::Locks
                 | Self::HumanTasks
                 | Self::Visibility
+                | Self::Audit
         )
     }
 }

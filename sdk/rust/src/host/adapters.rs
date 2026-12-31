@@ -53,10 +53,27 @@ impl NormalizedHostConfig {
                 .as_ref()
                 .map(HostJobQueueOptions::topic),
         };
-        self.sections
-            .compose(durability.adapters, &context)
-            .await
-            .map(Some)
+        let adapters = self.sections.compose(durability.adapters, &context).await?;
+        self.grant_audit_readers(&adapters);
+        Ok(Some(adapters))
+    }
+
+    /// The identities of the Host options can read the audit with the grants that they have.
+    fn grant_audit_readers(&self, adapters: &AdapterBundle) {
+        #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+        if let Some(audit) = adapters.configured_business_audit() {
+            for credential in &self.security.credentials {
+                if let Some(identity) = &credential.identity {
+                    audit.authorization().grant(
+                        &identity.issuer,
+                        &identity.subject,
+                        &credential.grants,
+                    );
+                }
+            }
+        }
+        #[cfg(not(all(feature = "audit", not(target_arch = "wasm32"))))]
+        let _ = adapters;
     }
 
     /// Creates the resolver of every secret reference of the Host, with `file:` secrets in the

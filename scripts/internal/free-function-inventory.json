@@ -43,7 +43,6 @@
     "flektor-core": 417,
     "flektor-host": 570,
     "flektor-hosting-testkit": 0,
-    "flektor-infrastructure-audit": 7,
     "flektor-infrastructure-control-redis": 0,
     "flektor-infrastructure-identity-oidc": 0,
     "flektor-infrastructure-secrets-vault": 6,

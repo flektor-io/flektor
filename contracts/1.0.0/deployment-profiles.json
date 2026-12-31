@@ -16,14 +16,14 @@
       "telemetry-otlp",
       "telemetry-stdout",
       "secret-env",
-      "secret-file"
+      "secret-file",
+      "audit"
     ],
     "notAnnounced": [
       "redis",
       "kafka",
       "objects-s3",
-      "vault",
-      "audit"
+      "vault"
     ]
   },
   "hostProfiles": [

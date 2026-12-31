@@ -50,7 +50,7 @@ clap.workspace = true
 clap_complete.workspace = true
 flektor-provider-aws-s3.workspace = true
 flektor-provider-http.workspace = true
-flektor-sdk = { workspace = true, default-features = false, features = ["runtime", "protocol", "postgres", "plugins", "testing", "code", "secret-env", "yaml"] }
+flektor-sdk = { workspace = true, default-features = false, features = ["runtime", "protocol", "postgres", "plugins", "testing", "code", "secret-env", "yaml", "audit"] }
 futures.workspace = true
 hex.workspace = true
 prost-types.workspace = true

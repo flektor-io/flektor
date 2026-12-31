@@ -1647,6 +1647,8 @@ fn egress_request(
             | "flektor.sql.execute.v1"
             | "flektor.sql.batch.v1"
             | "flektor.cache.operation.v1"
+            | ports::AUDIT_APPEND_CAPABILITY
+            | ports::AUDIT_QUERY_CAPABILITY
     ) {
         // These delegated providers enforce their destination policy at their own host boundary.
         return Ok(None);

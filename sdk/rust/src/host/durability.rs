@@ -63,14 +63,8 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
     secrets_directory: Option<&OsStr>,
 ) -> Result<Option<AdapterBundle>, CoreError> {
     let composed =
-        DurabilityComposer::compose(
-        durability,
-        visibility,
-        promises,
-        secrets,
-        secrets_directory,
-    )
-    .await?;
+        DurabilityComposer::compose(durability, visibility, promises, secrets, secrets_directory)
+            .await?;
     Ok(composed.map(|composed| composed.adapters))
 }
 
@@ -174,7 +168,8 @@ impl DurabilityComposer {
                         .port("scheduler", scheduler)
                         .port("timer", timer)
                         .resource(Arc::new(storage.readiness_resource()))
-                        .resource(schedule_dispatcher);
+                        .resource(schedule_dispatcher)
+                        .postgres_storage(storage.clone());
                     if modules.contains(PostgresModule::Cluster) {
                         let membership: Arc<dyn EngineMembershipPort> = Arc::new(
                             PostgresMembership::new(

@@ -40,6 +40,8 @@ use flektor_sdk::code::host::{
 };
 #[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
 use flektor_sdk::code::runtime::{CodeContext, CodeError, CodeFuture, ValueOrFailure};
+#[cfg(all(feature = "postgres", feature = "audit", not(target_arch = "wasm32")))]
+use flektor_sdk::host::HostBusinessAuditOptions;
 use flektor_sdk::host::native::configured_durability_adapters;
 use flektor_sdk::host::ports::CoreError;
 use flektor_sdk::host::{
@@ -1827,4 +1829,97 @@ async fn a_typed_control_action_reaches_a_waiting_human_task() {
             .expect("the Host accepts the typed action")
             .expect("read the run");
     }
+}
+
+#[cfg(all(feature = "postgres", feature = "audit", not(target_arch = "wasm32")))]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_postgres_host_appends_one_audit_event_from_a_workflow() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    ModuleHost::migrate(vec![HostStorageModule::Audit], Arc::clone(&resolver))
+        .await
+        .expect("install the audit module");
+    let section: HostBusinessAuditOptions = serde_json::from_value(json!({
+        "backend": "postgres",
+        "cursorKey": {"type": "secret_ref", "ref": "promises/test-escrow-key"},
+        "producers": [{
+            "producerId": "orders",
+            "attributesSchema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {"total": {"type": "integer"}}
+            }
+        }]
+    }))
+    .expect("business audit section");
+    let mut sections = HostAdapterSections::default();
+    sections.business_audit = Some(section);
+    let durability = HostDurabilityOptions::Postgres {
+        connection: SecretRef::new("postgres/test-host-dsn"),
+        schema: None,
+        base: None,
+        modules: vec![HostStorageModule::Audit],
+        promise_escrow_key: None,
+    };
+    let storage = StorageOptions::default()
+        .with_durability(
+            durability,
+            HostWorkerOptions::default(),
+            HostExecutionOptions::default(),
+        )
+        .with_adapter_sections(sections);
+    let options = HostOptions::builder()
+        .storage(storage)
+        .build()
+        .expect("valid business audit options");
+    let module = ModuleHost { options, resolver };
+    let host = module
+        .build(HostComposition::stateless())
+        .await
+        .expect("build PostgreSQL Host with business audit");
+    let workflow_id = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "audited-order", "entry": ["record"]},
+            "nodes": [
+                {"id": "record", "operation": "FLEKTOR.AUDIT.APPEND", "input": {
+                    "eventKey": "order-42-approved",
+                    "eventType": "order.approved",
+                    "occurredAt": "2026-12-31T00:00:00Z",
+                    "resource": {"type": "order", "id": "42"},
+                    "action": "approve",
+                    "result": "success",
+                    "attributes": {"total": 84}
+                }},
+                {"id": "finish", "operation": "core.end",
+                 "input": {"receipt": "@node.record.output"}}
+            ],
+            "edges": [{"from": "record", "to": "finish"}]
+        }))
+        .await
+        .expect("register the audited workflow")
+        .workflow_id;
+
+    // Act
+    let first = host
+        .run(workflow_id.clone(), json!({}))
+        .await
+        .expect("append the event");
+    let repeated = host
+        .run(workflow_id, json!({}))
+        .await
+        .expect("reuse the event key in another execution");
+    host.close().await.expect("close PostgreSQL Host");
+
+    // Assert
+    assert_eq!(first.status.as_str(), "succeeded", "{:?}", first.error);
+    // The stored event names the first execution, so the same key from another one conflicts.
+    assert_eq!(
+        repeated.error.as_ref().map(|error| error.code),
+        Some(ErrorCode::AuditEventConflict)
+    );
+    let receipt = first.output.expect("the receipt of the first append");
+    assert_eq!(receipt["receipt"]["sequence"], json!(1), "{receipt}");
 }

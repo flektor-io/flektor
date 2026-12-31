@@ -10,6 +10,8 @@ pub mod ports {
 #[cfg(feature = "protocol")]
 #[cfg_attr(not(feature = "runtime"), allow(dead_code))]
 mod adapters;
+#[cfg(all(feature = "audit", feature = "protocol", not(target_arch = "wasm32")))]
+mod audit_query;
 #[cfg(feature = "protocol")]
 mod capacity;
 #[cfg(feature = "protocol")]
@@ -96,10 +98,10 @@ pub use host_profile::{
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use sections::{
-    HostAdapterSections, HostBusinessAuditOptions, HostCoordinationOptions, HostEventSourceOptions,
-    HostEventSourceScope, HostHttpIngressOptions, HostJobQueueOptions, HostKafkaFlowControl,
-    HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology, HostObjectStorageOptions,
-    HostSecretsOptions,
+    HostAdapterSections, HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
+    HostCoordinationOptions, HostEventSourceOptions, HostEventSourceScope, HostHttpIngressOptions,
+    HostJobQueueOptions, HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity,
+    HostKafkaTopology, HostObjectStorageOptions, HostSecretsOptions,
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]

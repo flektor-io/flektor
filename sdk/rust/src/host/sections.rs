@@ -13,7 +13,9 @@ mod kafka;
 mod object_storage;
 mod secrets;
 
-pub use business_audit::HostBusinessAuditOptions;
+pub use business_audit::{
+    HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
+};
 pub use coordination::HostCoordinationOptions;
 pub use event_sources::{HostEventSourceOptions, HostEventSourceScope};
 pub use http_ingress::HostHttpIngressOptions;
@@ -129,7 +131,7 @@ impl HostAdapterSections {
             adapters = object_storage.compose(adapters)?;
         }
         if let Some(business_audit) = &self.business_audit {
-            adapters = business_audit.compose(adapters)?;
+            adapters = business_audit.compose(adapters, context.secrets)?;
         }
         if let Some(http_ingress) = &self.http_ingress {
             adapters = http_ingress.compose(adapters)?;
