@@ -114,6 +114,7 @@ impl NormalizedHostConfig {
                 .job_queue
                 .as_ref()
                 .map(HostJobQueueOptions::topic),
+            retention: self.runtime.host.retention.clone().unwrap_or_default(),
         };
         let adapters = match &self.sections.secrets {
             Some(section) => {
@@ -124,8 +125,34 @@ impl NormalizedHostConfig {
             None => durability.adapters,
         };
         let adapters = self.sections.compose(adapters, &context).await?;
+        self.require_archive_when_enabled(&adapters)?;
         self.grant_audit_readers(&adapters);
         Ok(Some(adapters))
+    }
+
+    /// A Host that is told to archive does not start without the parts that the archive needs.
+    fn require_archive_when_enabled(&self, adapters: &AdapterBundle) -> Result<(), CoreError> {
+        let enabled = self
+            .runtime
+            .host
+            .retention
+            .as_ref()
+            .is_some_and(|retention| retention.archive.enabled);
+        #[cfg(all(feature = "s3", not(target_arch = "wasm32")))]
+        let composed = adapters.configured_archive().is_some();
+        #[cfg(not(all(feature = "s3", not(target_arch = "wasm32"))))]
+        let composed = {
+            let _ = adapters;
+            false
+        };
+        if enabled && !composed {
+            return Err(CoreError::CapabilityUnavailable {
+                capability: "execution archive, which needs the retention and artifacts modules, \
+                             S3 artifacts, and business audit"
+                    .into(),
+            });
+        }
+        Ok(())
     }
 
     /// The identities of the Host options can read the audit with the grants that they have.

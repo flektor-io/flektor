@@ -404,6 +404,7 @@ export interface HostRetentionOptions {
   readonly sharedStatePermanent?: boolean;
   readonly connectorIdempotencyS?: number;
   readonly publicationTerminalS?: number;
+  readonly archive?: HostSchemaSchemaRetentionPolicyArchive;
 }
 
 export type HostSchemaDuration = readonly [number, number] | HostSchemaSchemaDurationVariant1;
@@ -411,6 +412,16 @@ export type HostSchemaDuration = readonly [number, number] | HostSchemaSchemaDur
 export interface HostSchemaSchemaDurationVariant1 {
   readonly secs: number;
   readonly nanos: number;
+}
+
+export interface HostSchemaSchemaRetentionPolicyArchive {
+  readonly enabled?: boolean;
+  readonly archiveAfterS?: number;
+  readonly chunkBytes?: number;
+  readonly maxBytes?: number;
+  readonly maxConcurrent?: number;
+  readonly maxConcurrentPerScope?: number;
+  readonly exportsPerScopePerMinute?: number;
 }
 
 export interface HostSchemaBlobOffload {
@@ -814,6 +825,18 @@ export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_CONNECTORIDEMPOTENCYS_MINIMUM =
 export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_CONNECTORIDEMPOTENCYS_MAXIMUM = 7776000 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_PUBLICATIONTERMINALS_MINIMUM = 3600 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_PUBLICATIONTERMINALS_MAXIMUM = 2592000 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_ARCHIVEAFTERS_MINIMUM = 0 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_ARCHIVEAFTERS_MAXIMUM = 31536000 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_CHUNKBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_CHUNKBYTES_MAXIMUM = 67108864 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_MAXBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_MAXBYTES_MAXIMUM = 1073741824 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_MAXCONCURRENT_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_MAXCONCURRENT_MAXIMUM = 256 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_MAXCONCURRENTPERSCOPE_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_MAXCONCURRENTPERSCOPE_MAXIMUM = 64 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_EXPORTSPERSCOPEPERMINUTE_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RUNTIME_HOST_RETENTION_ARCHIVE_EXPORTSPERSCOPEPERMINUTE_MAXIMUM = 10000 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_BLOBOFFLOAD_THRESHOLDBYTES_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_BLOBOFFLOAD_MAXBYTES_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_BLOBOFFLOAD_MAXDEPTH_MINIMUM = 0 as const;
@@ -930,6 +953,18 @@ export const HOST_OPTIONS_RETENTION_CONNECTORIDEMPOTENCYS_MINIMUM = 3600 as cons
 export const HOST_OPTIONS_RETENTION_CONNECTORIDEMPOTENCYS_MAXIMUM = 7776000 as const;
 export const HOST_OPTIONS_RETENTION_PUBLICATIONTERMINALS_MINIMUM = 3600 as const;
 export const HOST_OPTIONS_RETENTION_PUBLICATIONTERMINALS_MAXIMUM = 2592000 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_ARCHIVEAFTERS_MINIMUM = 0 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_ARCHIVEAFTERS_MAXIMUM = 31536000 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_CHUNKBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_CHUNKBYTES_MAXIMUM = 67108864 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_MAXBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_MAXBYTES_MAXIMUM = 1073741824 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_MAXCONCURRENT_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_MAXCONCURRENT_MAXIMUM = 256 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_MAXCONCURRENTPERSCOPE_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_MAXCONCURRENTPERSCOPE_MAXIMUM = 64 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_EXPORTSPERSCOPEPERMINUTE_MINIMUM = 1 as const;
+export const HOST_OPTIONS_RETENTION_ARCHIVE_EXPORTSPERSCOPEPERMINUTE_MAXIMUM = 10000 as const;
 export const HOST_OPTIONS_OBSERVABILITY_METRICS_WORKFLOW_MAXMETRICSPERWORKFLOW_MINIMUM = 1 as const;
 export const HOST_OPTIONS_OBSERVABILITY_METRICS_WORKFLOW_MAXMETRICSPERWORKFLOW_MAXIMUM = 1000000 as const;
 export const HOST_OPTIONS_OBSERVABILITY_METRICS_WORKFLOW_MAXDIMENSIONSPERMETRIC_MINIMUM = 1 as const;
@@ -1141,6 +1176,12 @@ export const HOST_OPTIONS_RANGE_CONSTRAINTS: readonly HostOptionsRangeConstraint
   { path: "runtime.host.retention.sharedState.nanos", minimum: 0, maximum: 999999999, integer: true },
   { path: "runtime.host.retention.connectorIdempotencyS", minimum: 3600, maximum: 7776000, integer: true },
   { path: "runtime.host.retention.publicationTerminalS", minimum: 3600, maximum: 2592000, integer: true },
+  { path: "runtime.host.retention.archive.archiveAfterS", minimum: 0, maximum: 31536000, integer: true },
+  { path: "runtime.host.retention.archive.chunkBytes", minimum: 1, maximum: 67108864, integer: true },
+  { path: "runtime.host.retention.archive.maxBytes", minimum: 1, maximum: 1073741824, integer: true },
+  { path: "runtime.host.retention.archive.maxConcurrent", minimum: 1, maximum: 256, integer: true },
+  { path: "runtime.host.retention.archive.maxConcurrentPerScope", minimum: 1, maximum: 64, integer: true },
+  { path: "runtime.host.retention.archive.exportsPerScopePerMinute", minimum: 1, maximum: 10000, integer: true },
   { path: "runtime.host.blobOffload.thresholdBytes", minimum: 0, integer: true },
   { path: "runtime.host.blobOffload.maxBytes", minimum: 0, integer: true },
   { path: "runtime.host.blobOffload.maxDepth", minimum: 0, integer: true },
@@ -1239,6 +1280,12 @@ export const HOST_OPTIONS_RANGE_CONSTRAINTS: readonly HostOptionsRangeConstraint
   { path: "retention.sharedState.nanos", minimum: 0, maximum: 999999999, integer: true },
   { path: "retention.connectorIdempotencyS", minimum: 3600, maximum: 7776000, integer: true },
   { path: "retention.publicationTerminalS", minimum: 3600, maximum: 2592000, integer: true },
+  { path: "retention.archive.archiveAfterS", minimum: 0, maximum: 31536000, integer: true },
+  { path: "retention.archive.chunkBytes", minimum: 1, maximum: 67108864, integer: true },
+  { path: "retention.archive.maxBytes", minimum: 1, maximum: 1073741824, integer: true },
+  { path: "retention.archive.maxConcurrent", minimum: 1, maximum: 256, integer: true },
+  { path: "retention.archive.maxConcurrentPerScope", minimum: 1, maximum: 64, integer: true },
+  { path: "retention.archive.exportsPerScopePerMinute", minimum: 1, maximum: 10000, integer: true },
   { path: "observability.metrics.workflow.maxMetricsPerWorkflow", minimum: 1, maximum: 1000000, integer: true },
   { path: "observability.metrics.workflow.maxDimensionsPerMetric", minimum: 1, maximum: 1000000, integer: true },
   { path: "observability.metrics.workflow.maxValuesPerDimension", minimum: 1, maximum: 1000000, integer: true },

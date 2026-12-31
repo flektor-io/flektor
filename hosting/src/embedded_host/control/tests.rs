@@ -487,6 +487,7 @@ mod control_authentication_inventory_tests {
         "query_archive",
         "get_archived_execution",
         "restore_archive",
+        "invoke_archive",
         "get_execution",
         "get_pending_execution_status",
         "hold_pending_gate",
@@ -900,6 +901,13 @@ mod control_authentication_inventory_tests {
             "restore_archive",
             context,
             host.restore_archive(context, pb::RestoreArchiveRequest::default())
+        );
+        assert_authentication_rejection!(
+            host,
+            tested,
+            "invoke_archive",
+            context,
+            host.invoke_archive(context, pb::ArchiveOperationRequest::default())
         );
         assert_authentication_rejection!(
             host,

@@ -140,6 +140,18 @@ impl core::marker::Unpin for flektor_core::application::archive::ArchiveOptions
 impl core::marker::UnsafeUnpin for flektor_core::application::archive::ArchiveOptions
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::application::archive::ArchiveOptions
 impl core::panic::unwind_safe::UnwindSafe for flektor_core::application::archive::ArchiveOptions
+pub struct flektor_core::application::archive::ArchivePolicyManager
+impl flektor_core::application::archive::ArchivePolicyManager
+pub fn flektor_core::application::archive::ArchivePolicyManager::new(alloc::sync::Arc<dyn flektor_contracts::ports::archive::ArchiveStorePort>, alloc::sync::Arc<dyn flektor_contracts::ports::authorization::AuthorizationPort>, alloc::sync::Arc<dyn flektor_contracts::ports::audit::AuditStorePort>) -> core::result::Result<Self, flektor_core::application::archive::ArchivePurgeError>
+pub async fn flektor_core::application::archive::ArchivePolicyManager::policy(&self, &flektor_contracts::domain::context::node::NodeContext) -> core::result::Result<core::option::Option<flektor_contracts::ports::archive::ScopeRetentionPolicyState>, flektor_core::application::archive::ArchivePurgeError>
+pub async fn flektor_core::application::archive::ArchivePolicyManager::set_policy(&self, &flektor_contracts::domain::context::node::NodeContext, flektor_contracts::ports::archive::ArchivePolicyWrite) -> core::result::Result<flektor_contracts::ports::archive::ScopeRetentionPolicyReceipt, flektor_core::application::archive::ArchivePurgeError>
+impl core::marker::Freeze for flektor_core::application::archive::ArchivePolicyManager
+impl core::marker::Send for flektor_core::application::archive::ArchivePolicyManager
+impl core::marker::Sync for flektor_core::application::archive::ArchivePolicyManager
+impl core::marker::Unpin for flektor_core::application::archive::ArchivePolicyManager
+impl core::marker::UnsafeUnpin for flektor_core::application::archive::ArchivePolicyManager
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_core::application::archive::ArchivePolicyManager
+impl !core::panic::unwind_safe::UnwindSafe for flektor_core::application::archive::ArchivePolicyManager
 pub struct flektor_core::application::archive::ArchivePurger
 impl flektor_core::application::archive::ArchivePurger
 pub async fn flektor_core::application::archive::ArchivePurger::blockers(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::domain::context::execution_ref::ExecutionRef) -> core::result::Result<alloc::vec::Vec<flektor_contracts::ports::archive::PurgeBlocker>, flektor_core::application::archive::ArchivePurgeError>
@@ -4455,6 +4467,18 @@ impl core::marker::Unpin for flektor_core::application::archive::ArchiveOptions
 impl core::marker::UnsafeUnpin for flektor_core::application::archive::ArchiveOptions
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::application::archive::ArchiveOptions
 impl core::panic::unwind_safe::UnwindSafe for flektor_core::application::archive::ArchiveOptions
+pub struct flektor_core::archive::ArchivePolicyManager
+impl flektor_core::application::archive::ArchivePolicyManager
+pub fn flektor_core::application::archive::ArchivePolicyManager::new(alloc::sync::Arc<dyn flektor_contracts::ports::archive::ArchiveStorePort>, alloc::sync::Arc<dyn flektor_contracts::ports::authorization::AuthorizationPort>, alloc::sync::Arc<dyn flektor_contracts::ports::audit::AuditStorePort>) -> core::result::Result<Self, flektor_core::application::archive::ArchivePurgeError>
+pub async fn flektor_core::application::archive::ArchivePolicyManager::policy(&self, &flektor_contracts::domain::context::node::NodeContext) -> core::result::Result<core::option::Option<flektor_contracts::ports::archive::ScopeRetentionPolicyState>, flektor_core::application::archive::ArchivePurgeError>
+pub async fn flektor_core::application::archive::ArchivePolicyManager::set_policy(&self, &flektor_contracts::domain::context::node::NodeContext, flektor_contracts::ports::archive::ArchivePolicyWrite) -> core::result::Result<flektor_contracts::ports::archive::ScopeRetentionPolicyReceipt, flektor_core::application::archive::ArchivePurgeError>
+impl core::marker::Freeze for flektor_core::application::archive::ArchivePolicyManager
+impl core::marker::Send for flektor_core::application::archive::ArchivePolicyManager
+impl core::marker::Sync for flektor_core::application::archive::ArchivePolicyManager
+impl core::marker::Unpin for flektor_core::application::archive::ArchivePolicyManager
+impl core::marker::UnsafeUnpin for flektor_core::application::archive::ArchivePolicyManager
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_core::application::archive::ArchivePolicyManager
+impl !core::panic::unwind_safe::UnwindSafe for flektor_core::application::archive::ArchivePolicyManager
 pub struct flektor_core::archive::ArchivePurger
 impl flektor_core::application::archive::ArchivePurger
 pub async fn flektor_core::application::archive::ArchivePurger::blockers(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::domain::context::execution_ref::ExecutionRef) -> core::result::Result<alloc::vec::Vec<flektor_contracts::ports::archive::PurgeBlocker>, flektor_core::application::archive::ArchivePurgeError>

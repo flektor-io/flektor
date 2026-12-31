@@ -598,6 +598,7 @@ impl HostStorageModule {
                 | Self::Batch
                 | Self::Audit
                 | Self::Artifacts
+                | Self::Retention
         )
     }
 }

@@ -12,6 +12,8 @@ use crate::domain::context::{Clock, Locality, ProfileSelector, WorkerSelector};
 use crate::domain::node::ControlNode;
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{DefinitionTrustRootPort, DocumentHash, LimitSet, WorkflowDocument};
+#[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+use crate::host_archive::HostArchive;
 use flektor_core::application::workflow_metrics::WorkflowMetricPlan;
 use flektor_plugin_sdk::ConnectorPackageManifest;
 use serde_json::Value;
@@ -174,6 +176,8 @@ pub struct HostState {
     /// Listener that the product runtime opens with its event source and binding registry.
     #[cfg(feature = "ingress-http")]
     pub(crate) http_ingress: Option<HttpIngressSettings>,
+    #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+    pub(crate) archive: Option<HostArchive>,
     pub mode: HostMode,
     pub engine_identity: EngineIdentityOptions,
     pub ports: RuntimePorts,

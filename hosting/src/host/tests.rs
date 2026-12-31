@@ -894,6 +894,8 @@ fn in_memory_hosts_skip_placement_admission() {
     let state = HostState {
         #[cfg(feature = "ingress-http")]
         http_ingress: None,
+        #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+        archive: None,
         mode: HostMode::InMemory,
         engine_identity: EngineIdentityOptions::default(),
         ports: RuntimePorts::default(),

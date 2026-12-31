@@ -724,6 +724,14 @@ impl ControlHost for EmbeddedControlHost {
         self.dispatch_restore_archive(context, request).await
     }
 
+    async fn invoke_archive(
+        &self,
+        context: ControlRequestContext,
+        request: pb::ArchiveOperationRequest,
+    ) -> Result<pb::ArchiveOperationResponse, ControlError> {
+        self.dispatch_invoke_archive(context, request).await
+    }
+
     async fn get_execution(
         &self,
         context: ControlRequestContext,

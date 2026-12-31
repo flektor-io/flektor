@@ -1133,6 +1133,66 @@ export type ArtifactCommandResponse = {
   /** Base64, the JSON form of a protobuf bytes field. */
   readonly data?: string;
 } & JsonObject;
+/** The scope of an archive request, which the service names with other fields. */
+export type ArchiveScope = {
+  readonly organizationId: string;
+  readonly projectId: string;
+  readonly environment: string;
+};
+export type ArchiveCommandRequest = {
+  readonly scope: ArchiveScope;
+  readonly operation:
+    | 'export'
+    | 'purge'
+    | 'purgeBlockers'
+    | 'setHold'
+    | 'getPolicy'
+    | 'setPolicy';
+  readonly inputJson: string;
+};
+export type ArchiveCommandResponse = {
+  readonly outputJson?: string;
+} & JsonObject;
+export type QueryArchiveRequest = {
+  readonly scope: ArchiveScope;
+  readonly workflowId?: string;
+  readonly archivedAfter?: string;
+  readonly archivedBefore?: string;
+  readonly terminalStatus?: string;
+  readonly archiveId?: string;
+  readonly pageSize?: number;
+  readonly cursor?: string;
+};
+export type ArchivedExecutionWire = {
+  readonly archiveId: string;
+  readonly execution: ControlExecutionRef;
+  readonly workflowId: string;
+  readonly terminalStatus: string;
+  readonly archivedAt: string;
+  readonly restoredAt?: string;
+  readonly manifestDigest: string;
+  readonly source?: string;
+  readonly ageSeconds?: number | string;
+} & JsonObject;
+export type QueryArchiveResponse = {
+  readonly executions?: readonly ArchivedExecutionWire[];
+  readonly nextCursor?: string;
+} & JsonObject;
+export type GetArchivedExecutionRequest = {
+  readonly scope: ArchiveScope;
+  readonly execution: ControlExecutionRef;
+};
+export type GetArchivedExecutionResponse = ArchivedExecutionWire & {
+  readonly readPoint?: number | string;
+  /** Base64 JSON documents, one per journal event. */
+  readonly eventsJson?: readonly string[];
+};
+export type RestoreArchiveRequest = GetArchivedExecutionRequest & {
+  readonly commandId: string;
+};
+export type RestoreArchiveResponse = {
+  readonly execution: GetArchivedExecutionResponse;
+} & JsonObject;
 export type GetPromiseRequest = {
   readonly scope: Scope;
   readonly execution: ControlExecutionRef;

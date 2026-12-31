@@ -33,6 +33,10 @@ impl HostBuilder {
         if let Some(http_ingress) = adapters.http_ingress {
             self.state.http_ingress = Some(http_ingress);
         }
+        #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+        if let Some(archive) = adapters.archive {
+            self.state.archive = Some(archive);
+        }
         for resource in adapters.resources {
             self = self.resource(resource);
         }

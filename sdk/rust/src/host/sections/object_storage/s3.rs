@@ -8,6 +8,10 @@ use flektor_contracts::ports::{
     ArtifactStorePort, AssetResolverPort, BlobStorePort, ConfigProvider, RuntimeProfilePort,
     SchemaResolverPort, SecretRef,
 };
+#[cfg(feature = "audit")]
+use flektor_host::HostArchive;
+#[cfg(feature = "audit")]
+use flektor_host::business_audit::BusinessAudit;
 use flektor_host::host::AdapterBundle;
 use flektor_host::objects_s3::{
     BlobUploadRelay, PostgresAssetRegistry, PostgresCatalogStore, PostgresConfigProvider,
@@ -71,6 +75,7 @@ impl S3Composition {
                 STALE_UPLOAD_AGE,
                 RELAY_BATCH,
             )?);
+            adapters = Self::compose_archive(adapters, storage, &artifacts, context)?;
             let artifacts: Arc<dyn ArtifactStorePort> = Arc::new(artifacts);
             adapters = adapters.port("artifact_store", artifacts);
         }
@@ -94,6 +99,46 @@ impl S3Composition {
         let maintenance = S3MaintenanceResource::new(client, uploads, cleanup);
         maintenance.verify().await?;
         Ok(adapters.resource(Arc::new(maintenance)))
+    }
+
+    /// The `retention` module and the business audit make the artifacts an execution archive.
+    #[cfg(feature = "audit")]
+    fn compose_archive(
+        adapters: AdapterBundle,
+        storage: &PostgresStorage,
+        artifacts: &S3ArtifactStore,
+        context: &SectionContext<'_>,
+    ) -> Result<AdapterBundle, CoreError> {
+        if !storage
+            .options()
+            .modules()
+            .contains(PostgresModule::Retention)
+        {
+            return Ok(adapters);
+        }
+        let Some(audit) = adapters
+            .configured_business_audit()
+            .map(BusinessAudit::store)
+        else {
+            return Ok(adapters);
+        };
+        HostArchive::compose(
+            adapters,
+            storage.clone(),
+            artifacts.clone(),
+            audit,
+            context.retention.clone(),
+        )
+    }
+
+    #[cfg(not(feature = "audit"))]
+    fn compose_archive(
+        adapters: AdapterBundle,
+        _storage: &PostgresStorage,
+        _artifacts: &S3ArtifactStore,
+        _context: &SectionContext<'_>,
+    ) -> Result<AdapterBundle, CoreError> {
+        Ok(adapters)
     }
 
     fn require_artifacts_module(storage: &PostgresStorage) -> Result<(), CoreError> {

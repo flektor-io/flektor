@@ -28,6 +28,8 @@ use crate::engine_core::host::builder::HostBuilder;
 use crate::engine_core::host::observability::ObservabilityBundle;
 use crate::engine_core::host::persistence::PersistenceBundle;
 use crate::engine_core::host::queue::QueueBundle;
+#[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+use crate::host_archive::HostArchive;
 #[cfg(feature = "ingress-http")]
 use crate::ingress_http::HttpIngressSettings;
 #[cfg(feature = "postgres")]
@@ -154,6 +156,8 @@ pub struct AdapterBundle {
     postgres_storage: Option<PostgresStorage>,
     #[cfg(feature = "audit")]
     business_audit: Option<BusinessAudit>,
+    #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+    pub(super) archive: Option<HostArchive>,
     #[cfg(feature = "ingress-http")]
     pub(super) http_ingress: Option<HttpIngressSettings>,
 }
@@ -361,6 +365,20 @@ impl AdapterBundle {
     #[cfg(feature = "audit")]
     pub fn configured_business_audit(&self) -> Option<&BusinessAudit> {
         self.business_audit.as_ref()
+    }
+
+    /// Records the execution archive of the Host.
+    #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+    #[doc(hidden)]
+    pub fn archive(mut self, archive: HostArchive) -> Self {
+        self.archive = Some(archive);
+        self
+    }
+
+    /// Returns the execution archive, when the Host composed it.
+    #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+    pub fn configured_archive(&self) -> Option<&HostArchive> {
+        self.archive.as_ref()
     }
 
     /// Adds a connector package to the Host composition.

@@ -40,6 +40,7 @@ use std::sync::Arc;
 
 use crate::host::HostVisibilityOptions;
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::domain::state::RetentionPolicy;
 use flektor_contracts::ports::CircuitBreakerDecisionStore;
 use flektor_host::host::AdapterBundle;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
@@ -67,6 +68,8 @@ pub(crate) struct SectionContext<'a> {
     pub(crate) decisions: Option<Arc<dyn CircuitBreakerDecisionStore>>,
     /// The topic of the Kafka job queue, when the options select it.
     pub(crate) jobs_topic: Option<&'a str>,
+    /// The retention windows of the Host, with the settings of its execution archive.
+    pub(crate) retention: RetentionPolicy,
 }
 
 #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
@@ -147,6 +150,9 @@ impl HostAdapterSections {
         if let Some(job_queue) = &self.job_queue {
             adapters = job_queue.compose(adapters, context).await?;
         }
+        if let Some(business_audit) = &self.business_audit {
+            adapters = business_audit.compose(adapters, context.secrets.as_ref())?;
+        }
         if let Some(object_storage) = &self.object_storage {
             adapters = object_storage.compose(adapters, context).await?;
         }
@@ -155,9 +161,6 @@ impl HostAdapterSections {
             context,
         )
         .await?;
-        if let Some(business_audit) = &self.business_audit {
-            adapters = business_audit.compose(adapters, context.secrets.as_ref())?;
-        }
         if let Some(http_ingress) = &self.http_ingress {
             adapters = http_ingress.compose(adapters, context.secrets.as_ref())?;
         }
@@ -216,6 +219,7 @@ mod tests {
                 storage: None,
                 quarantine: false,
                 jobs_topic: None,
+                retention: Default::default(),
                 decisions: None,
             };
 

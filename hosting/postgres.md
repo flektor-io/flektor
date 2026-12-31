@@ -68,7 +68,7 @@ Data that only a newer binary understands makes the file breaking too.
 | `promises` | Promises, compositions, callbacks, and awakeable tokens. **Connected** | None |
 | `artifacts` | Blob references, object catalog, and S3 records | None |
 | `visibility` | Search index. **Connected** | None |
-| `retention` | Policies, archives, and holds | None |
+| `retention` | Policies, archives, and holds. **Connected** | None |
 | `batch` | Batch recovery previews and ledger. **Connected** | `visibility`, `retention` |
 | `deployments` | Worker builds, placement, and rollouts | `cluster` |
 | `schedules` | Recurring workflows and the audit of their changes. **Connected** | None |
@@ -86,6 +86,10 @@ Data that only a newer binary understands makes the file breaking too.
   the admin service. Both need a tenant selector and the `ingress.reprocess` permission. Without the
   module they return an error that names the `quarantine module`. The CLI commands are
   `flektorctl host ingress list-quarantined` and `reprocess-quarantined`.
+- `retention` gives the [execution
+  archive](../docs/features/21-configuration-and-deployment.md#execution-archive) its retention
+  policies, holds, and purge. It needs S3 artifacts and business audit; without them it only creates
+  its tables.
 - `visibility` composes the execution search port and its indexer when the `visibility` section of the Host options is
   set: a `cursorKey` secret of 64 hexadecimal characters and the `scopes` to index. The SDK search
   and count operations then work for those scopes. Only executions that change after a scope is
