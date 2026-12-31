@@ -50,11 +50,12 @@ class ContractBundleTests(unittest.TestCase):
         # Assert
         self.assertEqual(generated, self.bundle)
 
-    def test_first_release_accepts_the_previous_package_inventory_digest(self) -> None:
+    def test_bundle_accepts_the_earlier_digests_that_stay_supported(self) -> None:
         # Arrange / Act
         compatible = self.bundle["compatibleWith"]
         expected = [
-            "sha256:4920ce31cf1cd4b2b219c356b189dcd303a0702a782c8df1b702727d1d0d0d0b"
+            "sha256:4920ce31cf1cd4b2b219c356b189dcd303a0702a782c8df1b702727d1d0d0d0b",
+            "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4",
         ]
 
         # Assert
@@ -62,10 +63,9 @@ class ContractBundleTests(unittest.TestCase):
         self.assertEqual(self.baseline["compatibleWith"], compatible)
         rendered = generate_contract_bundle.rendered_rust(self.bundle)
         self.assertIn("COMPATIBLE_CONTRACT_DIGESTS", rendered)
+        lines = "".join(f"    {json.dumps(value)},\n" for value in expected)
         self.assertIn(
-            "pub const COMPATIBLE_CONTRACT_DIGESTS: &[&str] =\n"
-            f'    &[{json.dumps(expected[0])}];',
-            rendered,
+            f"pub const COMPATIBLE_CONTRACT_DIGESTS: &[&str] = &[\n{lines}];", rendered
         )
 
     def test_compatible_contract_digests_must_be_sha256_values(self) -> None:

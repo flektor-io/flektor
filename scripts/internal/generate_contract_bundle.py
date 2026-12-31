@@ -1653,13 +1653,15 @@ def rendered_rust(bundle: dict[str, Any]) -> str:
         if not catalog
         else "pub const FEATURE_DECISION_CATALOG: &[(&str, &str)] = &[\n" + catalog + "];\n"
     )
-    rendered_compatible_digests = (
-        "pub const COMPATIBLE_CONTRACT_DIGESTS: &[&str] = &[];\n"
-        if not compatible_digests
-        else "pub const COMPATIBLE_CONTRACT_DIGESTS: &[&str] =\n    &["
-        + compatible_digests
-        + "];\n"
-    )
+    # Keep the layout that rustfmt produces for each list length.
+    declaration = "pub const COMPATIBLE_CONTRACT_DIGESTS: &[&str] ="
+    if not bundle["compatibleWith"]:
+        rendered_compatible_digests = f"{declaration} &[];\n"
+    elif len(bundle["compatibleWith"]) == 1:
+        rendered_compatible_digests = f"{declaration}\n    &[{compatible_digests}];\n"
+    else:
+        lines = "".join(f"    {json.dumps(value)},\n" for value in bundle["compatibleWith"])
+        rendered_compatible_digests = f"{declaration} &[\n{lines}];\n"
     return (
         "#[doc(hidden)]\n"
         f"pub const CONTRACT_VERSION: &str = {json.dumps(bundle['contractVersion'])};\n"
