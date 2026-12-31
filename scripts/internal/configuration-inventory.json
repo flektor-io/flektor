@@ -10376,6 +10376,45 @@
       "owner": "hosting/src/remote_definition.rs"
     },
     {
+      "id": "hosting/src/secrets/composite.rs::constant:PERIOD:0",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "PERIOD",
+      "value": "Duration::from_secs(30)",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes how often the Host refreshes prepared file and vault secret references.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
+    },
+    {
+      "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "Duration::from_secs",
+      "value": "30",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes the secret refresh period unit at seconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
+    },
+    {
+      "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "Duration::from_secs",
+      "value": "1",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: keeps a caller-provided secret refresh period at one second or more.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
+    },
+    {
       "id": "hosting/src/storage_postgres_implementation/definition_cache.rs::constant:PARSED_DEFINITION_CACHE_CAPACITY:0",
       "path": "hosting/src/storage_postgres_implementation/definition_cache.rs",
       "name": "PARSED_DEFINITION_CACHE_CAPACITY",
