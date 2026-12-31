@@ -13,7 +13,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use metrics::counter;
 use reqwest::{
     Client, Method, Response, StatusCode,
-    header::{CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER},
+    header::{CONTENT_TYPE, HeaderMap, HeaderValue, RANGE, RETRY_AFTER},
     redirect::Policy,
 };
 use sha2::{Digest, Sha256};
@@ -102,6 +102,7 @@ struct S3Request<'a> {
     content_type: Option<&'a str>,
     not_found_is_success: bool,
     encrypt_object: bool,
+    range: Option<String>,
 }
 
 impl S3Options {
@@ -250,6 +251,7 @@ impl S3Client {
                     content_type: Some(content_type),
                     not_found_is_success: false,
                     encrypt_object: true,
+                    range: None,
                 },
             )
             .await?;
@@ -276,6 +278,7 @@ impl S3Client {
                     content_type: None,
                     not_found_is_success: false,
                     encrypt_object: false,
+                    range: None,
                 },
             )
             .await?;
@@ -321,6 +324,7 @@ impl S3Client {
                     content_type: None,
                     not_found_is_success: false,
                     encrypt_object: false,
+                    range: None,
                 },
             )
             .await?;
@@ -363,6 +367,44 @@ impl S3Client {
         )))
     }
 
+    /// Reads `byte_count` bytes from `offset`. The store has to honor the range.
+    pub async fn get_object_range(
+        &self,
+        context: &NodeContext,
+        key: &str,
+        offset: u64,
+        byte_count: u64,
+    ) -> Result<Vec<u8>, CoreError> {
+        let last = byte_count
+            .checked_sub(1)
+            .and_then(|length| offset.checked_add(length))
+            .ok_or_else(S3Options::invalid_options)?;
+        let response = self
+            .execute(
+                context,
+                S3Request {
+                    method: Method::GET,
+                    key,
+                    query: &[],
+                    payload: Bytes::new(),
+                    content_type: None,
+                    not_found_is_success: false,
+                    encrypt_object: false,
+                    range: Some(format!("bytes={offset}-{last}")),
+                },
+            )
+            .await?;
+        if response.status() != StatusCode::PARTIAL_CONTENT {
+            return Err(Self::request_error());
+        }
+        let expected = usize::try_from(byte_count).map_err(|_| S3Options::invalid_options())?;
+        let body = Self::read_limited_body(response, expected, context).await?;
+        if body.len() != expected {
+            return Err(Self::request_error());
+        }
+        Ok(body)
+    }
+
     pub async fn delete_object(&self, context: &NodeContext, key: &str) -> Result<(), CoreError> {
         let response = self
             .execute(
@@ -375,6 +417,7 @@ impl S3Client {
                     content_type: None,
                     not_found_is_success: true,
                     encrypt_object: false,
+                    range: None,
                 },
             )
             .await?;
@@ -397,6 +440,7 @@ impl S3Client {
                     content_type: None,
                     not_found_is_success: true,
                     encrypt_object: false,
+                    range: None,
                 },
             )
             .await?;
@@ -425,6 +469,7 @@ impl S3Client {
                     content_type: Some(content_type),
                     not_found_is_success: false,
                     encrypt_object: true,
+                    range: None,
                 },
             )
             .await?;
@@ -471,6 +516,7 @@ impl S3Client {
                     content_type: None,
                     not_found_is_success: false,
                     encrypt_object: false,
+                    range: None,
                 },
             )
             .await?;
@@ -528,6 +574,7 @@ impl S3Client {
                     content_type: Some("application/xml"),
                     not_found_is_success: false,
                     encrypt_object: false,
+                    range: None,
                 },
             )
             .await?;
@@ -559,6 +606,7 @@ impl S3Client {
                     content_type: None,
                     not_found_is_success: true,
                     encrypt_object: false,
+                    range: None,
                 },
             )
             .await?;
@@ -605,6 +653,7 @@ impl S3Client {
                     content_type: None,
                     not_found_is_success: false,
                     encrypt_object: false,
+                    range: None,
                 },
             )
             .await?;
@@ -814,6 +863,7 @@ impl S3Client {
             content_type,
             not_found_is_success,
             encrypt_object,
+            range,
         } = request;
         let url = self.object_url(key, query)?;
         let operation_timeout = self.request_timeout(context)?;
@@ -835,6 +885,9 @@ impl S3Client {
                 .headers(headers);
             if let Some(content_type) = content_type {
                 request = request.header(CONTENT_TYPE, content_type);
+            }
+            if let Some(range) = &range {
+                request = request.header(RANGE, range);
             }
             let request_timeout = operation_timeout.saturating_sub(started.elapsed());
             if request_timeout.is_zero() {

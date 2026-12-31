@@ -157,6 +157,7 @@ mod protobuf_integer {
 
 #[cfg(feature = "protocol")]
 mod admin;
+mod artifacts;
 #[cfg(feature = "runtime")]
 mod builder;
 #[cfg(feature = "protocol")]
@@ -194,14 +195,15 @@ pub use admin::{
     DeploymentBuildPage, HostAdminClient, HostAdminClientOptions, TenantUsageSnapshot, WorkerPage,
     WorkerSummary, WorkflowVersionPage, WorkflowVersionStatus, WorkflowVersionSummary,
 };
+#[cfg(feature = "protocol")]
+#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
+pub use artifacts::Artifacts;
 #[cfg(feature = "runtime")]
 #[cfg_attr(docsrs, doc(cfg(feature = "runtime")))]
 pub use builder::{FlektorBuilder, Isolation, SessionTransport};
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use execution_status::ExecutionStatus;
-#[cfg(feature = "protocol")]
-#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use families::{
     Activations, BatchOperations, Diagnostics, Events, Executions, Plugins, PromiseOperations,
     Workflows,
