@@ -5151,6 +5151,105 @@
         "rust",
         "method",
         "",
+        "pub fn flektor_sdk::host::HostAuditProducerOptions::clone(&self) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.2324a0ca3c83781f"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditProducerOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.ae64be4b2a3c154e"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditProducerOptions::eq(&self, &Self) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.4802b2ecd6659ae4"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditProducerOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.6e5be309387da47b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditProducerOptions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.bec7c4b31c852df4"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditQueryOptions::clone(&self) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.1c2566a8f5f50857"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditQueryOptions::default() -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.ad9878ccaacf4acc"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditQueryOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.3991874265d04f2c"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditQueryOptions::eq(&self, &Self) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.d82cbf5a1b2954b0"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditQueryOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.efd68a087f49560d"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditQueryOptions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.6035bfa15864445f"
+      ],
+      [
+        "rust",
+        "method",
+        "",
         "pub fn flektor_sdk::host::HostComposition::profile(flektor_sdk::host::HostProfile, flektor_sdk::host::ProfileAdapters) -> core::result::Result<Self, flektor_sdk::client::FlektorError>",
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.host",
@@ -5623,6 +5722,15 @@
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.host",
         "surface.rust.api.366e37917f93c2f8"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::native::HostServer::with_business_audit(self, flektor_host::business_audit::BusinessAudit) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.4e3be3cb51f45af1"
       ],
       [
         "rust",
@@ -9421,6 +9529,24 @@
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.host",
         "surface.rust.api.111e4cb6608a55e8"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::host::HostAuditProducerOptions",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.62196cc5c7a6238e"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::host::HostAuditQueryOptions",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.bf26fbc4dbe8b93d"
       ],
       [
         "rust",

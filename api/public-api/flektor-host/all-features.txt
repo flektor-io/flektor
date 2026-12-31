@@ -46,6 +46,105 @@ pub fn flektor_host::admin::TenantSecretAllowlistControlPort::remove_organizatio
 impl flektor_host::admin::TenantSecretAllowlistControlPort for flektor_host::secrets::env::EnvSecretHandles
 pub fn flektor_host::secrets::env::EnvSecretHandles::is_configured(&self, &str) -> core::result::Result<bool, flektor_contracts::domain::error::core::CoreError>
 pub fn flektor_host::secrets::env::EnvSecretHandles::remove_organization(&self, &str) -> core::result::Result<bool, flektor_contracts::domain::error::core::CoreError>
+pub mod flektor_host::business_audit
+pub use flektor_host::business_audit::AuditExternalPrincipal
+pub use flektor_host::business_audit::AuditExternalQueryAuthenticatorPort
+pub use flektor_host::business_audit::AuditExternalQueryError
+pub struct flektor_host::business_audit::AuditAppendCapability
+impl flektor_host::business_audit::AuditAppendCapability
+pub fn flektor_host::business_audit::AuditAppendCapability::binding(self) -> core::result::Result<flektor_host::CapabilityBinding, flektor_plugin_sdk::api::neutral::invocation::OperatorError>
+pub fn flektor_host::business_audit::AuditAppendCapability::new(alloc::rcs::arc::Arc<dyn flektor_contracts::ports::audit::AuditStorePort>, impl core::convert::Into<alloc::string::String>, flektor_contracts::ports::audit::AuditAttributesSchema) -> core::result::Result<Self, flektor_contracts::ports::audit::AuditError>
+pub fn flektor_host::business_audit::AuditAppendCapability::requirement(&self) -> flektor_plugin_sdk::api::neutral::capability::CapabilityRequirement
+impl flektor_plugin_sdk::api::neutral::invocation::CapabilityInvoker for flektor_host::business_audit::AuditAppendCapability
+pub fn flektor_host::business_audit::AuditAppendCapability::invoke<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str, serde_json::value::Value) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<serde_json::value::Value, flektor_plugin_sdk::api::neutral::invocation::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::business_audit::AuditAppendCapability::invoke_with_context<'life0, 'async_trait>(&'life0 self, flektor_plugin_sdk::api::neutral::capability::CapabilityInvocationRequest) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<serde_json::value::Value, flektor_plugin_sdk::api::neutral::invocation::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::business_audit::AuditAppendCapability::max_in_flight(&self, &str) -> core::option::Option<usize>
+impl core::marker::Freeze for flektor_host::business_audit::AuditAppendCapability
+impl core::marker::Send for flektor_host::business_audit::AuditAppendCapability
+impl core::marker::Sync for flektor_host::business_audit::AuditAppendCapability
+impl core::marker::Unpin for flektor_host::business_audit::AuditAppendCapability
+impl core::marker::UnsafeUnpin for flektor_host::business_audit::AuditAppendCapability
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::business_audit::AuditAppendCapability
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::business_audit::AuditAppendCapability
+pub struct flektor_host::business_audit::AuditExternalQueryService
+impl flektor_host::business_audit::AuditExternalQueryService
+pub async fn flektor_host::business_audit::AuditExternalQueryService::authenticate(&self, &str) -> core::result::Result<flektor_contracts::ports::audit::AuditExternalPrincipal, flektor_contracts::ports::audit::AuditExternalQueryError>
+pub fn flektor_host::business_audit::AuditExternalQueryService::new(alloc::rcs::arc::Arc<dyn flektor_contracts::ports::audit::AuditStorePort>, alloc::rcs::arc::Arc<dyn flektor_contracts::ports::audit::AuditExternalQueryAuthenticatorPort>, alloc::rcs::arc::Arc<dyn flektor_contracts::ports::audit::AuditReadAuthorizationPort>) -> Self
+pub async fn flektor_host::business_audit::AuditExternalQueryService::query(&self, &str, flektor_contracts::ports::audit::AuditQuery) -> core::result::Result<flektor_contracts::ports::audit::AuditEventPage, flektor_contracts::ports::audit::AuditExternalQueryError>
+impl flektor_contracts::ports::audit::AuditExternalQueryServicePort for flektor_host::business_audit::AuditExternalQueryService
+pub fn flektor_host::business_audit::AuditExternalQueryService::authenticate<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::audit::AuditExternalPrincipal, flektor_contracts::ports::audit::AuditExternalQueryError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::business_audit::AuditExternalQueryService::query_authenticated<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::audit::AuditExternalPrincipal, flektor_contracts::ports::audit::AuditQuery) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::audit::AuditEventPage, flektor_contracts::ports::audit::AuditExternalQueryError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+impl core::marker::Freeze for flektor_host::business_audit::AuditExternalQueryService
+impl core::marker::Send for flektor_host::business_audit::AuditExternalQueryService
+impl core::marker::Sync for flektor_host::business_audit::AuditExternalQueryService
+impl core::marker::Unpin for flektor_host::business_audit::AuditExternalQueryService
+impl core::marker::UnsafeUnpin for flektor_host::business_audit::AuditExternalQueryService
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::business_audit::AuditExternalQueryService
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::business_audit::AuditExternalQueryService
+pub struct flektor_host::business_audit::AuditGrantAuthorization
+impl flektor_host::business_audit::AuditGrantAuthorization
+pub fn flektor_host::business_audit::AuditGrantAuthorization::grant(&self, &str, &str, &[flektor_contracts::ports::authorization::ScopeGrant])
+pub fn flektor_host::business_audit::AuditGrantAuthorization::readable_scope(&self, &str) -> core::option::Option<flektor_contracts::domain::context::scope::ProductScope>
+impl core::default::Default for flektor_host::business_audit::AuditGrantAuthorization
+pub fn flektor_host::business_audit::AuditGrantAuthorization::default() -> Self
+impl flektor_contracts::ports::audit::AuditReadAuthorizationPort for flektor_host::business_audit::AuditGrantAuthorization
+pub fn flektor_host::business_audit::AuditGrantAuthorization::authorize<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::audit::AuditActor, &'life2 str, &'life3 flektor_contracts::ports::audit::AuditQueryFilter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, flektor_contracts::ports::audit::AuditError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+impl !core::marker::Freeze for flektor_host::business_audit::AuditGrantAuthorization
+impl core::marker::Send for flektor_host::business_audit::AuditGrantAuthorization
+impl core::marker::Sync for flektor_host::business_audit::AuditGrantAuthorization
+impl core::marker::Unpin for flektor_host::business_audit::AuditGrantAuthorization
+impl core::marker::UnsafeUnpin for flektor_host::business_audit::AuditGrantAuthorization
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::business_audit::AuditGrantAuthorization
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::business_audit::AuditGrantAuthorization
+pub struct flektor_host::business_audit::AuditProducerRouter
+impl flektor_host::business_audit::AuditProducerRouter
+pub fn flektor_host::business_audit::AuditProducerRouter::bind(alloc::vec::Vec<(alloc::string::String, flektor_host::business_audit::AuditAppendCapability)>) -> core::result::Result<(flektor_host::CapabilityBinding, alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_plugin_sdk::api::neutral::capability::CapabilityRequirement>), flektor_contracts::ports::audit::AuditError>
+impl flektor_plugin_sdk::api::neutral::invocation::CapabilityInvoker for flektor_host::business_audit::AuditProducerRouter
+pub fn flektor_host::business_audit::AuditProducerRouter::has_capability(&self, &str) -> bool
+pub fn flektor_host::business_audit::AuditProducerRouter::invoke<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str, serde_json::value::Value) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<serde_json::value::Value, flektor_plugin_sdk::api::neutral::invocation::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::business_audit::AuditProducerRouter::invoke_with_context<'life0, 'async_trait>(&'life0 self, flektor_plugin_sdk::api::neutral::capability::CapabilityInvocationRequest) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<serde_json::value::Value, flektor_plugin_sdk::api::neutral::invocation::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::business_audit::AuditProducerRouter::max_in_flight(&self, &str) -> core::option::Option<usize>
+impl core::marker::Freeze for flektor_host::business_audit::AuditProducerRouter
+impl core::marker::Send for flektor_host::business_audit::AuditProducerRouter
+impl core::marker::Sync for flektor_host::business_audit::AuditProducerRouter
+impl core::marker::Unpin for flektor_host::business_audit::AuditProducerRouter
+impl core::marker::UnsafeUnpin for flektor_host::business_audit::AuditProducerRouter
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::business_audit::AuditProducerRouter
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::business_audit::AuditProducerRouter
+pub struct flektor_host::business_audit::AuditQueryCapability
+impl flektor_host::business_audit::AuditQueryCapability
+pub fn flektor_host::business_audit::AuditQueryCapability::binding(self) -> core::result::Result<flektor_host::CapabilityBinding, flektor_plugin_sdk::api::neutral::invocation::OperatorError>
+pub fn flektor_host::business_audit::AuditQueryCapability::new(alloc::rcs::arc::Arc<dyn flektor_contracts::ports::audit::AuditStorePort>, alloc::rcs::arc::Arc<dyn flektor_contracts::ports::audit::AuditReadAuthorizationPort>) -> Self
+pub fn flektor_host::business_audit::AuditQueryCapability::requirement(&self) -> flektor_plugin_sdk::api::neutral::capability::CapabilityRequirement
+impl flektor_plugin_sdk::api::neutral::invocation::CapabilityInvoker for flektor_host::business_audit::AuditQueryCapability
+pub fn flektor_host::business_audit::AuditQueryCapability::invoke<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str, serde_json::value::Value) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<serde_json::value::Value, flektor_plugin_sdk::api::neutral::invocation::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::business_audit::AuditQueryCapability::invoke_with_context<'life0, 'async_trait>(&'life0 self, flektor_plugin_sdk::api::neutral::capability::CapabilityInvocationRequest) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<serde_json::value::Value, flektor_plugin_sdk::api::neutral::invocation::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::business_audit::AuditQueryCapability::max_in_flight(&self, &str) -> core::option::Option<usize>
+impl core::marker::Freeze for flektor_host::business_audit::AuditQueryCapability
+impl core::marker::Send for flektor_host::business_audit::AuditQueryCapability
+impl core::marker::Sync for flektor_host::business_audit::AuditQueryCapability
+impl core::marker::Unpin for flektor_host::business_audit::AuditQueryCapability
+impl core::marker::UnsafeUnpin for flektor_host::business_audit::AuditQueryCapability
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::business_audit::AuditQueryCapability
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::business_audit::AuditQueryCapability
+pub struct flektor_host::business_audit::BusinessAudit
+impl flektor_host::business_audit::BusinessAudit
+pub fn flektor_host::business_audit::BusinessAudit::authorization(&self) -> alloc::rcs::arc::Arc<flektor_host::business_audit::AuditGrantAuthorization>
+pub fn flektor_host::business_audit::BusinessAudit::compose(flektor_host::host::AdapterBundle, alloc::rcs::arc::Arc<dyn flektor_contracts::ports::audit::AuditStorePort>, impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, serde_json::value::Value)>, bool) -> core::result::Result<flektor_host::host::AdapterBundle, flektor_contracts::ports::audit::AuditError>
+pub fn flektor_host::business_audit::BusinessAudit::query_enabled(&self) -> bool
+pub fn flektor_host::business_audit::BusinessAudit::store(&self) -> alloc::rcs::arc::Arc<dyn flektor_contracts::ports::audit::AuditStorePort>
+impl core::clone::Clone for flektor_host::business_audit::BusinessAudit
+pub fn flektor_host::business_audit::BusinessAudit::clone(&self) -> Self
+impl core::marker::Freeze for flektor_host::business_audit::BusinessAudit
+impl core::marker::Send for flektor_host::business_audit::BusinessAudit
+impl core::marker::Sync for flektor_host::business_audit::BusinessAudit
+impl core::marker::Unpin for flektor_host::business_audit::BusinessAudit
+impl core::marker::UnsafeUnpin for flektor_host::business_audit::BusinessAudit
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::business_audit::BusinessAudit
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::business_audit::BusinessAudit
+pub const flektor_host::business_audit::AUDIT_APPEND_OPERATOR: &str
+pub const flektor_host::business_audit::AUDIT_QUERY_OPERATOR: &str
+pub fn flektor_host::business_audit::audit_package(alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_plugin_sdk::api::neutral::capability::CapabilityRequirement>, flektor_plugin_sdk::api::neutral::capability::CapabilityRequirement) -> core::result::Result<flektor_plugin_sdk::api::neutral::StaticConnectorPackage, flektor_plugin_sdk::api::neutral::ConnectorError>
 pub mod flektor_host::code
 pub use flektor_host::code::DefinitionDigest
 pub use flektor_host::code::WorkflowRef
@@ -2640,6 +2739,8 @@ pub mod flektor_host::host::builder
 pub use flektor_host::host::builder::RemotePortBridgeConfig
 pub struct flektor_host::host::builder::AdapterBundle
 impl flektor_host::host::AdapterBundle
+pub fn flektor_host::host::AdapterBundle::capability(self, flektor_host::CapabilityBinding) -> Self
+pub fn flektor_host::host::AdapterBundle::configured_business_audit(&self) -> core::option::Option<&flektor_host::business_audit::BusinessAudit>
 pub fn flektor_host::host::AdapterBundle::connector_package(self, alloc::boxed::Box<dyn flektor_plugin_sdk::api::neutral::package::ConnectorPackage>) -> Self
 pub fn flektor_host::host::AdapterBundle::execution_audit(self, alloc::sync::Arc<dyn flektor_contracts::ports::execution_audit::ExecutionAuditPort>) -> Self
 pub fn flektor_host::host::AdapterBundle::new() -> Self
@@ -3852,6 +3953,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::host::WorkflowSou
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::host::WorkflowSource
 pub struct flektor_host::host::AdapterBundle
 impl flektor_host::host::AdapterBundle
+pub fn flektor_host::host::AdapterBundle::capability(self, flektor_host::CapabilityBinding) -> Self
+pub fn flektor_host::host::AdapterBundle::configured_business_audit(&self) -> core::option::Option<&flektor_host::business_audit::BusinessAudit>
 pub fn flektor_host::host::AdapterBundle::connector_package(self, alloc::boxed::Box<dyn flektor_plugin_sdk::api::neutral::package::ConnectorPackage>) -> Self
 pub fn flektor_host::host::AdapterBundle::execution_audit(self, alloc::sync::Arc<dyn flektor_contracts::ports::execution_audit::ExecutionAuditPort>) -> Self
 pub fn flektor_host::host::AdapterBundle::new() -> Self
@@ -14296,6 +14399,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresBase
 #[non_exhaustive] pub enum flektor_host::storage_postgres_implementation::PostgresModule
 pub flektor_host::storage_postgres_implementation::PostgresModule::Artifacts
+pub flektor_host::storage_postgres_implementation::PostgresModule::Audit
 pub flektor_host::storage_postgres_implementation::PostgresModule::Batch
 pub flektor_host::storage_postgres_implementation::PostgresModule::Cluster
 pub flektor_host::storage_postgres_implementation::PostgresModule::Core
@@ -14595,6 +14699,20 @@ impl core::marker::Unpin for flektor_host::storage_postgres_implementation::Post
 impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::PostgresArchiveStore
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::PostgresArchiveStore
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresArchiveStore
+pub struct flektor_host::storage_postgres_implementation::PostgresAuditStore
+impl flektor_host::storage_postgres_implementation::PostgresAuditStore
+pub fn flektor_host::storage_postgres_implementation::PostgresAuditStore::new(flektor_host::storage_postgres_implementation::PostgresStorage, impl core::convert::AsRef<[u8]>) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
+impl flektor_contracts::ports::audit::AuditStorePort for flektor_host::storage_postgres_implementation::PostgresAuditStore
+pub fn flektor_host::storage_postgres_implementation::PostgresAuditStore::append<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::audit::AuditAppendContext, flektor_contracts::ports::audit::AuditEventInput) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::audit::AuditReceipt, flektor_contracts::ports::audit::AuditError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::storage_postgres_implementation::PostgresAuditStore::durability(&self) -> flektor_contracts::ports::audit::AuditDurability
+pub fn flektor_host::storage_postgres_implementation::PostgresAuditStore::query<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str, flektor_contracts::ports::audit::AuditQuery) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::audit::AuditEventPage, flektor_contracts::ports::audit::AuditError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+impl core::marker::Freeze for flektor_host::storage_postgres_implementation::PostgresAuditStore
+impl core::marker::Send for flektor_host::storage_postgres_implementation::PostgresAuditStore
+impl core::marker::Sync for flektor_host::storage_postgres_implementation::PostgresAuditStore
+impl core::marker::Unpin for flektor_host::storage_postgres_implementation::PostgresAuditStore
+impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::PostgresAuditStore
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::PostgresAuditStore
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresAuditStore
 pub struct flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore
 impl flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore
 pub fn flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
