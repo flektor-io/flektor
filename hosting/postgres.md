@@ -86,7 +86,7 @@ Data that only a newer binary understands makes the file breaking too.
   the admin service. Both need a tenant selector and the `ingress.reprocess` permission. Without the
   module they return an error that names the `quarantine module`. The CLI commands are
   `flektorctl host ingress list-quarantined` and `reprocess-quarantined`.
-- `visibility` composes the execution search port and its indexer when `durability.visibility` is
+- `visibility` composes the execution search port and its indexer when the `visibility` section of the Host options is
   set: a `cursorKey` secret of 64 hexadecimal characters and the `scopes` to index. The SDK search
   and count operations then work for those scopes. Only executions that change after a scope is
   enabled are indexed, and removing a scope from the configuration does not disable it in the

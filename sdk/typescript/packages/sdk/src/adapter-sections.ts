@@ -7,6 +7,7 @@ import type {
   HostObjectStorageOptions,
   HostSchemaHostEventSource,
   HostSecretsOptions,
+  HostVisibilityOptions,
 } from './host-options-types.generated.js';
 
 /** The optional infrastructure sections of the Host options. */
@@ -18,11 +19,15 @@ export type HostAdapterSections = {
   readonly objectStorage?: HostObjectStorageOptions;
   readonly httpIngress?: HostHttpIngressOptions;
   readonly businessAudit?: HostBusinessAuditOptions;
+  readonly visibility?: HostVisibilityOptions;
 };
 
-/** The capability that the native runtime has to declare to serve each section. */
+/**
+ * The capability that the native runtime has to declare to serve each section. A section of the
+ * PostgreSQL storage needs none, because every service runtime has that storage.
+ */
 const SECTION_CAPABILITIES: Readonly<
-  Record<keyof HostAdapterSections, string>
+  Record<keyof HostAdapterSections, string | undefined>
 > = {
   secrets: 'adapter-vault',
   coordination: 'adapter-redis',
@@ -31,6 +36,7 @@ const SECTION_CAPABILITIES: Readonly<
   objectStorage: 'adapter-s3',
   httpIngress: 'adapter-http-ingress',
   businessAudit: 'adapter-audit',
+  visibility: undefined,
 };
 
 const SECTION_NAMES = Object.keys(
@@ -62,7 +68,7 @@ export function requireAdapterCapabilities(
   ) as (keyof HostAdapterSections)[];
   for (const section of sections) {
     const capability = SECTION_CAPABILITIES[section];
-    if (!capabilities.includes(capability))
+    if (capability !== undefined && !capabilities.includes(capability))
       throw new FlektorError(
         'CAPABILITY_UNAVAILABLE',
         `the packaged Flektor runtime cannot serve ${section}; update @flektor-io/sdk and its runtime package to a release with ${capability}`,

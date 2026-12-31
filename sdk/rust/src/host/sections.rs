@@ -20,6 +20,7 @@ pub use job_queue::HostJobQueueOptions;
 pub use object_storage::HostObjectStorageOptions;
 pub use secrets::HostSecretsOptions;
 
+use crate::host::HostVisibilityOptions;
 use flektor_contracts::domain::error::CoreError;
 use flektor_host::host::AdapterBundle;
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,10 @@ pub struct HostAdapterSections {
     /// The append-only business audit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub business_audit: Option<HostBusinessAuditOptions>,
+    /// Execution search. It requires the `visibility` module of PostgreSQL durability; without
+    /// this section the module creates its tables and indexes nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<HostVisibilityOptions>,
 }
 
 impl HostAdapterSections {
@@ -62,6 +67,7 @@ impl HostAdapterSections {
             (self.object_storage.is_some(), "objectStorage"),
             (self.http_ingress.is_some(), "httpIngress"),
             (self.business_audit.is_some(), "businessAudit"),
+            (self.visibility.is_some(), "visibility"),
         ]
         .into_iter()
         .find_map(|(selected, name)| selected.then_some(name))

@@ -90,7 +90,6 @@ impl StorageBackendCommand {
                 base: args.base,
                 modules: args.modules,
                 promise_escrow_key: None,
-                visibility: None,
             },
         }
     }

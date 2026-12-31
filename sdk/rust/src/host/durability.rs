@@ -6,7 +6,6 @@ use std::ffi::OsString;
 use std::sync::Arc;
 
 use crate::host::HostDurabilityOptions;
-#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use crate::host::HostVisibilityOptions;
 #[cfg(feature = "postgres")]
 use crate::host::secret_resolution::{DefaultHostSecretResolver, HostSecretResolutionError};
@@ -48,6 +47,7 @@ pub async fn configured_durability_adapters(
     };
     configured_durability_adapters_with_secrets_directory(
         durability,
+        None,
         promises,
         secrets,
         secrets_directory.as_deref(),
@@ -57,6 +57,7 @@ pub async fn configured_durability_adapters(
 
 pub(crate) async fn configured_durability_adapters_with_secrets_directory(
     durability: &HostDurabilityOptions,
+    visibility: Option<&HostVisibilityOptions>,
     promises: &PromiseLimitsConfig,
     secrets: Option<&dyn SecretHandleResolver>,
     secrets_directory: Option<&OsStr>,
@@ -69,7 +70,6 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
             base,
             modules,
             promise_escrow_key,
-            visibility,
         } => {
             #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
             {

@@ -25927,6 +25927,9 @@
             "businessAudit": {
               "$ref": "#/$defs/hostBusinessAudit"
             },
+            "visibility": {
+              "$ref": "#/$defs/hostVisibility"
+            },
             "durability": {
               "$ref": "#/$defs/hostDurability"
             },
@@ -26388,10 +26391,6 @@
             "promiseEscrowKey": {
               "description": "Secret with 64 hexadecimal characters that encrypts awakeable tokens. The promises module requires it, and every Host of the database must use the same one.",
               "$ref": "#/$defs/secretRef"
-            },
-            "visibility": {
-              "description": "Execution search settings. The visibility module must be listed in modules. Without them the Host indexes nothing.",
-              "$ref": "#/$defs/hostVisibility"
             }
           },
           "allOf": [
@@ -26443,6 +26442,7 @@
           ]
         },
         "hostVisibility": {
+          "description": "Execution search. It requires the visibility module of PostgreSQL durability.",
           "type": "object",
           "additionalProperties": false,
           "required": [

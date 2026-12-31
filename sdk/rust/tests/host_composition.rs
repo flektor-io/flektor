@@ -47,7 +47,9 @@ use flektor_sdk::host::{
     HostDurabilityOptions, HostExecutionOptions, HostWorkerOptions, WorkflowExtension,
 };
 #[cfg(feature = "postgres")]
-use flektor_sdk::host::{HostStorage, HostStorageBase, HostStorageModule, HostVisibilityOptions};
+use flektor_sdk::host::{
+    HostAdapterSections, HostStorage, HostStorageBase, HostStorageModule, HostVisibilityOptions,
+};
 use flektor_sdk::plugins::api::{
     CAPABILITY_PROVIDER_FAILED, CapabilityInvoker, ConnectorPackage, ConnectorPackagePin,
     ConnectorProfile, EffectClass, EffectDeclaration, HTTP_REQUEST_CAPABILITY, Invocation,
@@ -371,7 +373,6 @@ async fn configured_postgres_host_migrates_and_recovers_interrupted_work() {
         base: None,
         modules: vec![HostStorageModule::Visibility],
         promise_escrow_key: None,
-        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -560,7 +561,7 @@ async fn wait_for_end(host: &Flektor, execution: &ExecutionRef) -> TestResult<Ex
 }
 
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-fn test_visibility() -> Result<Box<HostVisibilityOptions>, serde_json::Error> {
+fn test_visibility() -> Result<HostVisibilityOptions, serde_json::Error> {
     serde_json::from_value(json!({
         "cursorKey": {"type": "secret_ref", "ref": "visibility/test-cursor-key"},
         "scopes": [{"organization": "test-org", "namespace": "test-project", "environment": "test"}]
@@ -580,14 +581,19 @@ async fn a_postgres_host_with_the_visibility_module_searches_a_completed_executi
         base: None,
         modules: vec![HostStorageModule::Visibility],
         promise_escrow_key: None,
-        visibility: Some(test_visibility().expect("visibility options")),
     };
+    let mut sections = HostAdapterSections::default();
+    sections.visibility = Some(test_visibility().expect("visibility options"));
     let options = HostOptions::builder()
-        .storage(StorageOptions::default().with_durability(
-            durability.clone(),
-            HostWorkerOptions::default(),
-            HostExecutionOptions::default(),
-        ))
+        .storage(
+            StorageOptions::default()
+                .with_durability(
+                    durability.clone(),
+                    HostWorkerOptions::default(),
+                    HostExecutionOptions::default(),
+                )
+                .with_adapter_sections(sections),
+        )
         .build()
         .expect("valid Host durability options");
     HostStorage::migrate(&durability, Some(resolver.as_ref()))
@@ -618,7 +624,8 @@ async fn a_postgres_host_with_the_visibility_module_searches_a_completed_executi
         ..VisibilityFilter::default()
     };
     let mut matches = 0;
-    for _ in 0..5_000 {
+    // The Host limits the queries per minute, so the test polls slowly and only a few times.
+    for _ in 0..40 {
         let page = host
             .executions()
             .search(VisibilityQuery {
@@ -633,7 +640,7 @@ async fn a_postgres_host_with_the_visibility_module_searches_a_completed_executi
         if matches == 1 {
             break;
         }
-        yield_now().await;
+        sleep(Duration::from_millis(500)).await;
     }
 
     // Assert
@@ -659,7 +666,6 @@ async fn a_postgres_host_with_the_locks_module_acquires_a_fenced_lock() {
         base: None,
         modules: vec![HostStorageModule::Locks],
         promise_escrow_key: None,
-        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -716,7 +722,6 @@ async fn a_postgres_host_with_the_human_tasks_module_resumes_a_workflow_at_the_t
         base: None,
         modules: vec![HostStorageModule::HumanTasks],
         promise_escrow_key: None,
-        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -781,7 +786,6 @@ async fn a_minimal_postgres_host_resumes_state_retries_and_delays_after_a_restar
         base: Some(HostStorageBase::Minimal),
         modules: Vec::new(),
         promise_escrow_key: None,
-        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -897,7 +901,6 @@ async fn a_minimal_postgres_host_refuses_remote_workers_while_it_is_built() {
         base: Some(HostStorageBase::Minimal),
         modules: Vec::new(),
         promise_escrow_key: None,
-        visibility: None,
     };
     HostStorage::migrate(&durability, Some(resolver.as_ref()))
         .await
@@ -932,7 +935,6 @@ async fn postgres_host_options_return_capability_unavailable_without_feature() {
         base: None,
         modules: Vec::new(),
         promise_escrow_key: None,
-        visibility: None,
     };
 
     // Act
@@ -1378,7 +1380,6 @@ async fn a_postgres_host_stores_the_state_that_a_workflow_writes() {
         base: Some(HostStorageBase::Minimal),
         modules: Vec::new(),
         promise_escrow_key: None,
-        visibility: None,
     };
     HostStorage::migrate(&durability, Some(resolver.as_ref()))
         .await
@@ -1421,7 +1422,8 @@ impl ModuleHost {
         let promise_escrow_key = modules
             .contains(&HostStorageModule::Promises)
             .then(|| SecretRef::new("promises/test-escrow-key"));
-        let visibility = modules
+        let mut sections = HostAdapterSections::default();
+        sections.visibility = modules
             .contains(&HostStorageModule::Visibility)
             .then(test_visibility)
             .transpose()?;
@@ -1431,15 +1433,18 @@ impl ModuleHost {
             base: None,
             modules,
             promise_escrow_key,
-            visibility,
         };
         HostStorage::migrate(&durability, Some(resolver.as_ref())).await?;
         let options = HostOptions::builder()
-            .storage(StorageOptions::default().with_durability(
-                durability,
-                HostWorkerOptions::default(),
-                HostExecutionOptions::default(),
-            ))
+            .storage(
+                StorageOptions::default()
+                    .with_durability(
+                        durability,
+                        HostWorkerOptions::default(),
+                        HostExecutionOptions::default(),
+                    )
+                    .with_adapter_sections(sections),
+            )
             .build()?;
         Ok(Self { options, resolver })
     }
@@ -1740,7 +1745,6 @@ async fn a_typed_control_action_reaches_a_waiting_human_task() {
         base: None,
         modules: vec![HostStorageModule::HumanTasks],
         promise_escrow_key: None,
-        visibility: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(

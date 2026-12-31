@@ -5240,7 +5240,6 @@ pub flektor_sdk::host::HostDurabilityOptions::Postgres::connection: flektor_cont
 pub flektor_sdk::host::HostDurabilityOptions::Postgres::modules: alloc::vec::Vec<flektor_sdk::host::HostStorageModule>
 pub flektor_sdk::host::HostDurabilityOptions::Postgres::promise_escrow_key: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
 pub flektor_sdk::host::HostDurabilityOptions::Postgres::schema: core::option::Option<alloc::string::String>
-pub flektor_sdk::host::HostDurabilityOptions::Postgres::visibility: core::option::Option<alloc::boxed::Box<flektor_sdk::host::HostVisibilityOptions>>
 pub flektor_sdk::host::HostDurabilityOptions::Stateless
 impl flektor_sdk::host::HostDurabilityOptions
 pub fn flektor_sdk::host::HostDurabilityOptions::is_stateless(&self) -> bool
@@ -5859,6 +5858,7 @@ pub flektor_sdk::host::HostAdapterSections::http_ingress: core::option::Option<f
 pub flektor_sdk::host::HostAdapterSections::job_queue: core::option::Option<flektor_sdk::host::HostJobQueueOptions>
 pub flektor_sdk::host::HostAdapterSections::object_storage: core::option::Option<flektor_sdk::host::HostObjectStorageOptions>
 pub flektor_sdk::host::HostAdapterSections::secrets: core::option::Option<flektor_sdk::host::HostSecretsOptions>
+pub flektor_sdk::host::HostAdapterSections::visibility: core::option::Option<flektor_sdk::host::HostVisibilityOptions>
 impl core::clone::Clone for flektor_sdk::host::HostAdapterSections
 pub fn flektor_sdk::host::HostAdapterSections::clone(&self) -> flektor_sdk::host::HostAdapterSections
 impl core::cmp::Eq for flektor_sdk::host::HostAdapterSections

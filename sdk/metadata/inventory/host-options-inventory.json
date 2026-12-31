@@ -10,6 +10,7 @@
     "objectStorage",
     "httpIngress",
     "businessAudit",
+    "visibility",
     "runtime",
     "worker",
     "queue",
@@ -44,19 +45,7 @@
       "durability.modules[]",
       "durability.promiseEscrowKey",
       "durability.promiseEscrowKey.type",
-      "durability.promiseEscrowKey.ref",
-      "durability.visibility",
-      "durability.visibility.cursorKey",
-      "durability.visibility.cursorKey.type",
-      "durability.visibility.cursorKey.ref",
-      "durability.visibility.previousCursorKey",
-      "durability.visibility.previousCursorKey.type",
-      "durability.visibility.previousCursorKey.ref",
-      "durability.visibility.scopes",
-      "durability.visibility.scopes[]",
-      "durability.visibility.scopes[].organization",
-      "durability.visibility.scopes[].namespace",
-      "durability.visibility.scopes[].environment"
+      "durability.promiseEscrowKey.ref"
     ],
     "secrets": [
       "secrets",
@@ -85,6 +74,20 @@
     "businessAudit": [
       "businessAudit",
       "businessAudit.backend"
+    ],
+    "visibility": [
+      "visibility",
+      "visibility.cursorKey",
+      "visibility.cursorKey.type",
+      "visibility.cursorKey.ref",
+      "visibility.previousCursorKey",
+      "visibility.previousCursorKey.type",
+      "visibility.previousCursorKey.ref",
+      "visibility.scopes",
+      "visibility.scopes[]",
+      "visibility.scopes[].organization",
+      "visibility.scopes[].namespace",
+      "visibility.scopes[].environment"
     ],
     "runtime": [
       "runtime",
@@ -486,10 +489,10 @@
     ]
   },
   "registryKeys": [
+    "visibility.cursorKey.ref",
+    "visibility.previousCursorKey.ref",
     "durability.connection.ref",
     "durability.promiseEscrowKey.ref",
-    "durability.visibility.cursorKey.ref",
-    "durability.visibility.previousCursorKey.ref",
     "runtime.host.lanes[].limits.maxTimerMs",
     "runtime.host.lanes[].limits.retainedPayloadBytes",
     "runtime.host.limits.maxTimerMs",
@@ -582,19 +585,7 @@
         "durability.modules[]",
         "durability.promiseEscrowKey",
         "durability.promiseEscrowKey.type",
-        "durability.promiseEscrowKey.ref",
-        "durability.visibility",
-        "durability.visibility.cursorKey",
-        "durability.visibility.cursorKey.type",
-        "durability.visibility.cursorKey.ref",
-        "durability.visibility.previousCursorKey",
-        "durability.visibility.previousCursorKey.type",
-        "durability.visibility.previousCursorKey.ref",
-        "durability.visibility.scopes",
-        "durability.visibility.scopes[]",
-        "durability.visibility.scopes[].organization",
-        "durability.visibility.scopes[].namespace",
-        "durability.visibility.scopes[].environment"
+        "durability.promiseEscrowKey.ref"
       ],
       "secrets": [
         "secrets",
@@ -623,6 +614,20 @@
       "businessAudit": [
         "businessAudit",
         "businessAudit.backend"
+      ],
+      "visibility": [
+        "visibility",
+        "visibility.cursorKey",
+        "visibility.cursorKey.type",
+        "visibility.cursorKey.ref",
+        "visibility.previousCursorKey",
+        "visibility.previousCursorKey.type",
+        "visibility.previousCursorKey.ref",
+        "visibility.scopes",
+        "visibility.scopes[]",
+        "visibility.scopes[].organization",
+        "visibility.scopes[].namespace",
+        "visibility.scopes[].environment"
       ],
       "runtime": [
         "runtime",
