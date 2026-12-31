@@ -197,8 +197,9 @@ doctest = false
 [lints]
 workspace = true
 # Generated gRPC code in OUT_DIR uses tonic-prost; cargo-machete does not scan build outputs.
+# `rdkafka-sys` and `sasl2-sys` are declared only to select how the Kafka libraries are built.
 [package.metadata.cargo-machete]
-ignored = ["tonic-prost"]
+ignored = ["rdkafka-sys", "sasl2-sys", "tonic-prost"]
 
 [dependencies]
 async-trait = { workspace = true, optional = true }
