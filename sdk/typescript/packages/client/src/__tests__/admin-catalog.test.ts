@@ -31,7 +31,7 @@ describe('Host Admin catalog', () => {
         (operation) => operation.name === 'host.deployment.build.set_state',
       ),
     ).toBe(true);
-    expect(HOST_ADMIN_OPERATIONS).toHaveLength(34);
+    expect(HOST_ADMIN_OPERATIONS).toHaveLength(35);
   });
 
   test('exports the fixed roles and permission mapping from the client entry point', () => {

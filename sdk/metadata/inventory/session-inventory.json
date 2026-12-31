@@ -36894,6 +36894,24 @@
         "typescript",
         "method",
         "runtime.HostAdminClient",
+        "listQuarantined",
+        "sdk/typescript/packages/client/src/admin.ts",
+        "integration.runtime.HostAdminClient.listQuarantined",
+        "surface.typescript.runtime.HostAdminClient.listQuarantined"
+      ],
+      [
+        "typescript",
+        "method",
+        "runtime.HostAdminClient",
+        "reprocessQuarantined",
+        "sdk/typescript/packages/client/src/admin.ts",
+        "integration.runtime.HostAdminClient.reprocessQuarantined",
+        "surface.typescript.runtime.HostAdminClient.reprocessQuarantined"
+      ],
+      [
+        "typescript",
+        "method",
+        "runtime.HostAdminClient",
         "getDeployment",
         "sdk/typescript/packages/client/src/admin.ts",
         "integration.runtime.HostAdminClient.getDeployment",

@@ -10,8 +10,6 @@ import {
   GetTenantOperatorAllowSetRequestSchema,
   type HostAdminService,
   ListDeploymentsRequestSchema,
-  ListQuarantinedRequestSchema,
-  QuarantineState,
   ListWorkersRequestSchema,
   ListWorkflowVersionsRequestSchema,
   PreviewOrganizationOffboardingRequestSchema,
@@ -25,25 +23,26 @@ import {
   type TenantOperatorAllowSet,
   type ListWorkersResponse,
   type ListWorkflowVersionsResponse,
-  type DeploymentBuild as WireDeploymentBuild,
-  type QuarantinedRecord as WireQuarantinedRecord,
 } from '../.generated/proto/contracts/1.0.0/proto/flektor_admin_v1_pb.js';
 import type {
   HostAdminDeploymentListOptions,
   HostAdminOffboardingPreviewOptions,
-  HostAdminQuarantinedRecord,
   HostAdminQuarantineListOptions,
   HostAdminQuarantinePage,
-  HostAdminQuarantineState,
   HostAdminUsageWindow,
   HostAdminWorkerListOptions,
   HostAdminWorkerPage,
-  HostDeploymentBuild,
   HostAdminWorkflowVersionsOptions,
+  HostDeploymentBuild,
 } from './admin-models.js';
+import { deploymentBuildFromProto } from './admin-deployments.js';
+import { listQuarantined } from './admin-quarantine.js';
 import { RpcClientError } from './transport.js';
 
-type Call = <T>(request: unknown, operation: () => Promise<T>) => Promise<T>;
+export type Call = <T>(
+  request: unknown,
+  operation: () => Promise<T>,
+) => Promise<T>;
 
 export class HostAdminQueries {
   constructor(
@@ -235,37 +234,10 @@ export class HostAdminQueries {
     return response.builds.map(deploymentBuildFromProto);
   }
 
-  async listQuarantined(
+  listQuarantined(
     options: HostAdminQuarantineListOptions,
   ): Promise<HostAdminQuarantinePage> {
-    if (options.scope.selector.case !== 'tenant') {
-      throw new RpcClientError(
-        'INVALID_INPUT',
-        'quarantine listing requires a tenant scope',
-      );
-    }
-    const limit = options.limit ?? 100;
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      throw new RpcClientError(
-        'INVALID_INPUT',
-        'quarantine list limit is invalid',
-      );
-    }
-    const request = create(ListQuarantinedRequestSchema, {
-      scope: options.scope,
-      state: quarantineStateToProto(options.state),
-      pageSize: limit,
-      pageToken: options.pageToken ?? '',
-    });
-    const response = await this.call(request, () =>
-      this.client.listQuarantined(request, { headers: this.headers }),
-    );
-    return {
-      items: response.items.map(quarantinedFromProto),
-      ...(response.nextPageToken
-        ? { nextPageToken: response.nextPageToken }
-        : {}),
-    };
+    return listQuarantined(this.client, this.headers, this.call, options);
   }
 
   receipt(
@@ -277,95 +249,4 @@ export class HostAdminQueries {
       this.client.getAdminReceipt(request, { headers: this.headers }),
     );
   }
-}
-
-export function quarantineStateToProto(
-  state: 'quarantined' | 'failed' | undefined,
-): QuarantineState {
-  switch (state) {
-    case 'quarantined':
-      return QuarantineState.QUARANTINED;
-    case 'failed':
-      return QuarantineState.FAILED;
-    default:
-      return QuarantineState.UNSPECIFIED;
-  }
-}
-
-function quarantinedFromProto(
-  value: WireQuarantinedRecord,
-): HostAdminQuarantinedRecord {
-  const { failureCode, quarantinedAtUnixMs, state, $typeName, ...record } =
-    value;
-  return {
-    ...record,
-    state: quarantineStateFromProto(state),
-    ...(failureCode === undefined ? {} : { failureCode }),
-    quarantinedAt: new Date(Number(quarantinedAtUnixMs)).toISOString(),
-  };
-}
-
-function quarantineStateFromProto(value: string): HostAdminQuarantineState {
-  switch (value) {
-    case 'quarantined':
-    case 'processing':
-    case 'reprocessed':
-    case 'failed':
-      return value;
-    default:
-      throw new RpcClientError(
-        'INVALID_INPUT',
-        'quarantine record has an unknown state',
-      );
-  }
-}
-
-function deploymentBuildFromProto(
-  value: WireDeploymentBuild,
-): HostDeploymentBuild {
-  const scope = value.productScope;
-  if (
-    scope === undefined ||
-    !scope.organizationId.trim() ||
-    !scope.projectId.trim() ||
-    !scope.environment.trim() ||
-    !value.deployment.trim() ||
-    !value.buildId.trim() ||
-    !value.contractDigest.trim() ||
-    value.revision <= 0n
-  ) {
-    throw new RpcClientError(
-      'ENGINE_INVALID_RESPONSE',
-      'deployment build response is invalid',
-    );
-  }
-  if (!['registered', 'ready', 'draining', 'retired'].includes(value.state)) {
-    throw new RpcClientError(
-      'ENGINE_INVALID_RESPONSE',
-      'deployment build state is invalid',
-    );
-  }
-  return {
-    productScope: {
-      organizationId: scope.organizationId,
-      projectId: scope.projectId,
-      environment: scope.environment,
-    },
-    deployment: value.deployment,
-    buildId: value.buildId,
-    contractDigest: value.contractDigest,
-    capabilities: value.capabilities,
-    workflows: value.workflows.map((workflow) => ({
-      workflowId: workflow.workflowId,
-      version: workflow.version,
-      manifestDigest: workflow.manifestDigest,
-    })),
-    protocolMinMajor: value.protocolMinMajor,
-    protocolMaxExclusiveMajor: value.protocolMaxExclusiveMajor,
-    state: value.state as HostDeploymentBuild['state'],
-    revision: value.revision,
-    connectedWorkers: value.connectedWorkers,
-    createdAt: value.createdAt,
-    updatedAt: value.updatedAt,
-  };
 }

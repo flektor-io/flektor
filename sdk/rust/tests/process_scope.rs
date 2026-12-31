@@ -53,7 +53,7 @@ fn admin_role_catalog_is_exported_from_the_public_host_surface() {
     );
     assert_eq!(tenant_operator.len(), 7);
     assert_eq!(catalog.2[1].1.len(), 7);
-    assert_eq!(catalog.3.len(), 34);
+    assert_eq!(catalog.3.len(), 35);
 }
 
 #[tokio::test]
