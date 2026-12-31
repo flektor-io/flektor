@@ -3,18 +3,18 @@
   "initialRelease": "0.1.0",
   "initialBaseline": "baseline/v0.1.0",
   "initialProtocolBaseline": "baseline/v0.1.0",
-  "releaseTag": "v0.1.1",
+  "releaseTag": "v0.1.2",
   "phase": "pre-publication",
   "baseline": {
     "kind": "tag",
-    "ref": "v0.1.0"
+    "ref": "v0.1.1"
   },
   "protocolBaseline": {
     "kind": "tag",
-    "ref": "v0.1.0"
+    "ref": "v0.1.1"
   },
   "afterPublication": {
     "kind": "tag",
-    "ref": "v0.1.1"
+    "ref": "v0.1.2"
   }
 }
