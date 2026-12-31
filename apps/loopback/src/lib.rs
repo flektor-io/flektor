@@ -47,7 +47,6 @@ use flektor_sdk::code::host;
 use flektor_sdk::code::host::CodeWorkerRegistry;
 use flektor_sdk::host::native::{
     HostAdminServerOptions, HostServer, HostServerOptions, SecretRefreshResource,
-    configured_host_adapters, configured_secret_resolver,
 };
 use flektor_sdk::host::{
     CapacityFinding, HostDurabilityOptions, HostProfile, HostProfileSelection, OtlpExportProfile,
@@ -548,10 +547,12 @@ async fn build_control(
             reason: "hostProfile does not match the selected durability backend".into(),
         }));
     }
-    let host_secrets = configured_secret_resolver(&normalized)
+    let host_secrets = normalized
+        .configured_secret_resolver()
         .await
         .map_err(profile_startup_error)?;
-    let host_adapters = configured_host_adapters(&normalized, host_secrets.as_ref())
+    let host_adapters = normalized
+        .configured_host_adapters(host_secrets.as_ref())
         .await
         .map_err(profile_startup_error)?;
     let durability = normalized.durability;

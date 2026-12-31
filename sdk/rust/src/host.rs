@@ -9,7 +9,7 @@ pub mod ports {
 
 #[cfg(feature = "protocol")]
 #[cfg_attr(not(feature = "runtime"), allow(dead_code))]
-pub(crate) mod adapters;
+mod adapters;
 #[cfg(feature = "protocol")]
 mod capacity;
 #[cfg(feature = "protocol")]
@@ -120,7 +120,6 @@ pub use flektor_host::host::ObservabilityBundle;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub mod native {
-    pub use crate::host::adapters::{configured_host_adapters, configured_secret_resolver};
     pub use crate::host::internal::{
         HostAdminServerOptions, HostServer, HostServerError, HostServerOptions, StartedHostServer,
         configured_durability_adapters,

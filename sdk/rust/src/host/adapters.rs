@@ -16,69 +16,70 @@ use crate::host::durability::{configured_durability_adapters, secrets_directory_
 use crate::host::{HostDurabilityOptions, NormalizedHostConfig};
 use crate::plugins::api::SecretHandleResolver;
 
-/// Builds the storage adapters and the adapters of every selected section.
-///
-/// `secrets` is the only resolver that the adapters receive. Use
-/// [`configured_secret_resolver`] to create it from the same configuration.
-///
-/// Returns `None` for a stateless Host, which has no adapter sections.
-pub async fn configured_host_adapters(
-    config: &NormalizedHostConfig,
-    secrets: &dyn SecretHandleResolver,
-) -> Result<Option<AdapterBundle>, CoreError> {
-    configured_durability_adapters(
-        &config.durability,
-        &config.engine_runtime.promises,
-        Some(secrets),
-    )
-    .await?
-    .map(|adapters| config.sections.compose(adapters))
-    .transpose()
-}
+impl NormalizedHostConfig {
+    /// Builds the storage adapters and the adapters of every selected section.
+    ///
+    /// `secrets` is the only resolver that the adapters receive. Use
+    /// [`NormalizedHostConfig::configured_secret_resolver`] to create it.
+    ///
+    /// Returns `None` for a stateless Host, which has no adapter sections.
+    pub async fn configured_host_adapters(
+        &self,
+        secrets: &dyn SecretHandleResolver,
+    ) -> Result<Option<AdapterBundle>, CoreError> {
+        configured_durability_adapters(
+            &self.durability,
+            &self.engine_runtime.promises,
+            Some(secrets),
+        )
+        .await?
+        .map(|adapters| self.sections.compose(adapters))
+        .transpose()
+    }
 
-/// Creates the resolver of every secret reference of the Host, with `file:` secrets in the
-/// directory that `FLEKTOR_SECRETS_DIR` names.
-pub async fn configured_secret_resolver(
-    config: &NormalizedHostConfig,
-) -> Result<Arc<CompositeSecretResolver>, CoreError> {
-    configured_secret_resolver_with_directory(
-        config,
-        secrets_directory_from_environment().as_deref(),
-    )
-    .await
-}
-
-pub(crate) async fn configured_secret_resolver_with_directory(
-    config: &NormalizedHostConfig,
-    secrets_directory: Option<&OsStr>,
-) -> Result<Arc<CompositeSecretResolver>, CoreError> {
-    let sources = SecretSources::of(config);
-    let mut resolver = CompositeSecretResolver::new();
-    #[cfg(feature = "secret-env")]
-    {
-        resolver = resolver.with_environment(Arc::new(EnvSecretHandles::default()));
-    }
-    #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
-    if let Some(directory) = secrets_directory {
-        resolver = resolver.with_provider(
-            SecretScheme::File,
-            Arc::new(FileSecretProvider::new(directory)),
-        );
-    }
-    #[cfg(not(all(feature = "secret-file", not(target_arch = "wasm32"))))]
-    let _ = secrets_directory;
-    if let Some(secrets) = &config.sections.secrets {
-        // The bootstrap credentials of the provider are environment and file references.
-        resolver = resolver.with_provider(SecretScheme::Vault, secrets.provider()?);
-    }
-    sources.require_served_by(&resolver)?;
-    resolver
-        .prepare(sources.references.iter().map(String::as_str))
+    /// Creates the resolver of every secret reference of the Host, with `file:` secrets in the
+    /// directory that `FLEKTOR_SECRETS_DIR` names.
+    pub async fn configured_secret_resolver(
+        &self,
+    ) -> Result<Arc<CompositeSecretResolver>, CoreError> {
+        self.configured_secret_resolver_with_directory(
+            secrets_directory_from_environment().as_deref(),
+        )
         .await
-        .map_err(|_| CoreError::Store {
-            reason: "a Host secret is unavailable".into(),
-        })?;
-    Ok(Arc::new(resolver))
+    }
+
+    pub(crate) async fn configured_secret_resolver_with_directory(
+        &self,
+        secrets_directory: Option<&OsStr>,
+    ) -> Result<Arc<CompositeSecretResolver>, CoreError> {
+        let sources = SecretSources::of(self);
+        let mut resolver = CompositeSecretResolver::new();
+        #[cfg(feature = "secret-env")]
+        {
+            resolver = resolver.with_environment(Arc::new(EnvSecretHandles::default()));
+        }
+        #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
+        if let Some(directory) = secrets_directory {
+            resolver = resolver.with_provider(
+                SecretScheme::File,
+                Arc::new(FileSecretProvider::new(directory)),
+            );
+        }
+        #[cfg(not(all(feature = "secret-file", not(target_arch = "wasm32"))))]
+        let _ = secrets_directory;
+        if let Some(secrets) = &self.sections.secrets {
+            // The bootstrap credentials of the provider are environment and file references.
+            resolver = resolver.with_provider(SecretScheme::Vault, secrets.provider()?);
+        }
+        sources.require_served_by(&resolver)?;
+        resolver
+            .prepare(sources.references.iter().map(String::as_str))
+            .await
+            .map_err(|_| CoreError::Store {
+                reason: "a Host secret is unavailable".into(),
+            })?;
+        Ok(Arc::new(resolver))
+    }
 }
 
 /// The references that the Host reads before it serves, and the storage ones among them.

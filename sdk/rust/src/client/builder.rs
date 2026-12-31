@@ -15,7 +15,6 @@ use tokio::time::Instant as TimeInstant;
 use crate::adapters::remote::{PortBridgeAdapterService, PortBridgeRouter};
 #[cfg(feature = "plugin-manager")]
 use crate::host::HostProfileSelection;
-use crate::host::adapters::{configured_host_adapters, configured_secret_resolver_with_directory};
 use crate::host::internal::{HostServer, HostServerOptions, ManagedHost};
 use crate::host::{
     AdapterBundle, CapabilityBinding, CapacityFinding, ConnectorProviderContext,
@@ -552,12 +551,12 @@ impl FlektorBuilder {
         if !normalized.durability.is_stateless() || normalized.sections.secrets.is_some() {
             let mut refresh = None;
             let own_resolver = if secret_handle_resolver.is_none() {
-                let resolver = configured_secret_resolver_with_directory(
-                    &normalized,
-                    environment.secrets_directory.as_deref(),
-                )
-                .await
-                .map_err(planning_error)?;
+                let resolver = normalized
+                    .configured_secret_resolver_with_directory(
+                        environment.secrets_directory.as_deref(),
+                    )
+                    .await
+                    .map_err(planning_error)?;
                 refresh = SecretRefreshResource::for_resolver(&resolver);
                 Some(resolver)
             } else {
@@ -574,7 +573,8 @@ impl FlektorBuilder {
                 None => secret_handle_resolver.as_deref(),
             };
             if let Some(secrets) = secrets.filter(|_| !normalized.durability.is_stateless()) {
-                let mut adapters = configured_host_adapters(&normalized, secrets)
+                let mut adapters = normalized
+                    .configured_host_adapters(secrets)
                     .await
                     .map_err(planning_error)?
                     .ok_or_else(|| {

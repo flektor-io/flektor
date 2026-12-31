@@ -14120,6 +14120,75 @@ impl core::marker::UnsafeUnpin for flektor_host::remote_definition::SystemEgress
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::remote_definition::SystemEgressResolver
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::remote_definition::SystemEgressResolver
 pub mod flektor_host::secrets
+pub mod flektor_host::secrets::composite
+#[non_exhaustive] pub enum flektor_host::secrets::composite::SecretScheme
+pub flektor_host::secrets::composite::SecretScheme::File
+pub flektor_host::secrets::composite::SecretScheme::Vault
+impl flektor_host::secrets::composite::SecretScheme
+pub fn flektor_host::secrets::composite::SecretScheme::split(&str) -> core::option::Option<(Self, &str)>
+impl core::clone::Clone for flektor_host::secrets::composite::SecretScheme
+pub fn flektor_host::secrets::composite::SecretScheme::clone(&self) -> flektor_host::secrets::composite::SecretScheme
+impl core::cmp::Eq for flektor_host::secrets::composite::SecretScheme
+impl core::cmp::Ord for flektor_host::secrets::composite::SecretScheme
+pub fn flektor_host::secrets::composite::SecretScheme::cmp(&self, &flektor_host::secrets::composite::SecretScheme) -> core::cmp::Ordering
+impl core::cmp::PartialEq for flektor_host::secrets::composite::SecretScheme
+pub fn flektor_host::secrets::composite::SecretScheme::eq(&self, &flektor_host::secrets::composite::SecretScheme) -> bool
+impl core::cmp::PartialOrd for flektor_host::secrets::composite::SecretScheme
+pub fn flektor_host::secrets::composite::SecretScheme::partial_cmp(&self, &flektor_host::secrets::composite::SecretScheme) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for flektor_host::secrets::composite::SecretScheme
+pub fn flektor_host::secrets::composite::SecretScheme::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::secrets::composite::SecretScheme
+impl core::marker::StructuralPartialEq for flektor_host::secrets::composite::SecretScheme
+impl core::marker::Freeze for flektor_host::secrets::composite::SecretScheme
+impl core::marker::Send for flektor_host::secrets::composite::SecretScheme
+impl core::marker::Sync for flektor_host::secrets::composite::SecretScheme
+impl core::marker::Unpin for flektor_host::secrets::composite::SecretScheme
+impl core::marker::UnsafeUnpin for flektor_host::secrets::composite::SecretScheme
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::secrets::composite::SecretScheme
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::secrets::composite::SecretScheme
+pub struct flektor_host::secrets::composite::CompositeSecretResolver
+impl flektor_host::secrets::composite::CompositeSecretResolver
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::has_prepared_references(&self) -> bool
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::new() -> Self
+pub async fn flektor_host::secrets::composite::CompositeSecretResolver::prepare<'a>(&self, impl core::iter::traits::collect::IntoIterator<Item = &'a str>) -> core::result::Result<(), flektor_contracts::domain::runtime::secrets::SecretError>
+pub async fn flektor_host::secrets::composite::CompositeSecretResolver::refresh(&self) -> core::result::Result<(), flektor_contracts::domain::runtime::secrets::SecretError>
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::serves(&self, &str) -> bool
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::with_environment(self, alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver>) -> Self
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::with_provider(self, flektor_host::secrets::composite::SecretScheme, alloc::sync::Arc<dyn flektor_contracts::ports::secrets::SecretProvider>) -> Self
+impl core::default::Default for flektor_host::secrets::composite::CompositeSecretResolver
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::default() -> flektor_host::secrets::composite::CompositeSecretResolver
+impl core::fmt::Debug for flektor_host::secrets::composite::CompositeSecretResolver
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl flektor_contracts::ports::secrets::SecretProvider for flektor_host::secrets::composite::CompositeSecretResolver
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::resolve<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::runtime::secrets::SecretString, flektor_contracts::domain::runtime::secrets::SecretError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+impl flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver for flektor_host::secrets::composite::CompositeSecretResolver
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::resolve(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, flektor_plugin_sdk::api::neutral::invocation::OperatorError>
+pub fn flektor_host::secrets::composite::CompositeSecretResolver::resolve_for_organization(&self, &str, &str) -> core::result::Result<alloc::vec::Vec<u8>, flektor_plugin_sdk::api::neutral::invocation::OperatorError>
+impl !core::marker::Freeze for flektor_host::secrets::composite::CompositeSecretResolver
+impl core::marker::Send for flektor_host::secrets::composite::CompositeSecretResolver
+impl core::marker::Sync for flektor_host::secrets::composite::CompositeSecretResolver
+impl core::marker::Unpin for flektor_host::secrets::composite::CompositeSecretResolver
+impl core::marker::UnsafeUnpin for flektor_host::secrets::composite::CompositeSecretResolver
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::secrets::composite::CompositeSecretResolver
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::secrets::composite::CompositeSecretResolver
+pub struct flektor_host::secrets::composite::SecretRefreshResource
+impl flektor_host::secrets::composite::SecretRefreshResource
+pub fn flektor_host::secrets::composite::SecretRefreshResource::for_resolver(&alloc::sync::Arc<flektor_host::secrets::composite::CompositeSecretResolver>) -> core::option::Option<Self>
+pub fn flektor_host::secrets::composite::SecretRefreshResource::new(alloc::sync::Arc<flektor_host::secrets::composite::CompositeSecretResolver>, core::time::Duration) -> Self
+impl core::ops::drop::Drop for flektor_host::secrets::composite::SecretRefreshResource
+pub fn flektor_host::secrets::composite::SecretRefreshResource::drop(&mut self)
+impl flektor_contracts::ports::runtime::ResourceLifecycle for flektor_host::secrets::composite::SecretRefreshResource
+pub fn flektor_host::secrets::composite::SecretRefreshResource::health<'life0, 'async_trait>(&'life0 self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::secrets::composite::SecretRefreshResource::name(&self) -> &str
+pub fn flektor_host::secrets::composite::SecretRefreshResource::quiesce(&self)
+pub fn flektor_host::secrets::composite::SecretRefreshResource::start(&self) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl !core::marker::Freeze for flektor_host::secrets::composite::SecretRefreshResource
+impl core::marker::Send for flektor_host::secrets::composite::SecretRefreshResource
+impl core::marker::Sync for flektor_host::secrets::composite::SecretRefreshResource
+impl core::marker::Unpin for flektor_host::secrets::composite::SecretRefreshResource
+impl core::marker::UnsafeUnpin for flektor_host::secrets::composite::SecretRefreshResource
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::secrets::composite::SecretRefreshResource
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::secrets::composite::SecretRefreshResource
 pub mod flektor_host::secrets::env
 pub struct flektor_host::secrets::env::EnvSecretHandles
 impl flektor_host::secrets::env::EnvSecretHandles

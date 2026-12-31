@@ -28,7 +28,6 @@ use flektor_plugin_sdk::{CapabilityInvoker, HTTP_GRAPHQL_CAPABILITY, HTTP_REQUES
 use flektor_provider_http::{HttpProvider, package as http_package};
 use flektor_sdk::host::native::{
     HostAdminServerOptions, HostServer, HostServerError, SecretRefreshResource, StartedHostServer,
-    configured_host_adapters, configured_secret_resolver,
 };
 use flektor_sdk::host::{
     CapabilityBinding, HostAdapterSections, HostConfigNormalizer, HostDurabilityOptions,
@@ -191,10 +190,12 @@ impl ServerProfile {
         let normalized = HostConfigNormalizer::normalize_options(&options).map_err(|_| {
             ServerProfileError::Invalid("durability or egressOrigins has an invalid value")
         })?;
-        let secrets = configured_secret_resolver(&normalized)
+        let secrets = normalized
+            .configured_secret_resolver()
             .await
             .map_err(|_| ServerProfileError::Storage)?;
-        let adapters = configured_host_adapters(&normalized, secrets.as_ref())
+        let adapters = normalized
+            .configured_host_adapters(secrets.as_ref())
             .await
             .map_err(|_| ServerProfileError::Storage)?;
         // Workflow authors choose HTTP requests, so this provider can read no secret of the server.
