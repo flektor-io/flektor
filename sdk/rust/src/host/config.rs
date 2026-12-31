@@ -590,6 +590,7 @@ impl HostStorageModule {
                 | Self::Schedules
                 | Self::Quarantine
                 | Self::Locks
+                | Self::HumanTasks
         )
     }
 }

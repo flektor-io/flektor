@@ -75,7 +75,7 @@ Data that only a newer binary understands makes the file breaking too.
 | `locks` | Resource locks and waiters. **Connected** | None |
 | `queues` | Virtual queues | None |
 | `entities` | Entities and their command outbox | None |
-| `human-tasks` | Human tasks | None |
+| `human-tasks` | Human tasks. **Connected** | None |
 | `quarantine` | Quarantined ingress payloads. **Connected** | None |
 
 - A *connected* module gives the Rust and TypeScript SDKs its feature as soon as a Host selects it.
