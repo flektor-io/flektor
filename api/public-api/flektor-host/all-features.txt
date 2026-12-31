@@ -2232,6 +2232,188 @@ impl core::marker::Unpin for flektor_host::code_control::CodeGrpcService
 impl core::marker::UnsafeUnpin for flektor_host::code_control::CodeGrpcService
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::code_control::CodeGrpcService
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::code_control::CodeGrpcService
+pub mod flektor_host::coordination_redis
+pub enum flektor_host::coordination_redis::RedisControlError
+pub flektor_host::coordination_redis::RedisControlError::Configuration
+pub flektor_host::coordination_redis::RedisControlError::InvalidResponse
+pub flektor_host::coordination_redis::RedisControlError::ScriptLoad
+pub flektor_host::coordination_redis::RedisControlError::SecretResolution
+pub flektor_host::coordination_redis::RedisControlError::Unavailable
+pub flektor_host::coordination_redis::RedisControlError::UnsupportedVersion
+impl core::clone::Clone for flektor_host::coordination_redis::RedisControlError
+pub fn flektor_host::coordination_redis::RedisControlError::clone(&self) -> flektor_host::coordination_redis::RedisControlError
+impl core::cmp::Eq for flektor_host::coordination_redis::RedisControlError
+impl core::cmp::PartialEq for flektor_host::coordination_redis::RedisControlError
+pub fn flektor_host::coordination_redis::RedisControlError::eq(&self, &flektor_host::coordination_redis::RedisControlError) -> bool
+impl core::error::Error for flektor_host::coordination_redis::RedisControlError
+impl core::fmt::Debug for flektor_host::coordination_redis::RedisControlError
+pub fn flektor_host::coordination_redis::RedisControlError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for flektor_host::coordination_redis::RedisControlError
+pub fn flektor_host::coordination_redis::RedisControlError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::coordination_redis::RedisControlError
+impl core::marker::StructuralPartialEq for flektor_host::coordination_redis::RedisControlError
+impl core::marker::Freeze for flektor_host::coordination_redis::RedisControlError
+impl core::marker::Send for flektor_host::coordination_redis::RedisControlError
+impl core::marker::Sync for flektor_host::coordination_redis::RedisControlError
+impl core::marker::Unpin for flektor_host::coordination_redis::RedisControlError
+impl core::marker::UnsafeUnpin for flektor_host::coordination_redis::RedisControlError
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::coordination_redis::RedisControlError
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::coordination_redis::RedisControlError
+pub enum flektor_host::coordination_redis::RedisOptionsError
+pub flektor_host::coordination_redis::RedisOptionsError::Endpoint
+pub flektor_host::coordination_redis::RedisOptionsError::PoolSize
+pub flektor_host::coordination_redis::RedisOptionsError::ProductionSecurity
+pub flektor_host::coordination_redis::RedisOptionsError::Scope
+pub flektor_host::coordination_redis::RedisOptionsError::SecretHandle
+pub flektor_host::coordination_redis::RedisOptionsError::Timeout
+impl core::clone::Clone for flektor_host::coordination_redis::RedisOptionsError
+pub fn flektor_host::coordination_redis::RedisOptionsError::clone(&self) -> flektor_host::coordination_redis::RedisOptionsError
+impl core::cmp::Eq for flektor_host::coordination_redis::RedisOptionsError
+impl core::cmp::PartialEq for flektor_host::coordination_redis::RedisOptionsError
+pub fn flektor_host::coordination_redis::RedisOptionsError::eq(&self, &flektor_host::coordination_redis::RedisOptionsError) -> bool
+impl core::error::Error for flektor_host::coordination_redis::RedisOptionsError
+impl core::fmt::Debug for flektor_host::coordination_redis::RedisOptionsError
+pub fn flektor_host::coordination_redis::RedisOptionsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for flektor_host::coordination_redis::RedisOptionsError
+pub fn flektor_host::coordination_redis::RedisOptionsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::coordination_redis::RedisOptionsError
+impl core::marker::StructuralPartialEq for flektor_host::coordination_redis::RedisOptionsError
+impl core::marker::Freeze for flektor_host::coordination_redis::RedisOptionsError
+impl core::marker::Send for flektor_host::coordination_redis::RedisOptionsError
+impl core::marker::Sync for flektor_host::coordination_redis::RedisOptionsError
+impl core::marker::Unpin for flektor_host::coordination_redis::RedisOptionsError
+impl core::marker::UnsafeUnpin for flektor_host::coordination_redis::RedisOptionsError
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::coordination_redis::RedisOptionsError
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::coordination_redis::RedisOptionsError
+pub struct flektor_host::coordination_redis::RedisCacheControl
+impl flektor_host::coordination_redis::RedisCacheControl
+pub async fn flektor_host::coordination_redis::RedisCacheControl::invalidate_generation(&self, &flektor_contracts::domain::context::node::NodeContext, &str) -> core::result::Result<i64, flektor_contracts::domain::error::core::CoreError>
+pub async fn flektor_host::coordination_redis::RedisCacheControl::invalidate_index(&self, &flektor_contracts::domain::context::node::NodeContext, &str) -> core::result::Result<i64, flektor_contracts::domain::error::core::CoreError>
+pub async fn flektor_host::coordination_redis::RedisCacheControl::mark_soft_miss(&self, &flektor_contracts::domain::context::node::NodeContext, &str) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+pub fn flektor_host::coordination_redis::RedisCacheControl::new(alloc::sync::Arc<flektor_host::coordination_redis::RedisControlPlane>) -> Self
+pub async fn flektor_host::coordination_redis::RedisCacheControl::set_disabled(&self, &flektor_contracts::domain::context::node::NodeContext, &str, bool) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl flektor_contracts::ports::runtime::cache::CacheControlPort for flektor_host::coordination_redis::RedisCacheControl
+pub fn flektor_host::coordination_redis::RedisCacheControl::add_member<'a>(&'a self, &'a flektor_contracts::domain::context::node::NodeContext, &'a str, &'a str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'a)>>
+pub fn flektor_host::coordination_redis::RedisCacheControl::generation<'a>(&'a self, &'a flektor_contracts::domain::context::node::NodeContext, &'a str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<i64, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'a)>>
+pub fn flektor_host::coordination_redis::RedisCacheControl::is_disabled<'a>(&'a self, &'a flektor_contracts::domain::context::node::NodeContext, &'a str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'a)>>
+pub fn flektor_host::coordination_redis::RedisCacheControl::is_soft_miss<'a>(&'a self, &'a flektor_contracts::domain::context::node::NodeContext, &'a str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'a)>>
+impl core::marker::Freeze for flektor_host::coordination_redis::RedisCacheControl
+impl core::marker::Send for flektor_host::coordination_redis::RedisCacheControl
+impl core::marker::Sync for flektor_host::coordination_redis::RedisCacheControl
+impl core::marker::Unpin for flektor_host::coordination_redis::RedisCacheControl
+impl core::marker::UnsafeUnpin for flektor_host::coordination_redis::RedisCacheControl
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::coordination_redis::RedisCacheControl
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::coordination_redis::RedisCacheControl
+pub struct flektor_host::coordination_redis::RedisCacheProvider
+impl flektor_host::coordination_redis::RedisCacheProvider
+pub fn flektor_host::coordination_redis::RedisCacheProvider::new(alloc::sync::Arc<flektor_host::coordination_redis::RedisControlPlane>) -> Self
+impl flektor_contracts::ports::runtime::cache::CacheProvider for flektor_host::coordination_redis::RedisCacheProvider
+pub fn flektor_host::coordination_redis::RedisCacheProvider::delete<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_host::coordination_redis::RedisCacheProvider::exists<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_host::coordination_redis::RedisCacheProvider::get<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<alloc::vec::Vec<u8>>, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_host::coordination_redis::RedisCacheProvider::set<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, alloc::vec::Vec<u8>, chrono::Duration) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+impl core::marker::Freeze for flektor_host::coordination_redis::RedisCacheProvider
+impl core::marker::Send for flektor_host::coordination_redis::RedisCacheProvider
+impl core::marker::Sync for flektor_host::coordination_redis::RedisCacheProvider
+impl core::marker::Unpin for flektor_host::coordination_redis::RedisCacheProvider
+impl core::marker::UnsafeUnpin for flektor_host::coordination_redis::RedisCacheProvider
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::coordination_redis::RedisCacheProvider
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::coordination_redis::RedisCacheProvider
+pub struct flektor_host::coordination_redis::RedisCircuitBreakerStore
+impl flektor_host::coordination_redis::RedisCircuitBreakerStore
+pub fn flektor_host::coordination_redis::RedisCircuitBreakerStore::new(alloc::sync::Arc<flektor_host::coordination_redis::RedisControlPlane>) -> Self
+pub fn flektor_host::coordination_redis::RedisCircuitBreakerStore::with_decision_store(self, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::cache::CircuitBreakerDecisionStore>) -> Self
+impl flektor_contracts::ports::runtime::cache::CircuitBreakerStore for flektor_host::coordination_redis::RedisCircuitBreakerStore
+pub fn flektor_host::coordination_redis::RedisCircuitBreakerStore::allow<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, &'life3 flektor_contracts::domain::node::policies::circuit_breaker::CircuitBreakerPolicy) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub fn flektor_host::coordination_redis::RedisCircuitBreakerStore::allow_for_invocation<'life0, 'life1, 'life2, 'life3, 'life4, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, &'life3 flektor_contracts::domain::node::policies::circuit_breaker::CircuitBreakerPolicy, &'life4 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait, 'life4: 'async_trait
+pub fn flektor_host::coordination_redis::RedisCircuitBreakerStore::record<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, bool, &'life3 flektor_contracts::domain::node::policies::circuit_breaker::CircuitBreakerPolicy) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+impl core::marker::Freeze for flektor_host::coordination_redis::RedisCircuitBreakerStore
+impl core::marker::Send for flektor_host::coordination_redis::RedisCircuitBreakerStore
+impl core::marker::Sync for flektor_host::coordination_redis::RedisCircuitBreakerStore
+impl core::marker::Unpin for flektor_host::coordination_redis::RedisCircuitBreakerStore
+impl core::marker::UnsafeUnpin for flektor_host::coordination_redis::RedisCircuitBreakerStore
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::coordination_redis::RedisCircuitBreakerStore
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::coordination_redis::RedisCircuitBreakerStore
+pub struct flektor_host::coordination_redis::RedisControlPlane
+impl flektor_host::coordination_redis::RedisControlPlane
+pub async fn flektor_host::coordination_redis::RedisControlPlane::connect(flektor_host::coordination_redis::RedisOptions, &dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver) -> core::result::Result<alloc::sync::Arc<Self>, flektor_host::coordination_redis::RedisControlError>
+impl core::fmt::Debug for flektor_host::coordination_redis::RedisControlPlane
+pub fn flektor_host::coordination_redis::RedisControlPlane::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl flektor_contracts::ports::runtime::ResourceLifecycle for flektor_host::coordination_redis::RedisControlPlane
+pub fn flektor_host::coordination_redis::RedisControlPlane::health<'life0, 'async_trait>(&'life0 self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::coordination_redis::RedisControlPlane::name(&self) -> &str
+pub fn flektor_host::coordination_redis::RedisControlPlane::quiesce(&self)
+impl !core::marker::Freeze for flektor_host::coordination_redis::RedisControlPlane
+impl core::marker::Send for flektor_host::coordination_redis::RedisControlPlane
+impl core::marker::Sync for flektor_host::coordination_redis::RedisControlPlane
+impl core::marker::Unpin for flektor_host::coordination_redis::RedisControlPlane
+impl core::marker::UnsafeUnpin for flektor_host::coordination_redis::RedisControlPlane
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::coordination_redis::RedisControlPlane
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::coordination_redis::RedisControlPlane
+pub struct flektor_host::coordination_redis::RedisFlowControlStore
+impl flektor_host::coordination_redis::RedisFlowControlStore
+pub fn flektor_host::coordination_redis::RedisFlowControlStore::new(alloc::sync::Arc<flektor_host::coordination_redis::RedisControlPlane>) -> Self
+impl flektor_contracts::ports::flow_control::FlowControlStorePort for flektor_host::coordination_redis::RedisFlowControlStore
+pub fn flektor_host::coordination_redis::RedisFlowControlStore::admit<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, flektor_contracts::ports::flow_control::FlowControlAdmissionRequest) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::flow_control::FlowControlAdmission, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::coordination_redis::RedisFlowControlStore::confirm<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, flektor_contracts::ports::flow_control::FlowControlLease) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::coordination_redis::RedisFlowControlStore::flush_debounce<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<flektor_contracts::ports::flow_control::FlowControlAdmission>, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_host::coordination_redis::RedisFlowControlStore::release<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, flektor_contracts::ports::flow_control::FlowControlLease) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::coordination_redis::RedisFlowControlStore::release_execution<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, flektor_contracts::domain::context::execution_ref::ExecutionRef) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::coordination_redis::RedisFlowControlStore::release_execution_once<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 flektor_contracts::ports::execution::events::ReleaseFlowControl) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+impl core::marker::Freeze for flektor_host::coordination_redis::RedisFlowControlStore
+impl core::marker::Send for flektor_host::coordination_redis::RedisFlowControlStore
+impl core::marker::Sync for flektor_host::coordination_redis::RedisFlowControlStore
+impl core::marker::Unpin for flektor_host::coordination_redis::RedisFlowControlStore
+impl core::marker::UnsafeUnpin for flektor_host::coordination_redis::RedisFlowControlStore
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::coordination_redis::RedisFlowControlStore
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::coordination_redis::RedisFlowControlStore
+pub struct flektor_host::coordination_redis::RedisOptions
+impl flektor_host::coordination_redis::RedisOptions
+pub fn flektor_host::coordination_redis::RedisOptions::for_production(self) -> Self
+pub fn flektor_host::coordination_redis::RedisOptions::new(impl core::convert::AsRef<str>) -> core::result::Result<Self, flektor_host::coordination_redis::RedisOptionsError>
+pub fn flektor_host::coordination_redis::RedisOptions::validate(&self) -> core::result::Result<(), flektor_host::coordination_redis::RedisOptionsError>
+pub fn flektor_host::coordination_redis::RedisOptions::with_cluster_mode(self) -> Self
+pub fn flektor_host::coordination_redis::RedisOptions::with_password_handle(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn flektor_host::coordination_redis::RedisOptions::with_pool_size(self, usize) -> core::result::Result<Self, flektor_host::coordination_redis::RedisOptionsError>
+pub fn flektor_host::coordination_redis::RedisOptions::with_scope(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn flektor_host::coordination_redis::RedisOptions::with_timeouts(self, core::time::Duration, core::time::Duration) -> core::result::Result<Self, flektor_host::coordination_redis::RedisOptionsError>
+pub fn flektor_host::coordination_redis::RedisOptions::with_username(self, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for flektor_host::coordination_redis::RedisOptions
+pub fn flektor_host::coordination_redis::RedisOptions::clone(&self) -> flektor_host::coordination_redis::RedisOptions
+impl core::fmt::Debug for flektor_host::coordination_redis::RedisOptions
+pub fn flektor_host::coordination_redis::RedisOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for flektor_host::coordination_redis::RedisOptions
+impl core::marker::Send for flektor_host::coordination_redis::RedisOptions
+impl core::marker::Sync for flektor_host::coordination_redis::RedisOptions
+impl core::marker::Unpin for flektor_host::coordination_redis::RedisOptions
+impl core::marker::UnsafeUnpin for flektor_host::coordination_redis::RedisOptions
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::coordination_redis::RedisOptions
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::coordination_redis::RedisOptions
+pub struct flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+impl flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+pub fn flektor_host::coordination_redis::RedisWorkflowCircuitBreaker::new(alloc::sync::Arc<flektor_host::coordination_redis::RedisControlPlane>) -> Self
+impl flektor_contracts::ports::runtime::cache::WorkflowCircuitBreakerStore for flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+pub fn flektor_host::coordination_redis::RedisWorkflowCircuitBreaker::admit<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, &'life3 flektor_contracts::domain::workflow::circuit_breaker::WorkflowCircuitBreakerPolicy) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::workflow::circuit_breaker::WorkflowCircuitBreakerAdmission, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub fn flektor_host::coordination_redis::RedisWorkflowCircuitBreaker::record<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, flektor_contracts::domain::workflow::circuit_breaker::WorkflowCircuitBreakerMode, bool, &'life3 flektor_contracts::domain::workflow::circuit_breaker::WorkflowCircuitBreakerPolicy) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<flektor_contracts::domain::workflow::circuit_breaker::WorkflowCircuitBreakerTransition>, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub fn flektor_host::coordination_redis::RedisWorkflowCircuitBreaker::reset_counters<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, bool, bool) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::workflow::circuit_breaker::WorkflowCircuitBreakerSnapshot, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_host::coordination_redis::RedisWorkflowCircuitBreaker::set_state<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, flektor_contracts::domain::workflow::circuit_breaker::WorkflowCircuitBreakerState, core::option::Option<i64>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::workflow::circuit_breaker::WorkflowCircuitBreakerSnapshot, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_host::coordination_redis::RedisWorkflowCircuitBreaker::snapshot<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::workflow::circuit_breaker::WorkflowCircuitBreakerSnapshot, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+impl core::marker::Freeze for flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+impl core::marker::Send for flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+impl core::marker::Sync for flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+impl core::marker::Unpin for flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+impl core::marker::UnsafeUnpin for flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::coordination_redis::RedisWorkflowCircuitBreaker
+pub const flektor_host::coordination_redis::DEFAULT_REDIS_COMMAND_TIMEOUT: core::time::Duration
+pub const flektor_host::coordination_redis::DEFAULT_REDIS_CONNECT_TIMEOUT: core::time::Duration
+pub const flektor_host::coordination_redis::DEFAULT_REDIS_POOL_SIZE: usize
+pub const flektor_host::coordination_redis::MAX_REDIS_CACHE_VALUE_BYTES: usize
+pub const flektor_host::coordination_redis::MAX_REDIS_COMMAND_TIMEOUT: core::time::Duration
+pub const flektor_host::coordination_redis::MAX_REDIS_CONNECT_TIMEOUT: core::time::Duration
+pub const flektor_host::coordination_redis::MAX_REDIS_POOL_SIZE: usize
+pub const flektor_host::coordination_redis::MIN_REDIS_TIMEOUT: core::time::Duration
+pub const flektor_host::coordination_redis::MIN_SUPPORTED_REDIS_VERSION: (u16, u16, u16)
 pub mod flektor_host::embedded_host
 pub struct flektor_host::embedded_host::EmbeddedControlHost
 impl flektor_host::embedded_host::EmbeddedControlHost
@@ -14872,6 +15054,8 @@ impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_im
 pub struct flektor_host::storage_postgres_implementation::PostgresMembership
 impl flektor_host::storage_postgres_implementation::PostgresMembership
 pub fn flektor_host::storage_postgres_implementation::PostgresMembership::new(flektor_host::storage_postgres_implementation::PostgresStorage, flektor_contracts::ports::membership::EngineMembershipConfig) -> core::result::Result<Self, flektor_contracts::ports::membership::EngineMembershipError>
+pub async fn flektor_host::storage_postgres_implementation::PostgresMembership::require_compatible_flow_control(&self) -> core::result::Result<(), flektor_contracts::ports::membership::EngineMembershipError>
+pub fn flektor_host::storage_postgres_implementation::PostgresMembership::with_flow_control_backend(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresMembership
 pub fn flektor_host::storage_postgres_implementation::PostgresMembership::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresMembership
 impl flektor_contracts::ports::membership::EngineMembershipPort for flektor_host::storage_postgres_implementation::PostgresMembership
