@@ -6933,6 +6933,15 @@
         "rust",
         "method",
         "Flektor",
+        "archive",
+        "sdk/rust/src/client/session.rs",
+        "core.session.archive",
+        "surface.rust.Flektor.archive"
+      ],
+      [
+        "rust",
+        "method",
+        "Flektor",
         "endpoint",
         "sdk/rust/src/client/session.rs",
         "core.session.endpoint",
@@ -10798,6 +10807,15 @@
         "sdk/rust/src/client/session.rs",
         "core.scoped.artifacts",
         "surface.rust.ScopedFlektor.artifacts"
+      ],
+      [
+        "rust",
+        "method",
+        "ScopedFlektor",
+        "archive",
+        "sdk/rust/src/client/session.rs",
+        "core.scoped.archive",
+        "surface.rust.ScopedFlektor.archive"
       ],
       [
         "rust",
@@ -28476,6 +28494,456 @@
         "surface.rust.api.fc91d63435745214"
       ],
       [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::ArchiveOperations<'a>::export(&self, &flektor_sdk::client::ExecutionRef) -> core::result::Result<flektor_sdk::client::ArchiveExport, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.8af93f37d7704f07"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::ArchiveOperations<'a>::get(&self, &flektor_sdk::client::ExecutionRef) -> core::result::Result<flektor_sdk::client::ArchivedHistory, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.f80e54ace5f062e7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::ArchiveOperations<'a>::policy(&self) -> core::result::Result<core::option::Option<flektor_sdk::client::ArchivePolicy>, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.e62286c0f2f39959"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::ArchiveOperations<'a>::purge(&self, &flektor_sdk::client::ExecutionRef, &str) -> core::result::Result<flektor_contracts::ports::archive::ArchivePurgeReceipt, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.37ffa070e35fcb19"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::ArchiveOperations<'a>::purge_blockers(&self, &flektor_sdk::client::ExecutionRef) -> core::result::Result<alloc::vec::Vec<flektor_contracts::ports::archive::PurgeBlocker>, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.15a5c1b654295014"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::ArchiveOperations<'a>::query(&self, &flektor_sdk::client::ArchiveQuery) -> core::result::Result<flektor_sdk::client::ArchivePage, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.df51874919f27555"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::ArchiveOperations<'a>::restore(&self, &flektor_sdk::client::ExecutionRef, &str) -> core::result::Result<flektor_sdk::client::ArchivedHistory, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.a71431a06ef74941"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::ArchiveOperations<'a>::set_hold(&self, core::option::Option<&flektor_sdk::client::ExecutionRef>, &str, bool, &str) -> core::result::Result<flektor_contracts::ports::archive::ArchiveHoldReceipt, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.7cee463b585e27e5"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::ArchiveOperations<'a>::set_policy(&self, &flektor_sdk::client::ArchivePolicySettings, core::option::Option<u64>, &str) -> core::result::Result<flektor_sdk::client::ArchivePolicy, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.aa5f1282d7e454ff"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::Flektor::archive(&self) -> flektor_sdk::client::ArchiveOperations<'_>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.Flektor",
+        "surface.rust.api.8ae1bc0be85d4bc5"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::ScopedFlektor<'_>::archive(&self) -> flektor_sdk::client::ArchiveOperations<'_>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.ScopedFlektor",
+        "surface.rust.api.5d32479e1b0d4cc5"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchiveExport::clone(&self) -> flektor_sdk::client::ArchiveExport",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.f2913dae67a499eb"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchiveExport::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.c6db0283faffcfae"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchiveExport::eq(&self, &flektor_sdk::client::ArchiveExport) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.eb44bb8ed1a8f233"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchiveExport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.931a07f84227ca62"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePage::clone(&self) -> flektor_sdk::client::ArchivePage",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.d010c0b1d6482075"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePage::default() -> flektor_sdk::client::ArchivePage",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.3905664affccae00"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePage::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.065f0f66c51ee198"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePage::eq(&self, &flektor_sdk::client::ArchivePage) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.8650dc896e363a12"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.3127f1fbcb2387c7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicy::clone(&self) -> flektor_sdk::client::ArchivePolicy",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.dd977c3013b72524"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.3e87dc6781afdbed"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicy::eq(&self, &flektor_sdk::client::ArchivePolicy) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.058985242f0ddcdb"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.672c32863b36c0b7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicySettings::clone(&self) -> flektor_sdk::client::ArchivePolicySettings",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.365e128f7ecca812"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicySettings::default() -> flektor_sdk::client::ArchivePolicySettings",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.bb1d849e7ffc9906"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicySettings::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.4dc3bd6c3d1ab467"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicySettings::eq(&self, &flektor_sdk::client::ArchivePolicySettings) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.ef78cca5c9d0ec5c"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicySettings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.c11150105bc52b36"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivePolicySettings::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.8d5f960f46d88123"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchiveQuery::clone(&self) -> flektor_sdk::client::ArchiveQuery",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.03e8dfd9e33d9500"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchiveQuery::default() -> flektor_sdk::client::ArchiveQuery",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.3b6d786e4f2cafed"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchiveQuery::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.668200e3e8205216"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchiveQuery::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.ac17f4e610aa7512"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivedExecutionInfo::clone(&self) -> flektor_sdk::client::ArchivedExecutionInfo",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.f512d9ea23387ac4"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivedExecutionInfo::default() -> flektor_sdk::client::ArchivedExecutionInfo",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.25bc5fb81f97238e"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivedExecutionInfo::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.c2d51d6d4c494e12"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivedExecutionInfo::eq(&self, &flektor_sdk::client::ArchivedExecutionInfo) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.33e87aa12427e801"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivedExecutionInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.bc531017799452c1"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivedHistory::clone(&self) -> flektor_sdk::client::ArchivedHistory",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.a5efd7653f0df0e8"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivedHistory::eq(&self, &flektor_sdk::client::ArchivedHistory) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.6f3e3295319895c3"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::client::ArchivedHistory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.6538691ba180cad9"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::client::ArchiveExport",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.0ac3e62ea414ea5b"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::client::ArchiveOperations<'a>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.49a978bbff974116"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::client::ArchivePage",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.47ba3ea17053949f"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::client::ArchivePolicy",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.73905b7f28296393"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::client::ArchivePolicySettings",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.262fd7dcf42b1044"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::client::ArchiveQuery",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.a250b312bc041dde"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::client::ArchivedExecutionInfo",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.a924478af28315f8"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::client::ArchivedHistory",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.3c3825be1202804f"
+      ],
+      [
         "typescript",
         "function",
         "",
@@ -43702,6 +44170,267 @@
         "sdk/typescript/packages/client/src/clients.ts",
         "integration.connect.FlektorControlClient.invokeArtifact",
         "surface.typescript.connect.FlektorControlClient.invokeArtifact"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchivedExecutionInfo",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchivedExecutionInfo",
+        "surface.typescript.root.ArchivedExecutionInfo"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchivedHistory",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchivedHistory",
+        "surface.typescript.root.ArchivedHistory"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchiveExecution",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveExecution",
+        "surface.typescript.root.ArchiveExecution"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchiveExport",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveExport",
+        "surface.typescript.root.ArchiveExport"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchiveHoldReceipt",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveHoldReceipt",
+        "surface.typescript.root.ArchiveHoldReceipt"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchiveOperations",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations",
+        "surface.typescript.root.ArchiveOperations"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.ArchiveOperations",
+        "export",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations.export",
+        "surface.typescript.root.ArchiveOperations.export"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.ArchiveOperations",
+        "purge",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations.purge",
+        "surface.typescript.root.ArchiveOperations.purge"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.ArchiveOperations",
+        "purgeBlockers",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations.purgeBlockers",
+        "surface.typescript.root.ArchiveOperations.purgeBlockers"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.ArchiveOperations",
+        "setHold",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations.setHold",
+        "surface.typescript.root.ArchiveOperations.setHold"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.ArchiveOperations",
+        "policy",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations.policy",
+        "surface.typescript.root.ArchiveOperations.policy"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.ArchiveOperations",
+        "setPolicy",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations.setPolicy",
+        "surface.typescript.root.ArchiveOperations.setPolicy"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.ArchiveOperations",
+        "query",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations.query",
+        "surface.typescript.root.ArchiveOperations.query"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.ArchiveOperations",
+        "get",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations.get",
+        "surface.typescript.root.ArchiveOperations.get"
+      ],
+      [
+        "typescript",
+        "method",
+        "root.ArchiveOperations",
+        "restore",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveOperations.restore",
+        "surface.typescript.root.ArchiveOperations.restore"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchivePage",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchivePage",
+        "surface.typescript.root.ArchivePage"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchivePolicy",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchivePolicy",
+        "surface.typescript.root.ArchivePolicy"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchivePolicySettings",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchivePolicySettings",
+        "surface.typescript.root.ArchivePolicySettings"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchivePurgeBlocker",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchivePurgeBlocker",
+        "surface.typescript.root.ArchivePurgeBlocker"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchivePurgeReceipt",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchivePurgeReceipt",
+        "surface.typescript.root.ArchivePurgeReceipt"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "root.ArchiveQuery",
+        "sdk/typescript/packages/sdk/src/archive.ts",
+        "integration.root.ArchiveQuery",
+        "surface.typescript.root.ArchiveQuery"
+      ],
+      [
+        "typescript",
+        "method",
+        "nestjs.FlektorControlClient",
+        "invokeArchive",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.nestjs.FlektorControlClient.invokeArchive",
+        "surface.typescript.nestjs.FlektorControlClient.invokeArchive"
+      ],
+      [
+        "typescript",
+        "method",
+        "nestjs.FlektorControlClient",
+        "queryArchive",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.nestjs.FlektorControlClient.queryArchive",
+        "surface.typescript.nestjs.FlektorControlClient.queryArchive"
+      ],
+      [
+        "typescript",
+        "method",
+        "nestjs.FlektorControlClient",
+        "getArchivedExecution",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.nestjs.FlektorControlClient.getArchivedExecution",
+        "surface.typescript.nestjs.FlektorControlClient.getArchivedExecution"
+      ],
+      [
+        "typescript",
+        "method",
+        "nestjs.FlektorControlClient",
+        "restoreArchive",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.nestjs.FlektorControlClient.restoreArchive",
+        "surface.typescript.nestjs.FlektorControlClient.restoreArchive"
+      ],
+      [
+        "typescript",
+        "method",
+        "connect.FlektorControlClient",
+        "invokeArchive",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.connect.FlektorControlClient.invokeArchive",
+        "surface.typescript.connect.FlektorControlClient.invokeArchive"
+      ],
+      [
+        "typescript",
+        "method",
+        "connect.FlektorControlClient",
+        "queryArchive",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.connect.FlektorControlClient.queryArchive",
+        "surface.typescript.connect.FlektorControlClient.queryArchive"
+      ],
+      [
+        "typescript",
+        "method",
+        "connect.FlektorControlClient",
+        "getArchivedExecution",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.connect.FlektorControlClient.getArchivedExecution",
+        "surface.typescript.connect.FlektorControlClient.getArchivedExecution"
+      ],
+      [
+        "typescript",
+        "method",
+        "connect.FlektorControlClient",
+        "restoreArchive",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.connect.FlektorControlClient.restoreArchive",
+        "surface.typescript.connect.FlektorControlClient.restoreArchive"
       ]
     ],
     "scope": {

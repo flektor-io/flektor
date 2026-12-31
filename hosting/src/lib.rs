@@ -29,6 +29,10 @@ pub mod host;
 mod s3_archive;
 #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
 pub use s3_archive::S3ArchiveExporter;
+#[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+mod host_archive;
+#[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+pub use host_archive::HostArchive;
 
 #[cfg(feature = "external-execution")]
 pub use support::external_execution;

@@ -1925,6 +1925,186 @@ impl core::marker::Unpin for flektor_sdk::ApplyBatchRequest
 impl core::marker::UnsafeUnpin for flektor_sdk::ApplyBatchRequest
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::ApplyBatchRequest
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::ApplyBatchRequest
+#[non_exhaustive] pub struct flektor_sdk::client::ArchiveExport
+pub flektor_sdk::client::ArchiveExport::archive_id: alloc::string::String
+pub flektor_sdk::client::ArchiveExport::archived_at: alloc::string::String
+pub flektor_sdk::client::ArchiveExport::manifest_digest: alloc::string::String
+pub flektor_sdk::client::ArchiveExport::read_point: u64
+impl core::clone::Clone for flektor_sdk::client::ArchiveExport
+pub fn flektor_sdk::client::ArchiveExport::clone(&self) -> flektor_sdk::client::ArchiveExport
+impl core::cmp::Eq for flektor_sdk::client::ArchiveExport
+impl core::cmp::PartialEq for flektor_sdk::client::ArchiveExport
+pub fn flektor_sdk::client::ArchiveExport::eq(&self, &flektor_sdk::client::ArchiveExport) -> bool
+impl core::fmt::Debug for flektor_sdk::client::ArchiveExport
+pub fn flektor_sdk::client::ArchiveExport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::client::ArchiveExport
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::client::ArchiveExport
+pub fn flektor_sdk::client::ArchiveExport::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::client::ArchiveExport
+impl core::marker::Send for flektor_sdk::client::ArchiveExport
+impl core::marker::Sync for flektor_sdk::client::ArchiveExport
+impl core::marker::Unpin for flektor_sdk::client::ArchiveExport
+impl core::marker::UnsafeUnpin for flektor_sdk::client::ArchiveExport
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::client::ArchiveExport
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::ArchiveExport
+#[non_exhaustive] pub struct flektor_sdk::client::ArchiveOperations<'a>
+impl<'a> flektor_sdk::client::ArchiveOperations<'a>
+pub async fn flektor_sdk::client::ArchiveOperations<'a>::export(&self, &flektor_sdk::client::ExecutionRef) -> core::result::Result<flektor_sdk::client::ArchiveExport, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::client::ArchiveOperations<'a>::get(&self, &flektor_sdk::client::ExecutionRef) -> core::result::Result<flektor_sdk::client::ArchivedHistory, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::client::ArchiveOperations<'a>::policy(&self) -> core::result::Result<core::option::Option<flektor_sdk::client::ArchivePolicy>, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::client::ArchiveOperations<'a>::purge(&self, &flektor_sdk::client::ExecutionRef, &str) -> core::result::Result<flektor_contracts::ports::archive::ArchivePurgeReceipt, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::client::ArchiveOperations<'a>::purge_blockers(&self, &flektor_sdk::client::ExecutionRef) -> core::result::Result<alloc::vec::Vec<flektor_contracts::ports::archive::PurgeBlocker>, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::client::ArchiveOperations<'a>::query(&self, &flektor_sdk::client::ArchiveQuery) -> core::result::Result<flektor_sdk::client::ArchivePage, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::client::ArchiveOperations<'a>::restore(&self, &flektor_sdk::client::ExecutionRef, &str) -> core::result::Result<flektor_sdk::client::ArchivedHistory, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::client::ArchiveOperations<'a>::set_hold(&self, core::option::Option<&flektor_sdk::client::ExecutionRef>, &str, bool, &str) -> core::result::Result<flektor_contracts::ports::archive::ArchiveHoldReceipt, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::client::ArchiveOperations<'a>::set_policy(&self, &flektor_sdk::client::ArchivePolicySettings, core::option::Option<u64>, &str) -> core::result::Result<flektor_sdk::client::ArchivePolicy, flektor_sdk::client::FlektorError>
+impl<'a> core::marker::Freeze for flektor_sdk::client::ArchiveOperations<'a>
+impl<'a> core::marker::Send for flektor_sdk::client::ArchiveOperations<'a>
+impl<'a> core::marker::Sync for flektor_sdk::client::ArchiveOperations<'a>
+impl<'a> core::marker::Unpin for flektor_sdk::client::ArchiveOperations<'a>
+impl<'a> core::marker::UnsafeUnpin for flektor_sdk::client::ArchiveOperations<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::client::ArchiveOperations<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::ArchiveOperations<'a>
+#[non_exhaustive] pub struct flektor_sdk::client::ArchivePage
+pub flektor_sdk::client::ArchivePage::executions: alloc::vec::Vec<flektor_sdk::client::ArchivedExecutionInfo>
+pub flektor_sdk::client::ArchivePage::next_cursor: alloc::string::String
+impl core::clone::Clone for flektor_sdk::client::ArchivePage
+pub fn flektor_sdk::client::ArchivePage::clone(&self) -> flektor_sdk::client::ArchivePage
+impl core::cmp::Eq for flektor_sdk::client::ArchivePage
+impl core::cmp::PartialEq for flektor_sdk::client::ArchivePage
+pub fn flektor_sdk::client::ArchivePage::eq(&self, &flektor_sdk::client::ArchivePage) -> bool
+impl core::default::Default for flektor_sdk::client::ArchivePage
+pub fn flektor_sdk::client::ArchivePage::default() -> flektor_sdk::client::ArchivePage
+impl core::fmt::Debug for flektor_sdk::client::ArchivePage
+pub fn flektor_sdk::client::ArchivePage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::client::ArchivePage
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::client::ArchivePage where flektor_sdk::client::ArchivePage: core::default::Default
+pub fn flektor_sdk::client::ArchivePage::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::client::ArchivePage
+impl core::marker::Send for flektor_sdk::client::ArchivePage
+impl core::marker::Sync for flektor_sdk::client::ArchivePage
+impl core::marker::Unpin for flektor_sdk::client::ArchivePage
+impl core::marker::UnsafeUnpin for flektor_sdk::client::ArchivePage
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::client::ArchivePage
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::ArchivePage
+#[non_exhaustive] pub struct flektor_sdk::client::ArchivePolicy
+pub flektor_sdk::client::ArchivePolicy::policy: flektor_sdk::client::ArchivePolicySettings
+pub flektor_sdk::client::ArchivePolicy::revision: u64
+impl core::clone::Clone for flektor_sdk::client::ArchivePolicy
+pub fn flektor_sdk::client::ArchivePolicy::clone(&self) -> flektor_sdk::client::ArchivePolicy
+impl core::cmp::Eq for flektor_sdk::client::ArchivePolicy
+impl core::cmp::PartialEq for flektor_sdk::client::ArchivePolicy
+pub fn flektor_sdk::client::ArchivePolicy::eq(&self, &flektor_sdk::client::ArchivePolicy) -> bool
+impl core::fmt::Debug for flektor_sdk::client::ArchivePolicy
+pub fn flektor_sdk::client::ArchivePolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::client::ArchivePolicy
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::client::ArchivePolicy
+pub fn flektor_sdk::client::ArchivePolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::client::ArchivePolicy
+impl core::marker::Send for flektor_sdk::client::ArchivePolicy
+impl core::marker::Sync for flektor_sdk::client::ArchivePolicy
+impl core::marker::Unpin for flektor_sdk::client::ArchivePolicy
+impl core::marker::UnsafeUnpin for flektor_sdk::client::ArchivePolicy
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::client::ArchivePolicy
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::ArchivePolicy
+#[non_exhaustive] pub struct flektor_sdk::client::ArchivePolicySettings
+pub flektor_sdk::client::ArchivePolicySettings::archive_after_seconds: core::option::Option<u64>
+pub flektor_sdk::client::ArchivePolicySettings::archive_keep_seconds: core::option::Option<u64>
+pub flektor_sdk::client::ArchivePolicySettings::artifacts_seconds: core::option::Option<u64>
+pub flektor_sdk::client::ArchivePolicySettings::base: core::option::Option<flektor_contracts::domain::state::snapshot::retention::RetentionPolicy>
+pub flektor_sdk::client::ArchivePolicySettings::index_seconds: core::option::Option<u64>
+pub flektor_sdk::client::ArchivePolicySettings::receipts_seconds: core::option::Option<u64>
+impl core::clone::Clone for flektor_sdk::client::ArchivePolicySettings
+pub fn flektor_sdk::client::ArchivePolicySettings::clone(&self) -> flektor_sdk::client::ArchivePolicySettings
+impl core::cmp::Eq for flektor_sdk::client::ArchivePolicySettings
+impl core::cmp::PartialEq for flektor_sdk::client::ArchivePolicySettings
+pub fn flektor_sdk::client::ArchivePolicySettings::eq(&self, &flektor_sdk::client::ArchivePolicySettings) -> bool
+impl core::default::Default for flektor_sdk::client::ArchivePolicySettings
+pub fn flektor_sdk::client::ArchivePolicySettings::default() -> flektor_sdk::client::ArchivePolicySettings
+impl core::fmt::Debug for flektor_sdk::client::ArchivePolicySettings
+pub fn flektor_sdk::client::ArchivePolicySettings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::client::ArchivePolicySettings
+impl serde_core::ser::Serialize for flektor_sdk::client::ArchivePolicySettings
+pub fn flektor_sdk::client::ArchivePolicySettings::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::client::ArchivePolicySettings
+pub fn flektor_sdk::client::ArchivePolicySettings::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::client::ArchivePolicySettings
+impl core::marker::Send for flektor_sdk::client::ArchivePolicySettings
+impl core::marker::Sync for flektor_sdk::client::ArchivePolicySettings
+impl core::marker::Unpin for flektor_sdk::client::ArchivePolicySettings
+impl core::marker::UnsafeUnpin for flektor_sdk::client::ArchivePolicySettings
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::client::ArchivePolicySettings
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::ArchivePolicySettings
+pub struct flektor_sdk::client::ArchiveQuery
+pub flektor_sdk::client::ArchiveQuery::archive_id: alloc::string::String
+pub flektor_sdk::client::ArchiveQuery::archived_after: alloc::string::String
+pub flektor_sdk::client::ArchiveQuery::archived_before: alloc::string::String
+pub flektor_sdk::client::ArchiveQuery::cursor: alloc::string::String
+pub flektor_sdk::client::ArchiveQuery::page_size: u32
+pub flektor_sdk::client::ArchiveQuery::terminal_status: alloc::string::String
+pub flektor_sdk::client::ArchiveQuery::workflow_id: alloc::string::String
+impl core::clone::Clone for flektor_sdk::client::ArchiveQuery
+pub fn flektor_sdk::client::ArchiveQuery::clone(&self) -> flektor_sdk::client::ArchiveQuery
+impl core::default::Default for flektor_sdk::client::ArchiveQuery
+pub fn flektor_sdk::client::ArchiveQuery::default() -> flektor_sdk::client::ArchiveQuery
+impl core::fmt::Debug for flektor_sdk::client::ArchiveQuery
+pub fn flektor_sdk::client::ArchiveQuery::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for flektor_sdk::client::ArchiveQuery
+pub fn flektor_sdk::client::ArchiveQuery::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for flektor_sdk::client::ArchiveQuery
+impl core::marker::Send for flektor_sdk::client::ArchiveQuery
+impl core::marker::Sync for flektor_sdk::client::ArchiveQuery
+impl core::marker::Unpin for flektor_sdk::client::ArchiveQuery
+impl core::marker::UnsafeUnpin for flektor_sdk::client::ArchiveQuery
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::client::ArchiveQuery
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::ArchiveQuery
+#[non_exhaustive] pub struct flektor_sdk::client::ArchivedExecutionInfo
+pub flektor_sdk::client::ArchivedExecutionInfo::age_seconds: u64
+pub flektor_sdk::client::ArchivedExecutionInfo::archive_id: alloc::string::String
+pub flektor_sdk::client::ArchivedExecutionInfo::archived_at: alloc::string::String
+pub flektor_sdk::client::ArchivedExecutionInfo::execution: flektor_sdk::client::ExecutionRef
+pub flektor_sdk::client::ArchivedExecutionInfo::manifest_digest: alloc::string::String
+pub flektor_sdk::client::ArchivedExecutionInfo::restored_at: alloc::string::String
+pub flektor_sdk::client::ArchivedExecutionInfo::source: alloc::string::String
+pub flektor_sdk::client::ArchivedExecutionInfo::terminal_status: alloc::string::String
+pub flektor_sdk::client::ArchivedExecutionInfo::workflow_id: alloc::string::String
+impl core::clone::Clone for flektor_sdk::client::ArchivedExecutionInfo
+pub fn flektor_sdk::client::ArchivedExecutionInfo::clone(&self) -> flektor_sdk::client::ArchivedExecutionInfo
+impl core::cmp::Eq for flektor_sdk::client::ArchivedExecutionInfo
+impl core::cmp::PartialEq for flektor_sdk::client::ArchivedExecutionInfo
+pub fn flektor_sdk::client::ArchivedExecutionInfo::eq(&self, &flektor_sdk::client::ArchivedExecutionInfo) -> bool
+impl core::default::Default for flektor_sdk::client::ArchivedExecutionInfo
+pub fn flektor_sdk::client::ArchivedExecutionInfo::default() -> flektor_sdk::client::ArchivedExecutionInfo
+impl core::fmt::Debug for flektor_sdk::client::ArchivedExecutionInfo
+pub fn flektor_sdk::client::ArchivedExecutionInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::client::ArchivedExecutionInfo
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::client::ArchivedExecutionInfo where flektor_sdk::client::ArchivedExecutionInfo: core::default::Default
+pub fn flektor_sdk::client::ArchivedExecutionInfo::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::client::ArchivedExecutionInfo
+impl core::marker::Send for flektor_sdk::client::ArchivedExecutionInfo
+impl core::marker::Sync for flektor_sdk::client::ArchivedExecutionInfo
+impl core::marker::Unpin for flektor_sdk::client::ArchivedExecutionInfo
+impl core::marker::UnsafeUnpin for flektor_sdk::client::ArchivedExecutionInfo
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::client::ArchivedExecutionInfo
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::ArchivedExecutionInfo
+#[non_exhaustive] pub struct flektor_sdk::client::ArchivedHistory
+pub flektor_sdk::client::ArchivedHistory::events: alloc::vec::Vec<serde_json::value::Value>
+pub flektor_sdk::client::ArchivedHistory::info: flektor_sdk::client::ArchivedExecutionInfo
+pub flektor_sdk::client::ArchivedHistory::read_point: u64
+impl core::clone::Clone for flektor_sdk::client::ArchivedHistory
+pub fn flektor_sdk::client::ArchivedHistory::clone(&self) -> flektor_sdk::client::ArchivedHistory
+impl core::cmp::PartialEq for flektor_sdk::client::ArchivedHistory
+pub fn flektor_sdk::client::ArchivedHistory::eq(&self, &flektor_sdk::client::ArchivedHistory) -> bool
+impl core::fmt::Debug for flektor_sdk::client::ArchivedHistory
+pub fn flektor_sdk::client::ArchivedHistory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::client::ArchivedHistory
+impl core::marker::Freeze for flektor_sdk::client::ArchivedHistory
+impl core::marker::Send for flektor_sdk::client::ArchivedHistory
+impl core::marker::Sync for flektor_sdk::client::ArchivedHistory
+impl core::marker::Unpin for flektor_sdk::client::ArchivedHistory
+impl core::marker::UnsafeUnpin for flektor_sdk::client::ArchivedHistory
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::client::ArchivedHistory
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::ArchivedHistory
 #[non_exhaustive] pub struct flektor_sdk::client::Artifacts<'a>
 impl<'a> flektor_sdk::client::Artifacts<'a>
 pub async fn flektor_sdk::client::Artifacts<'a>::begin_write(&self, flektor_contracts::ports::artifact::ArtifactWriteMetadata) -> core::result::Result<flektor_contracts::ports::artifact::ArtifactWriteHandle, flektor_sdk::client::FlektorError>
@@ -2692,6 +2872,7 @@ impl<'a> !core::panic::unwind_safe::UnwindSafe for flektor_sdk::Executions<'a>
 #[non_exhaustive] pub struct flektor_sdk::client::Flektor
 impl flektor_sdk::Flektor
 pub fn flektor_sdk::Flektor::activations(&self) -> flektor_sdk::Activations<'_>
+pub fn flektor_sdk::Flektor::archive(&self) -> flektor_sdk::client::ArchiveOperations<'_>
 pub fn flektor_sdk::Flektor::artifacts(&self) -> flektor_sdk::client::Artifacts<'_>
 pub fn flektor_sdk::Flektor::builder(flektor_sdk::client::Scope) -> flektor_sdk::FlektorBuilder
 pub async fn flektor_sdk::Flektor::close(self) -> core::result::Result<(), flektor_sdk::client::FlektorError>
@@ -4466,6 +4647,7 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::Scope
 #[non_exhaustive] pub struct flektor_sdk::client::ScopedFlektor<'a>
 impl flektor_sdk::ScopedFlektor<'_>
 pub fn flektor_sdk::ScopedFlektor<'_>::activations(&self) -> flektor_sdk::Activations<'_>
+pub fn flektor_sdk::ScopedFlektor<'_>::archive(&self) -> flektor_sdk::client::ArchiveOperations<'_>
 pub fn flektor_sdk::ScopedFlektor<'_>::artifacts(&self) -> flektor_sdk::client::Artifacts<'_>
 pub fn flektor_sdk::ScopedFlektor<'_>::diagnostics(&self) -> flektor_sdk::Diagnostics<'_>
 pub fn flektor_sdk::ScopedFlektor<'_>::events(&self) -> flektor_sdk::Events<'_>
@@ -8073,6 +8255,7 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::ExecutionResu
 #[non_exhaustive] pub struct flektor_sdk::prelude::Flektor
 impl flektor_sdk::Flektor
 pub fn flektor_sdk::Flektor::activations(&self) -> flektor_sdk::Activations<'_>
+pub fn flektor_sdk::Flektor::archive(&self) -> flektor_sdk::client::ArchiveOperations<'_>
 pub fn flektor_sdk::Flektor::artifacts(&self) -> flektor_sdk::client::Artifacts<'_>
 pub fn flektor_sdk::Flektor::builder(flektor_sdk::client::Scope) -> flektor_sdk::FlektorBuilder
 pub async fn flektor_sdk::Flektor::close(self) -> core::result::Result<(), flektor_sdk::client::FlektorError>
@@ -10828,6 +11011,7 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::ExplainNode
 #[non_exhaustive] pub struct flektor_sdk::Flektor
 impl flektor_sdk::Flektor
 pub fn flektor_sdk::Flektor::activations(&self) -> flektor_sdk::Activations<'_>
+pub fn flektor_sdk::Flektor::archive(&self) -> flektor_sdk::client::ArchiveOperations<'_>
 pub fn flektor_sdk::Flektor::artifacts(&self) -> flektor_sdk::client::Artifacts<'_>
 pub fn flektor_sdk::Flektor::builder(flektor_sdk::client::Scope) -> flektor_sdk::FlektorBuilder
 pub async fn flektor_sdk::Flektor::close(self) -> core::result::Result<(), flektor_sdk::client::FlektorError>
@@ -12524,6 +12708,7 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::client::Scope
 #[non_exhaustive] pub struct flektor_sdk::ScopedFlektor<'a>
 impl flektor_sdk::ScopedFlektor<'_>
 pub fn flektor_sdk::ScopedFlektor<'_>::activations(&self) -> flektor_sdk::Activations<'_>
+pub fn flektor_sdk::ScopedFlektor<'_>::archive(&self) -> flektor_sdk::client::ArchiveOperations<'_>
 pub fn flektor_sdk::ScopedFlektor<'_>::artifacts(&self) -> flektor_sdk::client::Artifacts<'_>
 pub fn flektor_sdk::ScopedFlektor<'_>::diagnostics(&self) -> flektor_sdk::Diagnostics<'_>
 pub fn flektor_sdk::ScopedFlektor<'_>::events(&self) -> flektor_sdk::Events<'_>

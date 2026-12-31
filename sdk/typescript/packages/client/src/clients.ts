@@ -35,6 +35,14 @@ import {
   type ExplainReadinessRequest,
   type ExplainReadinessResponse,
   type GetUpdateResultRequest,
+  type ArchiveCommandRequest,
+  type ArchiveCommandResponse,
+  type QueryArchiveRequest,
+  type QueryArchiveResponse,
+  type GetArchivedExecutionRequest,
+  type GetArchivedExecutionResponse,
+  type RestoreArchiveRequest,
+  type RestoreArchiveResponse,
   type ArtifactCommandRequest,
   type ArtifactCommandResponse,
   type GetPromiseRequest,
@@ -645,6 +653,34 @@ export class FlektorControlClient extends ServiceClient {
     options?: CallOptions,
   ): Promise<ArtifactCommandResponse> {
     return this.unary('InvokeArtifact', request as unknown as Request, options);
+  }
+  invokeArchive(
+    request: ArchiveCommandRequest,
+    options?: CallOptions,
+  ): Promise<ArchiveCommandResponse> {
+    return this.unary('InvokeArchive', request as unknown as Request, options);
+  }
+  queryArchive(
+    request: QueryArchiveRequest,
+    options?: CallOptions,
+  ): Promise<QueryArchiveResponse> {
+    return this.unary('QueryArchive', request as unknown as Request, options);
+  }
+  getArchivedExecution(
+    request: GetArchivedExecutionRequest,
+    options?: CallOptions,
+  ): Promise<GetArchivedExecutionResponse> {
+    return this.unary(
+      'GetArchivedExecution',
+      request as unknown as Request,
+      options,
+    );
+  }
+  restoreArchive(
+    request: RestoreArchiveRequest,
+    options?: CallOptions,
+  ): Promise<RestoreArchiveResponse> {
+    return this.unary('RestoreArchive', request as unknown as Request, options);
   }
   getPromise(
     request: GetPromiseRequest,

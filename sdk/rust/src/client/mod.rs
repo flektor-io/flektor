@@ -157,6 +157,9 @@ mod protobuf_integer {
 
 #[cfg(feature = "protocol")]
 mod admin;
+#[cfg(feature = "protocol")]
+mod archive;
+#[cfg(feature = "protocol")]
 mod artifacts;
 #[cfg(feature = "runtime")]
 mod builder;
@@ -197,6 +200,12 @@ pub use admin::{
     DeploymentBuildPage, HostAdminClient, HostAdminClientOptions, QuarantinePage,
     QuarantinedIngressSummary, TenantUsageSnapshot, WorkerPage, WorkerSummary, WorkflowVersionPage,
     WorkflowVersionStatus, WorkflowVersionSummary,
+};
+#[cfg(feature = "protocol")]
+#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
+pub use archive::{
+    ArchiveExport, ArchiveOperations, ArchivePage, ArchivePolicy, ArchivePolicySettings,
+    ArchiveQuery, ArchivedExecutionInfo, ArchivedHistory,
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]

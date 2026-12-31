@@ -71,6 +71,8 @@ use crate::protocol_impl::port_bridge::PortBridgeClient;
 #[cfg(all(any(test, feature = "testing"), feature = "egress"))]
 use crate::protocol_impl::remote_definition::HttpRemoteResolver;
 
+#[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+mod archive_access;
 mod batch_recovery;
 mod batch_recovery_dispatch;
 mod graph_admission;
@@ -1079,12 +1081,23 @@ impl EmbeddedControlHost {
                     .map(|authority| Arc::new(WorkerActivationBroker::with_port(authority)))
             })
             .or_else(|| in_memory.then(|| Arc::new(WorkerActivationBroker::volatile())));
+        let scope_credentials = Arc::new(StdRwLock::new(Arc::from([])));
+        #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+        let archive_control = runtime.host().archive().map(|archive| {
+            archive.authorize_with(Arc::new(archive_access::ArchiveAccess {
+                configured: runtime.host().authorization_port().cloned(),
+                credentials: Arc::clone(&scope_credentials),
+            }));
+            archive.exporter() as Arc<dyn ArchiveControlPort>
+        });
+        #[cfg(not(all(flektor_host_s3, not(target_arch = "wasm32"))))]
+        let archive_control: Option<Arc<dyn ArchiveControlPort>> = None;
         let host = Arc::new(Self {
             runtime: Arc::new(RwLock::new(runtime)),
             #[cfg(test)]
             runtime_read_gate: None,
             token: ConstantTimeToken::new(token),
-            scope_credentials: Arc::new(StdRwLock::new(Arc::from([]))),
+            scope_credentials,
             worker_broker,
             receipts: Arc::new(Mutex::new(BTreeMap::new())),
             remote_resolver: None,
@@ -1146,7 +1159,7 @@ impl EmbeddedControlHost {
             schedule_audit: None,
             admin_identity_verifier: None,
             admin_audit: None,
-            archive_control: None,
+            archive_control,
         });
         Ok(host)
     }

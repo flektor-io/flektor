@@ -119,6 +119,20 @@ export type {
   NodeMetricsPolicy,
 } from '@flektor-io/core';
 export type {
+  ArchivedExecutionInfo,
+  ArchivedHistory,
+  ArchiveExecution,
+  ArchiveExport,
+  ArchiveHoldReceipt,
+  ArchiveOperations,
+  ArchivePage,
+  ArchivePolicy,
+  ArchivePolicySettings,
+  ArchivePurgeBlocker,
+  ArchivePurgeReceipt,
+  ArchiveQuery,
+} from './archive.js';
+export type {
   ArtifactManifest,
   ArtifactOperations,
   ArtifactOwner,

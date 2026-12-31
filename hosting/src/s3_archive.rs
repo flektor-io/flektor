@@ -11,12 +11,13 @@ use flektor_contracts::domain::{
     state::RetentionPolicy,
 };
 use flektor_contracts::ports::{
-    ArchiveHoldReceipt, ArchivePurgeReceipt, ArchiveStorePort, ArtifactStorePort, AuditStorePort,
-    AuthorizationPort, ExecutionStore, PurgeBlocker, ResourceLifecycle,
+    ArchiveHoldReceipt, ArchivePolicyWrite, ArchivePurgeReceipt, ArchiveStorePort,
+    ArtifactStorePort, AuditStorePort, AuthorizationPort, ExecutionStore, PurgeBlocker,
+    ResourceLifecycle, ScopeRetentionPolicyReceipt, ScopeRetentionPolicyState,
 };
 use flektor_core::application::archive::{
     ArchiveExportError, ArchiveExporter, ArchiveExporterDependencies, ArchiveHoldManager,
-    ArchiveOptions, ArchivePurgeError, ArchivePurger,
+    ArchiveOptions, ArchivePolicyManager, ArchivePurgeError, ArchivePurger,
 };
 use flektor_core::application::archive_reader::{
     ArchiveQueryResult, ArchiveReadError, ArchiveReadQuery, ArchiveReader, ArchiveRestoreResult,
@@ -30,6 +31,8 @@ pub struct S3ArchiveExporter {
     purger: ArchivePurger,
     holds: ArchiveHoldManager,
     reader: ArchiveReader,
+    policies: ArchivePolicyManager,
+    host_retention: RetentionPolicy,
 }
 
 impl S3ArchiveExporter {
@@ -70,6 +73,12 @@ impl S3ArchiveExporter {
         let holds = ArchiveHoldManager::new(
             Arc::clone(&archive_store),
             Arc::clone(&authorization),
+            Arc::clone(&audit),
+        )
+        .map_err(|_| ArchiveExportError::InvalidConfiguration)?;
+        let policies = ArchivePolicyManager::new(
+            Arc::clone(&archive_store),
+            Arc::clone(&authorization),
             audit,
         )
         .map_err(|_| ArchiveExportError::InvalidConfiguration)?;
@@ -81,7 +90,7 @@ impl S3ArchiveExporter {
                 authorization,
                 event_redactor: Arc::new(RuntimeArchiveEventRedactor),
             },
-            host_retention,
+            host_retention.clone(),
             options,
             MIN_S3_PART_SIZE,
         )?;
@@ -90,7 +99,31 @@ impl S3ArchiveExporter {
             purger,
             holds,
             reader,
+            policies,
+            host_retention,
         })
+    }
+
+    /// Returns the retention windows that apply to the scopes without their own policy.
+    pub(crate) fn host_retention(&self) -> &RetentionPolicy {
+        &self.host_retention
+    }
+
+    /// Returns the retention policy that the scope of `context` wrote.
+    pub async fn retention_policy(
+        &self,
+        context: &NodeContext,
+    ) -> Result<Option<ScopeRetentionPolicyState>, ArchivePurgeError> {
+        self.policies.policy(context).await
+    }
+
+    /// Writes the retention policy of the scope of `context`.
+    pub async fn set_retention_policy(
+        &self,
+        context: &NodeContext,
+        write: ArchivePolicyWrite,
+    ) -> Result<ScopeRetentionPolicyReceipt, ArchivePurgeError> {
+        self.policies.set_policy(context, write).await
     }
 
     /// Exports one explicitly selected terminal execution.

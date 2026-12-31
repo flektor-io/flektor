@@ -1690,6 +1690,13 @@
       ]
     },
     {
+      "name": "flektor.control.v1.ControlService.InvokeArchive",
+      "stability": "experimental",
+      "idempotent": false,
+      "receipt": false,
+      "keyFields": []
+    },
+    {
       "name": "flektor.control.v1.ControlService.CreateSchedule",
       "stability": "experimental",
       "idempotent": true,
@@ -7373,6 +7380,10 @@
     },
     "flektor.control.v1.ControlService.GetPromise": {
       "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.InvokeArchive": {
+      "idempotent": false,
       "receipt": false
     },
     "flektor.control.v1.ControlService.InvokeArtifact": {
@@ -25409,6 +25420,46 @@
               "type": "integer",
               "minimum": 3600,
               "maximum": 2592000
+            },
+            "archive": {
+              "description": "The execution archive. Exporting needs the retention and artifacts modules, S3 artifacts with server-side encryption, and business audit.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "archiveAfterS": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 31536000
+                },
+                "chunkBytes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 67108864
+                },
+                "maxBytes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1073741824
+                },
+                "maxConcurrent": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 256
+                },
+                "maxConcurrentPerScope": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64
+                },
+                "exportsPerScopePerMinute": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                }
+              }
             }
           }
         },
@@ -27142,7 +27193,7 @@
               ]
             },
             "modules": {
-              "description": "Schema modules to add to the base. The modules that they require are added too. Only promises, schedules, quarantine, locks, human-tasks and visibility add an SDK feature beyond the base; the other optional modules only create their tables.",
+              "description": "Schema modules to add to the base. The modules that they require are added too. Only promises, schedules, quarantine, locks, human-tasks, visibility and retention add an SDK feature beyond the base; the other optional modules only create their tables.",
               "type": "array",
               "uniqueItems": true,
               "items": {
@@ -34187,6 +34238,14 @@
       "flektor.control.v1.RestoreArchiveResponse": {
         "receipt": 1,
         "execution": 2
+      },
+      "flektor.control.v1.ArchiveOperationRequest": {
+        "scope": 1,
+        "operation": 2,
+        "input_json": 3
+      },
+      "flektor.control.v1.ArchiveOperationResponse": {
+        "output_json": 1
       },
       "flektor.control.v1.ScheduleTarget": {
         "version": 1,

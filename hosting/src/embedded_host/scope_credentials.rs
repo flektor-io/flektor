@@ -110,6 +110,18 @@ impl ScopedControlCredential {
         matches.then(|| Arc::clone(&self.grants))
     }
 
+    /// Returns the issuer and the grants of the credential whose subject is `principal`.
+    pub(crate) fn subject_grants(&self, principal: &Principal) -> Option<(&str, &[ScopeGrant])> {
+        if self.token.is_some() {
+            return (principal.subject == self.credential_id)
+                .then(|| (STATIC_CREDENTIAL_ISSUER, self.grants.as_ref()));
+        }
+        self.identity
+            .as_ref()
+            .filter(|(_, subject)| subject == &principal.subject)
+            .map(|(issuer, _)| (issuer.as_str(), self.grants.as_ref()))
+    }
+
     pub(crate) fn allows(
         &self,
         principal: &Principal,

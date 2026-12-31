@@ -611,6 +611,18 @@ pub trait ArchiveControlPort: Send + Sync {
         principal: VerifiedIdentity,
         request: pb::RestoreArchiveRequest,
     ) -> Result<pb::RestoreArchiveResponse, ControlError>;
+
+    /// Runs one of the archive operations that change or manage the archive of a scope.
+    async fn invoke_archive(
+        &self,
+        _principal: VerifiedIdentity,
+        _request: pb::ArchiveOperationRequest,
+    ) -> Result<pb::ArchiveOperationResponse, ControlError> {
+        Err(ControlError::new(
+            ControlErrorCode::Unavailable,
+            "ARCHIVE_UNAVAILABLE",
+        ))
+    }
 }
 
 #[async_trait]
@@ -772,6 +784,17 @@ pub trait ControlHost: Send + Sync + 'static {
         _context: ControlRequestContext,
         _request: pb::RestoreArchiveRequest,
     ) -> Result<pb::RestoreArchiveResponse, ControlError> {
+        Err(ControlError::new(
+            ControlErrorCode::Unavailable,
+            "ARCHIVE_UNAVAILABLE",
+        ))
+    }
+
+    async fn invoke_archive(
+        &self,
+        _context: ControlRequestContext,
+        _request: pb::ArchiveOperationRequest,
+    ) -> Result<pb::ArchiveOperationResponse, ControlError> {
         Err(ControlError::new(
             ControlErrorCode::Unavailable,
             "ARCHIVE_UNAVAILABLE",
@@ -1646,6 +1669,19 @@ impl pb::control_service_server::ControlService for ControlGrpcService {
         Ok(GrpcResponse::new(
             self.host
                 .restore_archive(context, request)
+                .await
+                .map_err(Status::from)?,
+        ))
+    }
+
+    async fn invoke_archive(
+        &self,
+        request: Request<pb::ArchiveOperationRequest>,
+    ) -> Result<GrpcResponse<pb::ArchiveOperationResponse>, Status> {
+        let context = grpc_context(&request);
+        Ok(GrpcResponse::new(
+            self.host
+                .invoke_archive(context, request.into_inner())
                 .await
                 .map_err(Status::from)?,
         ))

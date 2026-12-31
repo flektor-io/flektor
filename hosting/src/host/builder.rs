@@ -121,6 +121,8 @@ impl Default for HostBuilder {
             state: HostState {
                 #[cfg(feature = "ingress-http")]
                 http_ingress: None,
+                #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+                archive: None,
                 mode: HostMode::Production,
                 engine_identity: EngineIdentityOptions::default(),
                 ports: RuntimePorts::default(),

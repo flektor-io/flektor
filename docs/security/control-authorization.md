@@ -43,6 +43,7 @@ verified identity and one permission decision before accessing their provider or
 | `query_archive` | D | verified control identity | identity-bound | yes: `workflow.read` | read |
 | `get_archived_execution` | D | verified control identity | identity-bound | yes: `workflow.read` | read |
 | `restore_archive` | D | verified control identity | identity-bound | yes: `workflow.control` | write |
+| `invoke_archive` | D | verified control identity | identity-bound | yes: `workflow.read`, `workflow.control`, `retention.hold` | write |
 | `get_execution` | D | verified control identity | identity-bound | yes: `workflow.read` | read |
 | `get_pending_execution_status` | D | verified control identity | identity-bound | yes: `workflow.read` | read |
 | `hold_pending_gate` | D | verified control identity | identity-bound | yes: `workflow.control` | write |

@@ -1,4 +1,6 @@
 use crate::engine_core::host::builder::EventSourceConsumer;
+#[cfg(all(feature = "protocol", flektor_host_s3, not(target_arch = "wasm32")))]
+use crate::host_archive::HostArchive;
 use std::fmt::{Formatter, Result as FmtResult};
 use std::sync::Arc;
 use std::time::Duration;
@@ -148,6 +150,11 @@ impl Host {
         port: Arc<dyn SourceBindingRegistryPort>,
     ) {
         self.state.ports.source_bindings = Some(port);
+    }
+
+    #[cfg(all(feature = "protocol", flektor_host_s3, not(target_arch = "wasm32")))]
+    pub(crate) fn archive(&self) -> Option<&HostArchive> {
+        self.state.archive.as_ref()
     }
 
     /// Turns the pending HTTP ingress settings into a resource that starts with the Host.

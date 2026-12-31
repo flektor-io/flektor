@@ -111,7 +111,7 @@ proptest.workspace = true
 reqwest.workspace = true
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 tempfile = "3"
-testcontainers-modules = { version = "0.15.0", features = ["postgres", "hashicorp_vault"] }
+testcontainers-modules = { version = "0.15.0", features = ["postgres", "hashicorp_vault", "localstack"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "net"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
 tokio-stream = { workspace = true, features = ["net"] }
@@ -132,6 +132,11 @@ required-features = ["testing"]
 name = "public_surface"
 path = "tests/public_surface.rs"
 
+
+[[test]]
+name = "host_archive"
+path = "tests/host_archive.rs"
+required-features = ["runtime", "postgres", "protocol", "s3", "audit"]
 
 [[test]]
 name = "workflow_language"
