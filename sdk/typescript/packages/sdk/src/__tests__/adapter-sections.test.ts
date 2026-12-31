@@ -39,4 +39,20 @@ describe('Host adapter sections', () => {
     // Assert
     expect(check).not.toThrow();
   });
+
+  test('requires the OIDC capability for the identity section', () => {
+    // Arrange
+    const options = {
+      identity: {
+        issuer: 'https://issuer.example',
+        jwksUrl: 'https://issuer.example/jwks.json',
+      },
+    };
+
+    // Act
+    const check = () => requireAdapterCapabilities(options, ['graph']);
+
+    // Assert
+    expect(check).toThrow('adapter-oidc');
+  });
 });
