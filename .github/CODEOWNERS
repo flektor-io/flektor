@@ -126,6 +126,7 @@
 /apps/playground/ @flektor-io/maintainers
 /apps/tests/cluster-tests/ @flektor-io/maintainers
 /apps/component-runner/ @flektor-io/maintainers
+/apps/conformance-host/ @flektor-io/maintainers
 /apps/process-launcher/ @flektor-io/maintainers
 /apps/tests/runtime-loom-tests/ @flektor-io/maintainers
 # sdk_rust

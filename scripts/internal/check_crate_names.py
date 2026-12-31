@@ -54,6 +54,8 @@ class CrateNameCatalog:
             return "flektor-app-benchmarks-runtime-loom-tests"
         if parts == ["scripts", "operation-catalog"]:
             return "flektor-operation-catalog-exporter"
+        if parts == ["apps", "cli"]:
+            return "flektor-cli"
         if parts == ["plugins", "api"]:
             return "flektor-plugin-sdk"
         if parts == ["engine", "host-api"]:

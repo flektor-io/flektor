@@ -450,7 +450,7 @@ jobs:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target/native-host-build/${{ matrix.target }}/universal
         run: |
           set -euo pipefail
-          cargo build -p flektor-app-cli --bin flektorctl --target "$TARGET" --release --locked
+          cargo build -p flektor-cli --bin flektorctl --target "$TARGET" --release --locked
           mkdir -p "target/cli-builds/$TARGET"
           cp "$CARGO_TARGET_DIR/$TARGET/release/flektorctl" "target/cli-builds/$TARGET/flektorctl"
       - name: Upload the macOS CLI
@@ -532,7 +532,7 @@ jobs:
           TARGET: ${{ matrix.target }}
       - name: Build the release CLI on hosted runners
         if: inputs.confirm == 'VALIDATE' && runner.os != 'Linux'
-        run: cargo build --package flektor-app-cli --bin flektorctl --target "$TARGET" --release --locked
+        run: cargo build --package flektor-cli --bin flektorctl --target "$TARGET" --release --locked
         env:
           TARGET: ${{ matrix.target }}
       - name: Stage the target binary
@@ -759,7 +759,7 @@ jobs:
         run: |
           # The npm tarball check builds its conformance Host offline.
           cargo +1.100.1 fetch --locked
-          for package in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk; do
+          for package in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk flektor-connector-http flektor-connector-s3 flektor-connector-decision-table flektor-connector-http-provider flektor-connector-s3-provider flektor-cli; do
             cargo +1.100.1 check -p "$package" --lib --all-features --locked
             cargo +1.100.1 package -p "$package" --list --locked >/dev/null
           done
@@ -830,6 +830,7 @@ jobs:
             runtime_directory="${runtime_manifest%/package.json}"
             (cd "$runtime_directory" && npm pack --pack-destination "$release_root/typescript")
           done < "$RUNNER_TEMP/runtimes.txt"
+          python3 scripts/internal/package_cli_npm.py --output-root "$release_root/typescript"
           mkdir -p target/size-inputs/sdk/typescript/packages/sdk/dist
           cp -R sdk/typescript/packages/sdk/dist/wasm target/size-inputs/sdk/typescript/packages/sdk/dist/
           mkdir -p target/size-inputs/sdk/typescript/packages/kernel/dist
@@ -845,7 +846,7 @@ jobs:
           cargo bloat --release --crates -n 40 --package flektor-app-loopback --lib \
             --no-default-features --features runtime --target x86_64-unknown-linux-gnu \
             > target/size-inputs/composition/native-crates.txt
-          cargo bloat --release --crates -n 40 --package flektor-app-cli --bin flektorctl \
+          cargo bloat --release --crates -n 40 --package flektor-cli --bin flektorctl \
             --target x86_64-unknown-linux-gnu \
             > target/size-inputs/composition/flektorctl-crates.txt
           python3 scripts/internal/wasm_size_report.py \
@@ -1758,6 +1759,34 @@ jobs:
             "${fetch[@]}" "$package_tarball_url" --output "$package_tarball"
             cmp "target/release-artifacts/typescript/${package_filename}" "$package_tarball"
           done
+      - name: Verify the published CLI packages
+        run: |
+          set -euo pipefail
+          fetch=(curl --fail --silent --show-error --location --retry 30 --retry-delay 20 --retry-all-errors)
+          python3 - <<'PY' > "$RUNNER_TEMP/cli-packages.tsv"
+          import json
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "scripts/internal")
+          from check_first_release_scope import cli_manifests
+
+          for path in cli_manifests(Path(".")):
+              manifest = json.loads(Path(path).read_text(encoding="utf-8"))
+              print(f"{manifest['name']}\t{manifest['version']}")
+          PY
+          mkdir -p target/published/npm
+          while IFS=$'\t' read -r package version; do
+            filename="${package#@}"
+            filename="${filename//\//-}-${version}.tgz"
+            encoded="${package/@/%40}"
+            encoded="${encoded//\//%2f}"
+            metadata="target/published/npm/${filename}.json"
+            "${fetch[@]}" "https://registry.npmjs.org/${encoded}/${version}" --output "$metadata"
+            url="$(node -e 'const fs=require("fs"); process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).dist?.tarball ?? "")' "$metadata")"
+            "${fetch[@]}" "$url" --output "target/published/npm/${filename}"
+            cmp "target/release-artifacts/typescript/${filename}" "target/published/npm/${filename}"
+          done < "$RUNNER_TEMP/cli-packages.tsv"
       - name: Verify published runtime URLs anonymously
         env:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}

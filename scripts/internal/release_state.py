@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from check_first_release_scope import runtime_manifests
+from check_first_release_scope import cli_manifests, runtime_manifests
 from release_candidate_digests import CandidateDigestError, create_manifest, verify_manifest
 
 
@@ -40,6 +40,12 @@ CRATES = (
     "flektor-runtime",
     "flektor-host",
     "flektor-sdk",
+    "flektor-connector-http",
+    "flektor-connector-s3",
+    "flektor-connector-decision-table",
+    "flektor-connector-http-provider",
+    "flektor-connector-s3-provider",
+    "flektor-cli",
 )
 FROZEN_INPUTS = (
     "Cargo.lock",
@@ -194,9 +200,9 @@ def record(
 
 
 def npm_tarballs(root: Path, artifacts: Path) -> list[tuple[str, str, Path]]:
-    """List the npm products in publication order: every runtime before the SDK."""
+    """List the npm products in publication order: platform packages before their dependents."""
     products = []
-    for manifest_path in [*runtime_manifests(root), SDK_MANIFEST]:
+    for manifest_path in [*runtime_manifests(root), *cli_manifests(root), SDK_MANIFEST]:
         manifest = json.loads((root / manifest_path).read_text(encoding="utf-8"))
         name, version = manifest["name"], manifest["version"]
         filename = f"{name.removeprefix('@').replace('/', '-')}-{version}.tgz"
@@ -259,7 +265,7 @@ def _release_version(value: str) -> tuple[int, ...] | None:
 def npm_latest_plan(root: Path, fetch: Fetch) -> list[str]:
     """List the packages whose `latest` tag is behind this release, with the SDK last."""
     behind = []
-    for manifest_path in [*runtime_manifests(root), SDK_MANIFEST]:
+    for manifest_path in [*runtime_manifests(root), *cli_manifests(root), SDK_MANIFEST]:
         manifest = json.loads((root / manifest_path).read_text(encoding="utf-8"))
         name, version = manifest["name"], manifest["version"]
         release = _release_version(version)

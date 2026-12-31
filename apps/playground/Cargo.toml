@@ -67,7 +67,7 @@ flektor-infrastructure-telemetry = { workspace = true, features = ["telemetry-ot
 axum.workspace = true
 clap.workspace = true
 flektor-host = { workspace = true, features = ["archive-s3", "identity-oidc", "ingress-http", "plugin-host", "plugin-manager", "postgres", "protocol", "testing"] }
-flektor-app-cli.workspace = true
+flektor-cli.workspace = true
 flektor-hosting-testkit = { workspace = true, features = ["containers", "testing"] }
 reqwest.workspace = true
 tonic.workspace = true

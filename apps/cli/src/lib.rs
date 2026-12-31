@@ -1,5 +1,9 @@
 //! Flektor command operations and local Host lifecycle.
 //!
+//! This package ships `flektorctl`, and `flektor-server` behind the `server` feature. Its library
+//! exports exist for those binaries and for the tests of this repository. They are not a
+//! compatibility promise and can change in any release.
+//!
 //! Durable Host storage is provided by PostgreSQL. Local development can run statelessly.
 
 mod admin_client;

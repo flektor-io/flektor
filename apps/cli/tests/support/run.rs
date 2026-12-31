@@ -1,7 +1,7 @@
-use flektor_app_cli::operation_error::OperationError;
-use flektor_app_cli::operations::{Cli, execute};
-use flektor_app_cli::ui::console::Console;
-use flektor_app_cli::ui::terminal::Terminal;
+use flektor_cli::operation_error::OperationError;
+use flektor_cli::operations::{Cli, execute};
+use flektor_cli::ui::console::Console;
+use flektor_cli::ui::terminal::Terminal;
 
 /// Runs one command as a script would, without a terminal, and returns what it printed.
 pub async fn run(cli: Cli) -> Result<String, OperationError> {

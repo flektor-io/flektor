@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy versioned inputs into the standalone Core, Runtime, and Host packages."""
+"""Copy versioned inputs into the standalone published packages."""
 
 from __future__ import annotations
 
@@ -47,6 +47,10 @@ ADDITIONAL_ASSETS = (
     ("contracts/1.0.0/errors.json", "engine/host-api/src/domain/error/errors.json"),
     ("contracts/1.0.0/operation-catalog.json", "sdk/rust/resources/operation-catalog.json"),
     ("contracts/1.0.0/operations.json", "sdk/rust/resources/operations.json"),
+    ("contracts/1.0.0/errors.json", "apps/cli/resources/errors.json"),
+    ("contracts/1.0.0/operation-catalog.json", "apps/cli/resources/operation-catalog.json"),
+    ("contracts/1.0.0/capability-descriptors.json", "connectors/http/provider/resources/capability-descriptors.json"),
+    ("contracts/1.0.0/capability-descriptors.json", "connectors/s3/provider/resources/capability-descriptors.json"),
 )
 
 

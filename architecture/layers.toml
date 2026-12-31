@@ -1,8 +1,8 @@
 # Canonical source and Cargo package owners. Package edges follow the declared Cargo graph.
 
 [layers.apps]
-source_paths = ["apps/benchmarks/benches", "apps/cli/src", "apps/cli/tests", "apps/component-runner/src", "apps/loopback/benches", "apps/loopback/src", "apps/loopback/tests", "apps/playground/src", "apps/playground/tests", "apps/tests/cluster-tests/src", "apps/tests/cluster-tests/tests", "apps/tests/runtime-loom-tests/src"]
-package_paths = ["apps/benchmarks", "apps/cli", "apps/component-runner", "apps/loopback", "apps/playground", "apps/tests/cluster-tests", "apps/tests/runtime-loom-tests"]
+source_paths = ["apps/benchmarks/benches", "apps/cli/src", "apps/cli/tests", "apps/component-runner/src", "apps/conformance-host/src", "apps/loopback/benches", "apps/loopback/src", "apps/loopback/tests", "apps/playground/src", "apps/playground/tests", "apps/tests/cluster-tests/src", "apps/tests/cluster-tests/tests", "apps/tests/runtime-loom-tests/src"]
+package_paths = ["apps/benchmarks", "apps/cli", "apps/component-runner", "apps/conformance-host", "apps/loopback", "apps/playground", "apps/tests/cluster-tests", "apps/tests/runtime-loom-tests"]
 may_depend_on = ["connector_cache_provider", "connector_data_plane_provider", "connector_data_validation", "connector_dataframe_provider", "connector_decision_table", "connector_http", "connector_http_provider", "connector_messaging_provider", "connector_python", "connector_python_provider", "connector_s3_provider", "connector_sql", "connector_sql_provider", "engine_contracts", "engine_core", "engine_runtime", "hosting", "hosting_testkit", "infrastructure_telemetry", "plugins_api", "sdk_rust", "vendor_rdkafka"]
 
 [layers.connector_cache]
