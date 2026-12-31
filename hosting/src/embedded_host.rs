@@ -2,9 +2,10 @@ use crate::contracts::ports::{
     AcceptedTokens, AdminAuditPort, AdminAuthorizerPort, AuthorizationPermission,
     BatchLedgerConnectorKey, BatchLedgerPort, BatchPreviewConnectorKey, BatchPreviewPort,
     ControlReceiptIdentity, ControlReceiptRecord, DEFAULT_REPLAY_PAGE_SIZE,
-    DurableActivationConnectorKey, DurableScheduleDispatchPort, EgressPolicyControlPort,
-    ExecutionStore, ExecutionVisibilityQueryConnectorKey, ExecutionVisibilityQueryPort,
-    HostAdminCommandsPort, HostAdminStoreConnectorKey, HostAdminStorePort, QuarantineReprocessPort,
+    DeploymentRegistryConnectorKey, DeploymentRegistryPort, DurableActivationConnectorKey,
+    DurableScheduleDispatchPort, EgressPolicyControlPort, ExecutionStore,
+    ExecutionVisibilityQueryConnectorKey, ExecutionVisibilityQueryPort, HostAdminCommandsPort,
+    HostAdminStoreConnectorKey, HostAdminStorePort, QuarantineReprocessPort,
     RequestIdentityVerifier, RevocationList, ScheduleStoreConnectorKey, ScheduleStorePort,
     ScopeGrant, TerminalWakeId, VerifiedIdentity, WorkerSessionRevocationPort,
 };
@@ -90,6 +91,8 @@ pub use result_reservations::ResultReservationWindow;
 pub use scope_credentials::ScopedControlCredential;
 mod terminal_monitor;
 mod visibility;
+mod worker_builds;
+pub use worker_builds::WorkerBuildScopeConnectorKey;
 mod workflow_results;
 
 use message_admission::MessageAdmission;
@@ -363,6 +366,7 @@ pub struct EmbeddedControlHost {
     admin_identity_verifier: Option<Arc<dyn RequestIdentityVerifier>>,
     admin_audit: Option<Arc<dyn AdminAuditPort>>,
     archive_control: Option<Arc<dyn ArchiveControlPort>>,
+    worker_builds: Option<(Arc<dyn DeploymentRegistryPort>, ProductScope)>,
 }
 
 #[cfg(test)]
@@ -1059,6 +1063,19 @@ impl EmbeddedControlHost {
             .ports()
             .connector::<BatchLedgerConnectorKey>()
             .ok();
+        let worker_builds = runtime
+            .host()
+            .ports()
+            .connector::<DeploymentRegistryConnectorKey>()
+            .ok()
+            .zip(
+                runtime
+                    .host()
+                    .ports()
+                    .connector::<WorkerBuildScopeConnectorKey>()
+                    .ok(),
+            )
+            .map(|(registry, scope)| (registry, ProductScope::clone(&scope)));
         let admin_store = runtime
             .host()
             .ports()
@@ -1147,6 +1164,7 @@ impl EmbeddedControlHost {
             admin_identity_verifier: None,
             admin_audit: None,
             archive_control: None,
+            worker_builds,
         });
         Ok(host)
     }

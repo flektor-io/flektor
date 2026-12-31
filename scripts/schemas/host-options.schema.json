@@ -1641,6 +1641,9 @@
         "visibility": {
           "$ref": "#/$defs/hostVisibility"
         },
+        "deployments": {
+          "$ref": "#/$defs/hostDeployments"
+        },
         "identity": {
           "$ref": "#/$defs/hostIdentity"
         },
@@ -2753,7 +2756,7 @@
           ]
         },
         "modules": {
-          "description": "Schema modules to add to the base. The modules that they require are added too. Only promises, schedules, quarantine, locks, human-tasks, visibility and batch add an SDK feature beyond the base; the other optional modules only create their tables.",
+          "description": "Schema modules to add to the base. The modules that they require are added too. Only promises, schedules, quarantine, locks, human-tasks, visibility, batch and deployments add an SDK feature beyond the base; the other optional modules only create their tables.",
           "type": "array",
           "uniqueItems": true,
           "items": {
@@ -2832,6 +2835,17 @@
           }
         }
       ]
+    },
+    "hostDeployments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["organization", "namespace", "environment"],
+      "description": "Scope under which a served Host records the builds of its remote workers. It requires the deployments module of PostgreSQL durability.",
+      "properties": {
+        "organization": { "type": "string", "minLength": 1 },
+        "namespace": { "type": "string", "minLength": 1 },
+        "environment": { "type": "string", "minLength": 1 }
+      }
     },
     "hostVisibility": {
       "description": "Execution search. It requires the visibility module of PostgreSQL durability.",

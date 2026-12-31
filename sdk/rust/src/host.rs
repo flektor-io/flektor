@@ -19,6 +19,7 @@ mod capacity;
 mod composition;
 #[cfg(feature = "protocol")]
 mod config;
+mod deployment_options;
 #[cfg(feature = "protocol")]
 mod durability;
 #[cfg(feature = "protocol")]
@@ -60,6 +61,9 @@ pub use config::{
     OtlpExportProfile, OtlpSignalKind, PortBridgeProtocol, RemoteAdapterConfig,
     ScopeCredentialOptions, SecurityOptions, TelemetrySpansOptions,
 };
+#[cfg(feature = "protocol")]
+#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
+pub use deployment_options::HostDeploymentsOptions;
 pub use flektor_contracts::domain::state::RetentionPolicy;
 pub use flektor_contracts::domain::workflow::LimitSet;
 #[cfg(feature = "protocol")]

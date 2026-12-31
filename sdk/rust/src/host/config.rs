@@ -30,9 +30,9 @@ use crate::host::capacity::{
 use crate::host::internal::HostServerOptions;
 use crate::host::{
     CapacityFindingSeverity, HostAdapterSections, HostBusinessAuditOptions,
-    HostCoordinationOptions, HostEventSourceOptions, HostHttpIngressOptions, HostIdentityOptions,
-    HostJobQueueOptions, HostObjectStorageOptions, HostProfileSelection, HostSecretsOptions,
-    HostVisibilityOptions,
+    HostCoordinationOptions, HostDeploymentsOptions, HostEventSourceOptions,
+    HostHttpIngressOptions, HostIdentityOptions, HostJobQueueOptions, HostObjectStorageOptions,
+    HostProfileSelection, HostSecretsOptions, HostVisibilityOptions,
 };
 use crate::plugins::api::ConnectorProfile;
 use crate::runtime::{RemoteAuxiliaryPort, RuntimeConfig, WorkflowRegistryLimits};
@@ -596,6 +596,7 @@ impl HostStorageModule {
                 | Self::HumanTasks
                 | Self::Visibility
                 | Self::Batch
+                | Self::Deployments
                 | Self::Audit
                 | Self::Artifacts
         )
@@ -652,6 +653,12 @@ impl HostDurabilityOptions {
     fn selects_visibility(&self) -> bool {
         matches!(self, Self::Postgres { modules, .. }
             if modules.contains(&HostStorageModule::Visibility))
+    }
+
+    /// Reports whether PostgreSQL durability lists the `deployments` module.
+    fn selects_deployments(&self) -> bool {
+        matches!(self, Self::Postgres { modules, .. }
+            if modules.contains(&HostStorageModule::Deployments))
     }
 
     /// Returns whether this configuration keeps workflow state in memory only.
@@ -1118,6 +1125,7 @@ pub struct HostConfigEnvelope {
     http_ingress: Option<HostHttpIngressOptions>,
     business_audit: Option<HostBusinessAuditOptions>,
     visibility: Option<HostVisibilityOptions>,
+    deployments: Option<HostDeploymentsOptions>,
     identity: Option<HostIdentityOptions>,
     runtime: Option<RuntimeConfig>,
     workflow_call_poll_interval_ms: Option<u64>,
@@ -1333,6 +1341,7 @@ impl HostConfigEnvelope {
             http_ingress: options.storage.adapter_sections.http_ingress.clone(),
             business_audit: options.storage.adapter_sections.business_audit.clone(),
             visibility: options.storage.adapter_sections.visibility.clone(),
+            deployments: options.storage.adapter_sections.deployments.clone(),
             identity: options.storage.adapter_sections.identity.clone(),
             runtime: Some(options.storage.runtime.clone()),
             workflow_call_poll_interval_ms: options.limits.workflow_call_poll_interval_ms,
@@ -1374,6 +1383,7 @@ impl HostConfigEnvelope {
             http_ingress: self.http_ingress.take(),
             business_audit: self.business_audit.take(),
             visibility: self.visibility.take(),
+            deployments: self.deployments.take(),
             identity: self.identity.take(),
         }
     }
@@ -2015,6 +2025,11 @@ impl HostConfigNormalizer {
             && !(visibility.is_valid() && envelope.durability.selects_visibility())
         {
             return Err(HostConfigError::invalid("hostConfig.visibility"));
+        }
+        if let Some(deployments) = &sections.deployments
+            && !(deployments.scope().is_some() && envelope.durability.selects_deployments())
+        {
+            return Err(HostConfigError::invalid("hostConfig.deployments"));
         }
         if envelope.listener.probe_endpoints == Some(true)
             && !envelope.listener.http_bind.ip().is_loopback()

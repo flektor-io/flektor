@@ -84,12 +84,11 @@ use flektor_host::protocol_impl::transport_io::{
 };
 #[cfg(feature = "protocol")]
 use flektor_host::protocol_impl::{
-    CONTRACT_DIGEST, ControlDiscovery, ControlGrpcService, ControlHost, DirectWorkerAdmission,
-    EngineAuthenticator, EngineCapabilities, EngineDispatcher, EngineGrpcService, EngineHealth,
-    HostAdminGrpcService, MAX_HOST_ADMIN_REQUEST_BYTES, RequestMetadata, ServerTransportLimits,
-    WorkerActivationCommands, WorkerActivationEvents, WorkerActivationStreamRequest,
-    WorkflowApiGrpcService, control_router, flektor_admin_v1, flektor_control_v1,
-    flektor_engine_v1,
+    CONTRACT_DIGEST, ControlDiscovery, ControlGrpcService, ControlHost, EngineAuthenticator,
+    EngineCapabilities, EngineDispatcher, EngineGrpcService, EngineHealth, HostAdminGrpcService,
+    MAX_HOST_ADMIN_REQUEST_BYTES, RequestMetadata, ServerTransportLimits, WorkerActivationCommands,
+    WorkerActivationEvents, WorkerActivationStreamRequest, WorkflowApiGrpcService, control_router,
+    flektor_admin_v1, flektor_control_v1, flektor_engine_v1,
 };
 #[cfg(feature = "protocol")]
 use flektor_runtime::composition::internal::{Principal, PrincipalKind, VerifiedIdentity};
@@ -811,7 +810,7 @@ impl HostServer {
         .map_err(HostServerError::ContractSetup)?;
         if let Some(worker_broker) = self.control.worker_broker() {
             engine_service = engine_service
-                .with_worker_admission(Arc::new(DirectWorkerAdmission::new("default")))
+                .with_worker_admission(self.control.worker_admission("default"))
                 .with_worker_broker(worker_broker);
         }
         let control: Arc<dyn ControlHost> = self.control.clone();

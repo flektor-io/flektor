@@ -38,6 +38,7 @@ pub use secrets::{HostSecretsOptions, HostVaultAuthentication};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use crate::host::HostDeploymentsOptions;
 use crate::host::HostVisibilityOptions;
 use flektor_contracts::domain::error::CoreError;
 use flektor_contracts::ports::CircuitBreakerDecisionStore;
@@ -110,6 +111,10 @@ pub struct HostAdapterSections {
     /// this section the module creates its tables and indexes nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visibility: Option<HostVisibilityOptions>,
+    /// The scope of the remote worker builds. It requires the `deployments` module of PostgreSQL
+    /// durability; without this section a served Host records no build.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deployments: Option<HostDeploymentsOptions>,
     /// The identity provider whose tokens authenticate callers. It adds no port and needs no
     /// durable storage.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -127,6 +132,7 @@ impl HostAdapterSections {
             (self.http_ingress.is_some(), "httpIngress"),
             (self.business_audit.is_some(), "businessAudit"),
             (self.visibility.is_some(), "visibility"),
+            (self.deployments.is_some(), "deployments"),
         ]
         .into_iter()
         .find_map(|(selected, name)| selected.then_some(name))
@@ -160,6 +166,10 @@ impl HostAdapterSections {
         }
         if let Some(http_ingress) = &self.http_ingress {
             adapters = http_ingress.compose(adapters, context.secrets.as_ref())?;
+        }
+        #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+        if let Some(deployments) = &self.deployments {
+            adapters = deployments.compose(adapters);
         }
         let mut names = BTreeSet::new();
         for event_source in &self.event_sources {

@@ -14,9 +14,9 @@ use flektor_contracts::ports::CircuitBreakerDecisionStore;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
     BatchLedgerConnectorKey, BatchLedgerPort, BatchPreviewConnectorKey, BatchPreviewPort,
-    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, HumanTaskPort, LockPort,
-    QuarantineStorePort, SCHEDULE_STORE_PORT_NAME, ScheduleStorePort, SchedulerAdapter, SecretRef,
-    TimerPort,
+    DURABLE_ACTIVATION_PORT_NAME, DeploymentRegistryConnectorKey, DeploymentRegistryPort,
+    DurableActivationPort, HumanTaskPort, LockPort, QuarantineStorePort, SCHEDULE_STORE_PORT_NAME,
+    ScheduleStorePort, SchedulerAdapter, SecretRef, TimerPort,
 };
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
@@ -29,11 +29,11 @@ use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::{
     DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresBatchLedgerStore, PostgresBatchPreviewStore,
-    PostgresDurableActivationStore, PostgresHumanTaskStore, PostgresJobQueue, PostgresLockPort,
-    PostgresMembership, PostgresModule, PostgresOptions, PostgresQuarantineStore,
-    PostgresScheduleControlStore, PostgresScheduleDispatcher, PostgresScheduler,
-    PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer, PromiseEscrowKey,
-    VisibilityCursorKeys,
+    PostgresDeploymentRegistry, PostgresDurableActivationStore, PostgresHumanTaskStore,
+    PostgresJobQueue, PostgresLockPort, PostgresMembership, PostgresModule, PostgresOptions,
+    PostgresQuarantineStore, PostgresScheduleControlStore, PostgresScheduleDispatcher,
+    PostgresScheduler, PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer,
+    PromiseEscrowKey, VisibilityCursorKeys,
 };
 use flektor_runtime::internal::PromiseLimitsConfig;
 
@@ -251,6 +251,14 @@ impl DurabilityComposer {
                         adapters = adapters
                             .connector_port::<BatchPreviewConnectorKey>(previews)
                             .connector_port::<BatchLedgerConnectorKey>(ledger);
+                    }
+                    if modules.contains(PostgresModule::Deployments) {
+                        let registry: Arc<dyn DeploymentRegistryPort> = Arc::new(
+                            PostgresDeploymentRegistry::new(storage.clone())
+                                .map_err(DurabilityComposer::storage_error)?,
+                        );
+                        adapters =
+                            adapters.connector_port::<DeploymentRegistryConnectorKey>(registry);
                     }
                     if modules.contains(PostgresModule::Quarantine) {
                         let quarantine = PostgresQuarantineStore::new(
