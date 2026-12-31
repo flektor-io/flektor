@@ -865,6 +865,14 @@ fn install_local_event_source(
     host.install_event_source_port(ReferenceEventSource::new(registry, ingress, Some(trigger)));
 }
 
+/// Lets the quarantine of the Host reprocess through its event source.
+fn bind_quarantine_source(host: &Host) {
+    if let (Some(quarantine), Some(source)) = (&host.ports().quarantine, &host.ports().event_source)
+    {
+        quarantine.bind_event_source(Arc::clone(source));
+    }
+}
+
 fn install_local_entity_invocation(host: &mut Host) {
     if host.ports().entity_invocation.is_some() {
         return;
@@ -1584,6 +1592,7 @@ impl FlektorRuntime {
             &entity_invoker,
             &workflow_registry_ledger,
         );
+        bind_quarantine_source(&host);
         Ok(Self {
             host,
             decimal_expressions_enabled,

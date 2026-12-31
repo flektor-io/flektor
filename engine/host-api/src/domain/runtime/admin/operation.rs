@@ -155,6 +155,7 @@ pub enum AdminOperationKind {
     RevokeSession,
     ApplyEgressPolicy,
     ReprocessQuarantined,
+    ListQuarantined,
     DeploymentRead,
     SetRolloutPolicy,
     SetBuildState,
@@ -477,7 +478,7 @@ impl AdminCommandBody {
 }
 
 impl AdminOperationKind {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Status,
         Self::ListWorkers,
         Self::PauseAdmission,
@@ -493,6 +494,7 @@ impl AdminOperationKind {
         Self::RevokeSession,
         Self::ApplyEgressPolicy,
         Self::ReprocessQuarantined,
+        Self::ListQuarantined,
         Self::DeploymentRead,
         Self::SetRolloutPolicy,
         Self::SetBuildState,
@@ -521,7 +523,7 @@ impl AdminOperationKind {
             Self::SetAcceptedTokens => "credential.rotate",
             Self::RevokeSession => "credential.rotate",
             Self::ApplyEgressPolicy => "egress.control",
-            Self::ReprocessQuarantined => "ingress.reprocess",
+            Self::ReprocessQuarantined | Self::ListQuarantined => "ingress.reprocess",
             Self::DeploymentRead => "deployment.read",
             Self::SetRolloutPolicy | Self::SetBuildState => "deployment.rollout",
             Self::SetTenantQuota => "host.quota.configure",
@@ -548,7 +550,7 @@ impl AdminOperationKind {
             Self::SetAcceptedTokens => ChangeClass::Immediate,
             Self::RevokeSession => ChangeClass::Immediate,
             Self::ApplyEgressPolicy => ChangeClass::Immediate,
-            Self::ReprocessQuarantined => ChangeClass::Immediate,
+            Self::ReprocessQuarantined | Self::ListQuarantined => ChangeClass::Immediate,
             Self::DeploymentRead | Self::SetRolloutPolicy | Self::SetBuildState => {
                 ChangeClass::Immediate
             }
@@ -578,7 +580,7 @@ impl AdminOperationKind {
             Self::ApplyConfig | Self::RollbackConfig => AdminRollback::RestoreRuntimeConfig,
             Self::SetAcceptedTokens => AdminRollback::None,
             Self::RevokeSession | Self::ApplyEgressPolicy => AdminRollback::None,
-            Self::ReprocessQuarantined => AdminRollback::None,
+            Self::ReprocessQuarantined | Self::ListQuarantined => AdminRollback::None,
             Self::DeploymentRead | Self::SetRolloutPolicy | Self::SetBuildState => {
                 AdminRollback::None
             }

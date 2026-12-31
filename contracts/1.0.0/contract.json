@@ -1012,6 +1012,17 @@
           ]
         },
         {
+          "name": "host.ingress.quarantine.list",
+          "permission": "ingress.reprocess",
+          "stability": "experimental",
+          "changeClass": "read_only",
+          "rollback": "not_applicable",
+          "auditPolicy": "best_effort",
+          "nature": [
+            "remote"
+          ]
+        },
+        {
           "name": "host.ingress.quarantine.reprocess",
           "permission": "ingress.reprocess",
           "stability": "experimental",
@@ -8571,6 +8582,14 @@
           "id": "host-admin-operation-host-egress-policy-apply",
           "group": "host",
           "capability": "host.egress.policy.apply",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-ingress-quarantine-list",
+          "group": "host",
+          "capability": "host.ingress.quarantine.list",
           "rust": "optional",
           "typescript": "optional",
           "ring": "core"

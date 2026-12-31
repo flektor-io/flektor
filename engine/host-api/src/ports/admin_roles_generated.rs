@@ -203,7 +203,7 @@ pub struct HostAdminOperationDescriptor {
 }
 
 /// Host Admin operations and their versioned authorization metadata.
-pub const HOST_ADMIN_OPERATIONS: [HostAdminOperationDescriptor; 34] = [
+pub const HOST_ADMIN_OPERATIONS: [HostAdminOperationDescriptor; 35] = [
     HostAdminOperationDescriptor {
         name: "host.admin_receipt.read",
         permission: AuthorizationPermission::HostStatusRead,
@@ -383,6 +383,15 @@ pub const HOST_ADMIN_OPERATIONS: [HostAdminOperationDescriptor; 34] = [
         rollback: "not_applicable",
         audit_policy: "required",
         nature: &["local", "remote"],
+    },
+    HostAdminOperationDescriptor {
+        name: "host.ingress.quarantine.list",
+        permission: AuthorizationPermission::IngressReprocess,
+        stability: "experimental",
+        change_class: "read_only",
+        rollback: "not_applicable",
+        audit_policy: "best_effort",
+        nature: &["remote"],
     },
     HostAdminOperationDescriptor {
         name: "host.ingress.quarantine.reprocess",

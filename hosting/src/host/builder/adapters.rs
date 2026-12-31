@@ -9,11 +9,12 @@ use crate::contracts::ports::{
     EntityHandlerPort, EntityInvocationPort, EntityStorePort, EventIngressPort, EventPort,
     ExecutionAuditBegin, ExecutionAuditCompletion, ExecutionAuditError, ExecutionAuditPort,
     ExecutionAuditReceipt, FlowControlStorePort, HumanTaskPort, LockPort, LogSink, MetricsSink,
-    PersistenceCapabilities, QueueObservationPort, ResourceLifecycle, RuntimeEventSink,
-    RuntimeEventSource, RuntimePort, RuntimePorts, RuntimeProfilePort, ScheduleStoreConnectorKey,
-    ScheduleStorePort, SchedulerAdapter, SchemaResolverPort, SecretProvider, SecretStorePort,
-    SourceBindingRegistryPort, StateStorePort, TOOL_PROVISIONING_PORT_NAME, TimerPort,
-    ToolProvisioningPort, WorkflowCallPort, WorkflowCircuitBreakerStore,
+    PersistenceCapabilities, QuarantineStorePort, QueueObservationPort, ResourceLifecycle,
+    RuntimeEventSink, RuntimeEventSource, RuntimePort, RuntimePorts, RuntimeProfilePort,
+    ScheduleStoreConnectorKey, ScheduleStorePort, SchedulerAdapter, SchemaResolverPort,
+    SecretProvider, SecretStorePort, SourceBindingRegistryPort, StateStorePort,
+    TOOL_PROVISIONING_PORT_NAME, TimerPort, ToolProvisioningPort, WorkflowCallPort,
+    WorkflowCircuitBreakerStore,
 };
 use crate::contracts::ports::{DURABLE_ACTIVATION_PORT_NAME, SCHEDULE_STORE_PORT_NAME};
 use crate::core_runtime::internal::ExecutionAuditConfig;
@@ -410,6 +411,7 @@ host_port!(
 );
 host_port!(Promises, promises, dyn DurablePromisePort);
 host_port!(HumanTasks, human_tasks, dyn HumanTaskPort);
+host_port!(Quarantine, quarantine, dyn QuarantineStorePort);
 host_port!(Secrets, secrets, dyn SecretProvider);
 host_port!(SecretStore, secret_store, dyn SecretStorePort);
 host_port!(RuntimeProfile, runtime_profiles, dyn RuntimeProfilePort);

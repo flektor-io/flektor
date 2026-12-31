@@ -2148,6 +2148,7 @@ Manage inbound events
 Usage: flektorctl host ingress [OPTIONS] <COMMAND>
 
 Commands:
+  list-quarantined       List quarantined events, without their payloads
   reprocess-quarantined  Process quarantined events again
   help                   Print this message or the help of the given subcommand(s)
 ```

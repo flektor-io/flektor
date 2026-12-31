@@ -11,9 +11,10 @@ use crate::ports::TenantEgressPolicyPort;
 use crate::ports::runtime::{
     BatchBufferPort, CacheControlPort, CacheProvider, CircuitBreakerStore, ConfigProvider,
     ConnectorEntry, DecisionTracePort, DurablePromisePort, EventIngressPort, EventPort,
-    HumanTaskPort, LockPort, LogLevel, LogSink, MetricsSink, PublicationSink, ResourceLifecycle,
-    RuntimeEventSink, RuntimeEventSource, SchedulerAdapter, SourceBindingRegistryPort,
-    TelemetrySpanSink, TimerPort, WorkflowCallPort, WorkflowCircuitBreakerStore,
+    HumanTaskPort, LockPort, LogLevel, LogSink, MetricsSink, PublicationSink, QuarantineStorePort,
+    ResourceLifecycle, RuntimeEventSink, RuntimeEventSource, SchedulerAdapter,
+    SourceBindingRegistryPort, TelemetrySpanSink, TimerPort, WorkflowCallPort,
+    WorkflowCircuitBreakerStore,
 };
 use crate::ports::{
     ArtifactStorePort, AssetResolverPort, BlobOffloadConfig, BlobStorePort, EntityHandlerPort,
@@ -71,6 +72,7 @@ pub struct RuntimePorts {
     pub source_bindings: Option<Arc<dyn SourceBindingRegistryPort>>,
     pub promises: Option<Arc<dyn DurablePromisePort>>,
     pub human_tasks: Option<Arc<dyn HumanTaskPort>>,
+    pub quarantine: Option<Arc<dyn QuarantineStorePort>>,
     pub secrets: Option<Arc<dyn SecretProvider>>,
     pub secret_store: Option<Arc<dyn SecretStorePort>>,
     pub runtime_profiles: Option<Arc<dyn RuntimeProfilePort>>,
@@ -146,6 +148,7 @@ impl Default for RuntimePorts {
             source_bindings: None,
             promises: None,
             human_tasks: None,
+            quarantine: None,
             secrets: None,
             secret_store: None,
             runtime_profiles: None,

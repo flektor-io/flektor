@@ -76,11 +76,16 @@ Data that only a newer binary understands makes the file breaking too.
 | `queues` | Virtual queues | None |
 | `entities` | Entities and their command outbox | None |
 | `human-tasks` | Human tasks | None |
-| `quarantine` | Quarantined ingress payloads | None |
+| `quarantine` | Quarantined ingress payloads. **Connected** | None |
 
 - A *connected* module gives the Rust and TypeScript SDKs its feature as soon as a Host selects it.
   Every other optional module only creates its tables: it adds no SDK feature yet. `flektorctl storage
   migrate` and `flektorctl storage status` list the selected ones in `unconnected`.
+- `quarantine` composes the Host `quarantine` port, removes expired payloads once a minute after
+  seven days of retention, and serves the `ListQuarantined` and `ReprocessQuarantined` operations of
+  the admin service. Both need a tenant selector and the `ingress.reprocess` permission. Without the
+  module they return an error that names the `quarantine module`. The CLI commands are
+  `flektorctl host ingress list-quarantined` and `reprocess-quarantined`.
 - `promises` requires `promiseEscrowKey`, a secret reference to a key of 64 hexadecimal characters.
   Create one with `openssl rand -hex 32`. Every Host of the database must use the same key, and a
   new key cannot read the tokens of the waiting workflows.

@@ -1,6 +1,9 @@
 use crate::storage_postgres_implementation::PostgresModule;
 use sqlx::postgres::PgRow as PostgresPgRow;
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex, OnceLock},
+    time::Duration,
+};
 
 use chrono::{Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::utils::Component;
@@ -11,12 +14,15 @@ use flektor_contracts::domain::{
     workflow::SourceBindingRef,
 };
 use flektor_contracts::ports::{
-    EventEnvelope, IngressEnvelope, IngressError, QuarantinePort, QuarantineReceipt,
-    QuarantineReprocessItemResult, QuarantineReprocessPort, QuarantineReprocessReceipt,
-    QuarantineReprocessRequest, QuarantinedIngress, RuntimeEventSource,
+    EventEnvelope, IngressEnvelope, IngressError, QuarantineListRequest, QuarantinePage,
+    QuarantinePort, QuarantineReceipt, QuarantineReprocessItemResult, QuarantineReprocessPort,
+    QuarantineReprocessReceipt, QuarantineReprocessRequest, QuarantineStorePort,
+    QuarantinedIngress, QuarantinedIngressSummary, ResourceLifecycle, RuntimeEventSource,
 };
 use sha2::{Digest, Sha256};
 use sqlx::Row;
+use tokio::task::JoinHandle;
+use tokio::time::{MissedTickBehavior, interval};
 
 use crate::storage_postgres_implementation::PostgresStorage;
 use crate::storage_postgres_implementation::query_keys::BindKeys;
@@ -25,12 +31,13 @@ pub const DEFAULT_INGRESS_QUARANTINE_RETENTION: Duration = Duration::from_secs(7
 pub const MAX_INGRESS_QUARANTINE_RETENTION: Duration = Duration::from_secs(365 * 24 * 60 * 60);
 const MAX_INGRESS_QUARANTINE_EXPIRY_BATCH: i64 = 4096;
 const MIN_INGRESS_QUARANTINE_RETENTION: Duration = Duration::from_secs(1);
+const EXPIRY_PERIOD: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 pub struct PostgresQuarantineStore {
     storage: PostgresStorage,
     retention: ChronoDuration,
-    event_source: Option<Arc<dyn RuntimeEventSource>>,
+    event_source: Arc<OnceLock<Arc<dyn RuntimeEventSource>>>,
 }
 
 impl PostgresQuarantineStore {
@@ -49,13 +56,22 @@ impl PostgresQuarantineStore {
         Ok(Self {
             storage,
             retention,
-            event_source: None,
+            event_source: Arc::default(),
         })
     }
 
     pub fn with_event_source(mut self, event_source: Arc<dyn RuntimeEventSource>) -> Self {
-        self.event_source = Some(event_source);
+        self.event_source = Arc::new(OnceLock::from(event_source));
         self
+    }
+
+    /// Returns the Host resource that removes expired payloads once a minute.
+    #[must_use]
+    pub fn expiry_resource(&self) -> Arc<dyn ResourceLifecycle> {
+        Arc::new(PostgresQuarantineExpiry {
+            store: self.clone(),
+            task: Mutex::new(None),
+        })
     }
 
     fn quarantine_id(request: &QuarantinedIngress) -> Result<String, CoreError> {
@@ -228,13 +244,7 @@ impl QuarantinedIngressRecord {
         let state_name: String = row
             .try_get("reprocess_state")
             .map_err(PostgresStorage::core_sqlx)?;
-        let state = match state_name.as_str() {
-            "quarantined" => QuarantineState::Quarantined,
-            "processing" => QuarantineState::Processing,
-            "reprocessed" => QuarantineState::Reprocessed,
-            "failed" => QuarantineState::Failed,
-            _ => return Err(CoreError::ExecutionConflict),
-        };
+        let state = PostgresQuarantineStore::state(&state_name)?;
         Ok(Self {
             quarantine_id: row
                 .try_get("quarantine_id")
@@ -448,7 +458,7 @@ impl QuarantineReprocessPort for PostgresQuarantineStore {
     ) -> Result<QuarantineReprocessReceipt, CoreError> {
         let source = self
             .event_source
-            .as_ref()
+            .get()
             .ok_or_else(|| CoreError::AdapterNotConfigured {
                 adapter: "PostgresQuarantineStore.event_source".into(),
             })?;
@@ -465,5 +475,155 @@ impl QuarantineReprocessPort for PostgresQuarantineStore {
             );
         }
         Ok(QuarantineReprocessReceipt { revision, items })
+    }
+}
+
+#[async_trait::async_trait]
+impl QuarantineStorePort for PostgresQuarantineStore {
+    async fn list(&self, request: QuarantineListRequest) -> Result<QuarantinePage, CoreError> {
+        request.validate()?;
+        // One row more than the page tells whether another page follows.
+        let rows = sqlx::query(
+            "SELECT quarantine_id, organization_id, project_id, environment, binding_id,
+                    binding_revision, topic, partition_id, kafka_offset, poison_code,
+                    payload_size, payload IS NOT NULL AS payload_available, reprocess_state,
+                    reprocess_revision, last_failure_code, quarantined_at
+             FROM flektor_quarantined_ingress
+             WHERE organization_id = $1
+               AND ($2::TEXT IS NULL OR reprocess_state = $2)
+               AND ($3::TEXT IS NULL OR quarantine_id > $3)
+             ORDER BY quarantine_id
+             LIMIT $4",
+        )
+        .bind(&request.tenant_id)
+        .bind(request.state.map(QuarantineState::as_str))
+        .bind(request.after.as_deref())
+        .bind(i64::from(request.page_size) + 1)
+        .fetch_all(self.storage.pool())
+        .await
+        .map_err(PostgresStorage::core_sqlx)?;
+        let page_size = request.page_size as usize;
+        let mut items = rows
+            .iter()
+            .take(page_size)
+            .map(Self::summary)
+            .collect::<Result<Vec<_>, _>>()?;
+        let next_after = (rows.len() > page_size)
+            .then(|| items.last().map(|item| item.quarantine_id.clone()))
+            .flatten();
+        items.shrink_to_fit();
+        Ok(QuarantinePage { items, next_after })
+    }
+
+    fn bind_event_source(&self, source: Arc<dyn RuntimeEventSource>) {
+        // An event source given with `with_event_source` stays.
+        let _ = self.event_source.set(source);
+    }
+}
+
+impl PostgresQuarantineStore {
+    fn summary(row: &PostgresPgRow) -> Result<QuarantinedIngressSummary, CoreError> {
+        let scope = ProductScope::new(
+            row.try_get::<String, _>("organization_id")
+                .map_err(PostgresStorage::core_sqlx)?,
+            row.try_get::<String, _>("project_id")
+                .map_err(PostgresStorage::core_sqlx)?,
+            row.try_get::<String, _>("environment")
+                .map_err(PostgresStorage::core_sqlx)?,
+        )?;
+        let unsigned = |column: &str| -> Result<u64, CoreError> {
+            let value: i64 = row.try_get(column).map_err(PostgresStorage::core_sqlx)?;
+            u64::try_from(value).map_err(|_| CoreError::ExecutionConflict)
+        };
+        let state_name: String = row
+            .try_get("reprocess_state")
+            .map_err(PostgresStorage::core_sqlx)?;
+        Ok(QuarantinedIngressSummary {
+            quarantine_id: row
+                .try_get("quarantine_id")
+                .map_err(PostgresStorage::core_sqlx)?,
+            binding: SourceBindingRef {
+                scope,
+                binding_id: row
+                    .try_get("binding_id")
+                    .map_err(PostgresStorage::core_sqlx)?,
+                revision: unsigned("binding_revision")?,
+            },
+            topic: row.try_get("topic").map_err(PostgresStorage::core_sqlx)?,
+            partition: row
+                .try_get("partition_id")
+                .map_err(PostgresStorage::core_sqlx)?,
+            offset: row
+                .try_get("kafka_offset")
+                .map_err(PostgresStorage::core_sqlx)?,
+            poison_code: row
+                .try_get("poison_code")
+                .map_err(PostgresStorage::core_sqlx)?,
+            payload_size: unsigned("payload_size")?,
+            payload_available: row
+                .try_get("payload_available")
+                .map_err(PostgresStorage::core_sqlx)?,
+            state: Self::state(&state_name)?,
+            revision: unsigned("reprocess_revision")?,
+            failure_code: row
+                .try_get("last_failure_code")
+                .map_err(PostgresStorage::core_sqlx)?,
+            quarantined_at: row
+                .try_get("quarantined_at")
+                .map_err(PostgresStorage::core_sqlx)?,
+        })
+    }
+
+    fn state(name: &str) -> Result<QuarantineState, CoreError> {
+        match name {
+            "quarantined" => Ok(QuarantineState::Quarantined),
+            "processing" => Ok(QuarantineState::Processing),
+            "reprocessed" => Ok(QuarantineState::Reprocessed),
+            "failed" => Ok(QuarantineState::Failed),
+            _ => Err(CoreError::ExecutionConflict),
+        }
+    }
+}
+
+struct PostgresQuarantineExpiry {
+    store: PostgresQuarantineStore,
+    task: Mutex<Option<JoinHandle<()>>>,
+}
+
+#[async_trait::async_trait]
+impl ResourceLifecycle for PostgresQuarantineExpiry {
+    fn start(&self) -> Result<(), CoreError> {
+        let mut task = self.task.lock().map_err(|_| CoreError::ExecutionConflict)?;
+        if task.is_none() {
+            let store = self.store.clone();
+            *task = Some(tokio::spawn(async move {
+                let mut ticks = interval(EXPIRY_PERIOD);
+                ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+                loop {
+                    ticks.tick().await;
+                    if store
+                        .expire_payloads(MAX_INGRESS_QUARANTINE_EXPIRY_BATCH as usize)
+                        .await
+                        .is_err()
+                    {
+                        tracing::warn!("quarantine payload expiry failed; retrying later");
+                    }
+                }
+            }));
+        }
+        Ok(())
+    }
+
+    fn name(&self) -> &str {
+        "quarantine_expiry"
+    }
+
+    fn quiesce(&self) {
+        // The sweep is one statement, so stopping it loses no work.
+        if let Ok(mut task) = self.task.lock()
+            && let Some(task) = task.take()
+        {
+            task.abort();
+        }
     }
 }

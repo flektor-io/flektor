@@ -12,8 +12,8 @@ use crate::plugins::api::SecretHandleResolver;
 use flektor_contracts::domain::error::CoreError;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
-    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, SCHEDULE_STORE_PORT_NAME,
-    ScheduleStorePort, SchedulerAdapter, SecretRef, TimerPort,
+    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, QuarantineStorePort,
+    SCHEDULE_STORE_PORT_NAME, ScheduleStorePort, SchedulerAdapter, SecretRef, TimerPort,
 };
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{EngineMembershipConfig, EngineMembershipPort};
@@ -22,8 +22,9 @@ use flektor_host::host::AdapterBundle;
 use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::{
-    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresModule,
-    PostgresOptions, PostgresScheduleControlStore, PostgresScheduleDispatcher, PostgresScheduler,
+    DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresDurableActivationStore, PostgresJobQueue,
+    PostgresMembership, PostgresModule, PostgresOptions, PostgresQuarantineStore,
+    PostgresScheduleControlStore, PostgresScheduleDispatcher, PostgresScheduler,
     PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer, PromiseEscrowKey,
 };
 use flektor_runtime::internal::PromiseLimitsConfig;
@@ -144,6 +145,15 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     )
                     .await?;
                     adapters = adapters.postgres_promises(storage.clone(), key, promises)?;
+                }
+                if modules.contains(PostgresModule::Quarantine) {
+                    let quarantine = PostgresQuarantineStore::new(
+                        storage.clone(),
+                        DEFAULT_INGRESS_QUARANTINE_RETENTION,
+                    )?;
+                    adapters = adapters.resource(quarantine.expiry_resource());
+                    let quarantine: Arc<dyn QuarantineStorePort> = Arc::new(quarantine);
+                    adapters = adapters.port("quarantine", quarantine);
                 }
                 if modules.contains(PostgresModule::Schedules) {
                     let schedules: Arc<dyn ScheduleStorePort> = Arc::new(
