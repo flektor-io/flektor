@@ -42226,6 +42226,51 @@
         "sdk/typescript/packages/sdk/src/adapter-sections.ts",
         "integration.runtime.HostAdapterSections",
         "surface.typescript.runtime.HostAdapterSections"
+      ],
+      [
+        "typescript",
+        "method",
+        "Events",
+        "registerSourceBinding",
+        "sdk/typescript/packages/sdk/src/families.ts",
+        "integration.Events.registerSourceBinding",
+        "surface.typescript.Events.registerSourceBinding"
+      ],
+      [
+        "typescript",
+        "method",
+        "nestjs.FlektorControlClient",
+        "registerSourceBinding",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.nestjs.FlektorControlClient.registerSourceBinding",
+        "surface.typescript.nestjs.FlektorControlClient.registerSourceBinding"
+      ],
+      [
+        "typescript",
+        "method",
+        "runtime.Events",
+        "registerSourceBinding",
+        "sdk/typescript/packages/sdk/src/families.ts",
+        "integration.runtime.Events.registerSourceBinding",
+        "surface.typescript.runtime.Events.registerSourceBinding"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.SourceBindingOptions",
+        "sdk/typescript/packages/sdk/src/runtime-api.ts",
+        "integration.runtime.SourceBindingOptions",
+        "surface.typescript.runtime.SourceBindingOptions"
+      ],
+      [
+        "typescript",
+        "method",
+        "connect.FlektorControlClient",
+        "registerSourceBinding",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.connect.FlektorControlClient.registerSourceBinding",
+        "surface.typescript.connect.FlektorControlClient.registerSourceBinding"
       ]
     ],
     "scope": {
