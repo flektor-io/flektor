@@ -173,7 +173,7 @@ this workflow breaker does not require PostgreSQL. The existing node-level circu
 storage behavior are unchanged. Host control methods emit a runtime event containing the supplied
 principal for every mutation, and reject the mutation when no event sink is configured. Sources:
 `engine/runtime/src/workflow_circuit_breaker.rs`,
-`infrastructure/control/redis/src/workflow_circuit_breaker.rs`, and
+`hosting/src/coordination_redis/workflow_circuit_breaker.rs`, and
 `hosting/src/host/product/circuit_breaker.rs`.
 
 The Rust SDK exposes these operations through `Flektor::workflow_circuit_breaker()`; the TypeScript

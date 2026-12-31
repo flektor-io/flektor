@@ -18,11 +18,11 @@ use thiserror::Error;
 use tokio::sync::Semaphore;
 use zeroize::Zeroizing;
 
-use crate::RedisOptions;
-use crate::cache_store;
-use crate::circuit_breaker;
-use crate::flow_control;
-use crate::workflow_circuit_breaker;
+use crate::coordination_redis::RedisOptions;
+use crate::coordination_redis::cache_store;
+use crate::coordination_redis::circuit_breaker;
+use crate::coordination_redis::flow_control;
+use crate::coordination_redis::workflow_circuit_breaker;
 
 pub const MIN_SUPPORTED_REDIS_VERSION: (u16, u16, u16) = (7, 0, 0);
 

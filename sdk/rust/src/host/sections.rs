@@ -13,16 +13,32 @@ mod object_storage;
 mod secrets;
 
 pub use business_audit::HostBusinessAuditOptions;
-pub use coordination::HostCoordinationOptions;
+pub use coordination::{HostCoordinationComponent, HostCoordinationOptions};
 pub use event_sources::HostEventSourceOptions;
 pub use http_ingress::HostHttpIngressOptions;
 pub use job_queue::HostJobQueueOptions;
 pub use object_storage::HostObjectStorageOptions;
 pub use secrets::HostSecretsOptions;
 
+use std::sync::Arc;
+
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::ports::CircuitBreakerDecisionStore;
 use flektor_host::host::AdapterBundle;
 use serde::{Deserialize, Serialize};
+
+use crate::plugins::api::SecretHandleResolver;
+
+/// What the composition of a section reads from the rest of the Host.
+#[cfg_attr(not(feature = "redis"), allow(dead_code))]
+pub(crate) struct SectionContext<'a> {
+    /// The only resolver that adapters receive.
+    pub(crate) secrets: &'a dyn SecretHandleResolver,
+    /// Whether the options select the `durable-production` profile.
+    pub(crate) production: bool,
+    /// The durable record of circuit-breaker decisions.
+    pub(crate) decisions: Option<Arc<dyn CircuitBreakerDecisionStore>>,
+}
 
 /// The optional adapter sections. They have the same names in every SDK and in `flektor-server`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
@@ -71,9 +87,13 @@ impl HostAdapterSections {
     ///
     /// Sections that other components write to come first. Ingress listeners and event sources come
     /// last, so that shutdown, which uses the reverse order, stops the intake before them.
-    pub(crate) fn compose(&self, mut adapters: AdapterBundle) -> Result<AdapterBundle, CoreError> {
+    pub(crate) async fn compose(
+        &self,
+        mut adapters: AdapterBundle,
+        context: &SectionContext<'_>,
+    ) -> Result<AdapterBundle, CoreError> {
         if let Some(coordination) = &self.coordination {
-            adapters = coordination.compose(adapters)?;
+            adapters = coordination.compose(adapters, context).await?;
         }
         if let Some(job_queue) = &self.job_queue {
             adapters = job_queue.compose(adapters)?;
@@ -100,26 +120,39 @@ mod tests {
     use flektor_host::host::AdapterBundle;
     use serde_json::json;
 
-    use super::HostAdapterSections;
+    use super::{HostAdapterSections, SectionContext};
+    use crate::plugins::api::{OperatorError, SecretHandleResolver};
 
-    #[test]
-    fn a_section_that_the_binary_cannot_serve_names_its_capability() {
+    struct NoSecrets;
+
+    impl SecretHandleResolver for NoSecrets {
+        fn resolve(&self, _handle: &str) -> Result<Vec<u8>, OperatorError> {
+            Err(OperatorError::capability_unauthorized("secret handle"))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_section_that_the_binary_cannot_serve_names_its_capability() {
         // Arrange
         let sections: HostAdapterSections =
-            serde_json::from_value(json!({ "coordination": { "backend": "redis" } }))
+            serde_json::from_value(json!({ "jobQueue": { "backend": "kafka" } }))
                 .expect("sections");
+        let context = SectionContext {
+            secrets: &NoSecrets,
+            production: false,
+            decisions: None,
+        };
 
         // Act
-        let result = sections.compose(AdapterBundle::new());
+        let result = sections.compose(AdapterBundle::new(), &context).await;
 
         // Assert
         assert!(matches!(
             result,
             Err(CoreError::CapabilityUnavailable { capability })
-                if capability == "redis coordination"
+                if capability == "kafka job queue"
         ));
     }
-
     #[test]
     fn a_section_rejects_unknown_fields_and_backends() {
         // Arrange

@@ -17,6 +17,9 @@ pub const DEFAULT_ENGINE_HEARTBEAT_MS: u64 = 1_000;
 pub const DEFAULT_ENGINE_LEASE_MS: u64 = 4_000;
 /// Default deadline for draining an engine, in milliseconds.
 pub const DEFAULT_ENGINE_DRAIN_MS: u64 = 30_000;
+/// Registration conflict of a Host whose flow-control store differs from a live member's.
+pub const FLOW_CONTROL_BACKEND_MISMATCH: &str =
+    "a live engine member uses a different flow-control backend; drain and restart every Host";
 /// Maximum number of engine registrations returned by a list operation.
 pub const MAX_ENGINE_LIST_LIMIT: usize = 1_000;
 

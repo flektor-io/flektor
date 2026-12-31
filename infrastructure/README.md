@@ -4,13 +4,13 @@
 
 Concrete storage, secret, audit, and telemetry implementations of engine ports.
 
-Current packages are `storage/postgres`, `control/redis`, `objects/s3`, `queue/kafka`, `secrets/env`,
+Current packages are `storage/postgres`, `objects/s3`, `queue/kafka`, `secrets/env`,
 `secrets/file`, `secrets/vault`, `identity/oidc`, `audit`, and `telemetry`. PostgreSQL is the only
 durable execution-storage backend supported by Flektor. Each package is private and is embedded
 into the Rust SDK only through its explicit feature or Host composition.
 
 Packages with multiple implementations use category then implementation directories, such as
-`storage/postgres`, `control/redis`, `objects/s3`, and `secrets/file`. `audit` and `telemetry` remain
+`storage/postgres`, `objects/s3`, and `secrets/file`. `audit` and `telemetry` remain
 flat until either area has a second implementation.
 
 ## Depends on

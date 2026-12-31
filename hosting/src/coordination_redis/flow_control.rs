@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::{RedisControlError, RedisControlPlane};
+use crate::coordination_redis::{RedisControlError, RedisControlPlane};
 
 const ACTIVE_FLOW_CONTROL_TTL_MS: u64 = 3_153_600_000_000;
 const RELEASE_MARKER_TTL_MS: u64 = 31_536_000_000;

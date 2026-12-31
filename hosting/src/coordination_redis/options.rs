@@ -15,6 +15,7 @@ pub const DEFAULT_REDIS_POOL_SIZE: usize = 16;
 pub const MAX_REDIS_POOL_SIZE: usize = 256;
 const MAX_REDIS_PROFILE_BYTES: usize = 64;
 const MAX_REDIS_SCOPE_BYTES: usize = 128;
+const MAX_REDIS_SECRET_REFERENCE_BYTES: usize = 1024;
 
 #[derive(Clone)]
 pub struct RedisOptions {
@@ -153,7 +154,7 @@ impl RedisOptions {
         if self
             .password_handle
             .as_deref()
-            .is_some_and(|handle| !Self::valid_identifier(handle, 256))
+            .is_some_and(|handle| !Self::valid_secret_reference(handle))
         {
             return Err(RedisOptionsError::SecretHandle);
         }
@@ -174,6 +175,13 @@ impl RedisOptions {
         Ok(())
     }
 
+    /// A reference such as `env:NAME` or `vault:path#field`, which the Host resolver reads.
+    fn valid_secret_reference(value: &str) -> bool {
+        !value.is_empty()
+            && value.len() <= MAX_REDIS_SECRET_REFERENCE_BYTES
+            && !value.bytes().any(|byte| byte.is_ascii_control())
+    }
+
     fn valid_identifier(value: &str, max_bytes: usize) -> bool {
         !value.is_empty()
             && value.len() <= max_bytes
@@ -183,7 +191,6 @@ impl RedisOptions {
     }
 }
 
-#[cfg(feature = "redis")]
 impl RedisOptions {
     pub(crate) fn endpoint(&self) -> &Url {
         &self.endpoint

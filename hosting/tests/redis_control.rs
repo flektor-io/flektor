@@ -32,7 +32,7 @@ use flektor_contracts::ports::{
     FlowControlSingletonMode, FlowControlStorePort, ReleaseFlowControl, ResourceLifecycle,
     WorkflowCircuitBreakerStore,
 };
-use flektor_control_redis::{
+use flektor_host::coordination_redis::{
     RedisCacheControl, RedisCacheProvider, RedisCircuitBreakerStore, RedisControlPlane,
     RedisFlowControlStore, RedisOptions, RedisWorkflowCircuitBreaker,
 };

@@ -35,7 +35,8 @@
       "data-validation",
       "decision-table",
       "decimal",
-      "telemetry-otlp"
+      "telemetry-otlp",
+      "adapter-redis"
     ]
   },
   "artifact": {
@@ -53,6 +54,7 @@
       "decision-table",
       "decimal",
       "telemetry-otlp",
+      "adapter-redis",
       "testing-session"
     ]
   },

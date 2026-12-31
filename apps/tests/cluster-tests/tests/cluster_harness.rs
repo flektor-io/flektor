@@ -34,7 +34,7 @@ use flektor_contracts::domain::context::{ExecutionRef, NodeContext};
 use flektor_contracts::ports::{
     FlowControlAdmission, FlowControlAdmissionRequest, FlowControlDirective, FlowControlStorePort,
 };
-use flektor_control_redis::{RedisControlPlane, RedisFlowControlStore, RedisOptions};
+use flektor_host::coordination_redis::{RedisControlPlane, RedisFlowControlStore, RedisOptions};
 use flektor_host::storage_postgres_implementation::{
     PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };

@@ -1923,13 +1923,62 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "backend"
+        "backend",
+        "endpoint",
+        "namespace"
       ],
       "properties": {
         "backend": {
           "enum": [
             "redis"
           ]
+        },
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A redis:// or rediss:// URL without credentials. Plaintext is accepted only for loopback, outside the durable-production profile."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "password": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._/-]+$"
+        },
+        "components": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "The parts that Redis holds. Absent or empty selects all of them.",
+          "items": {
+            "enum": [
+              "flowControl",
+              "cache",
+              "circuitBreaker",
+              "workflowCircuitBreaker"
+            ]
+          }
+        },
+        "poolSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "connectTimeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000
+        },
+        "commandTimeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30000
         }
       }
     },

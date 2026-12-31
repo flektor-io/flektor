@@ -2,7 +2,6 @@
 use std::env;
 use std::ffi::OsStr;
 use std::ffi::OsString;
-#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use std::sync::Arc;
 
 use crate::host::HostDurabilityOptions;
@@ -10,13 +9,17 @@ use crate::host::HostDurabilityOptions;
 use crate::host::secret_resolution::{DefaultHostSecretResolver, HostSecretResolutionError};
 use crate::plugins::api::SecretHandleResolver;
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::ports::CircuitBreakerDecisionStore;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
     DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, SCHEDULE_STORE_PORT_NAME,
     ScheduleStorePort, SchedulerAdapter, SecretRef, TimerPort,
 };
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-use flektor_contracts::ports::{EngineMembershipConfig, EngineMembershipPort};
+use flektor_contracts::ports::{
+    EngineMembershipConfig, EngineMembershipError, EngineMembershipPort,
+    FLOW_CONTROL_BACKEND_MISMATCH,
+};
 use flektor_host::host::AdapterBundle;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::host::{PersistenceBundle, QueueBundle};
@@ -56,6 +59,26 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
     secrets: Option<&dyn SecretHandleResolver>,
     secrets_directory: Option<&OsStr>,
 ) -> Result<Option<AdapterBundle>, CoreError> {
+    let durability = compose_durability(durability, promises, secrets, secrets_directory, None);
+    Ok(durability.await?.map(|durability| durability.adapters))
+}
+
+/// The storage adapters and the storage services that adapter sections build on.
+pub(crate) struct ComposedDurability {
+    pub(crate) adapters: AdapterBundle,
+    /// The durable record of circuit-breaker decisions.
+    pub(crate) decisions: Option<Arc<dyn CircuitBreakerDecisionStore>>,
+}
+
+/// `flow_control_backend` names the section that replaces the state-backed flow-control store, so
+/// that Hosts of one database cannot count quota in different places.
+pub(crate) async fn compose_durability(
+    durability: &HostDurabilityOptions,
+    promises: &PromiseLimitsConfig,
+    secrets: Option<&dyn SecretHandleResolver>,
+    secrets_directory: Option<&OsStr>,
+    flow_control_backend: Option<&str>,
+) -> Result<Option<ComposedDurability>, CoreError> {
     match durability {
         HostDurabilityOptions::Stateless => Ok(None),
         HostDurabilityOptions::Postgres {
@@ -123,11 +146,19 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     .port("timer", timer)
                     .resource(Arc::new(storage.readiness_resource()))
                     .resource(schedule_dispatcher);
+                let decisions: Arc<dyn CircuitBreakerDecisionStore> = Arc::new(storage.clone());
                 if modules.contains(PostgresModule::Cluster) {
-                    let membership: Arc<dyn EngineMembershipPort> = Arc::new(
+                    let mut membership =
                         PostgresMembership::new(storage.clone(), EngineMembershipConfig::default())
-                            .map_err(|_| DurabilityComposer::unavailable("engine membership"))?,
-                    );
+                            .map_err(|_| DurabilityComposer::unavailable("engine membership"))?;
+                    if let Some(backend) = flow_control_backend {
+                        membership = membership.with_flow_control_backend(backend);
+                    }
+                    membership
+                        .require_compatible_flow_control()
+                        .await
+                        .map_err(|error| DurabilityComposer::membership_error(&error))?;
+                    let membership: Arc<dyn EngineMembershipPort> = Arc::new(membership);
                     let activation: Arc<dyn DurableActivationPort> = Arc::new(
                         PostgresDurableActivationStore::new(storage.clone())
                             .map_err(DurabilityComposer::storage_error)?,
@@ -152,7 +183,10 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     );
                     adapters = adapters.port(SCHEDULE_STORE_PORT_NAME, schedules);
                 }
-                Ok(Some(adapters))
+                Ok(Some(ComposedDurability {
+                    adapters,
+                    decisions: Some(decisions),
+                }))
             }
             #[cfg(not(all(feature = "postgres", not(target_arch = "wasm32"))))]
             {
@@ -165,6 +199,7 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     promises,
                     secrets,
                     secrets_directory,
+                    flow_control_backend,
                 );
                 Err(DurabilityComposer::unavailable("PostgreSQL durability"))
             }
@@ -204,6 +239,18 @@ impl DurabilityComposer {
             _ => CoreError::Store {
                 reason: "durable storage initialization failed".into(),
             },
+        }
+    }
+
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+    fn membership_error(error: &EngineMembershipError) -> CoreError {
+        let detail = match error {
+            // The only conflict of this check, and it tells the operator what to do.
+            EngineMembershipError::Conflict(_) => FLOW_CONTROL_BACKEND_MISMATCH,
+            _ => "the membership authority is unavailable",
+        };
+        CoreError::Store {
+            reason: format!("engine membership: {detail}"),
         }
     }
 

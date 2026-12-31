@@ -2,7 +2,7 @@ use crate::contracts::ports::{
     DEFAULT_ENGINE_LEASE_MS, DeploymentMutationIdentity, EngineActivation, EngineDrainRequest,
     EngineHeartbeat, EngineLease, EngineMembershipError, EngineMembershipPort,
     EngineMembershipQuery, EngineMembershipState, EngineRegistration, EngineTermination,
-    MAX_ENGINE_LIST_LIMIT,
+    FLOW_CONTROL_BACKEND_MISMATCH, MAX_ENGINE_LIST_LIMIT,
 };
 use crate::engine::wiring::Engine;
 use crate::engine::{CoreError, Duration, NodeContext};
@@ -154,7 +154,14 @@ pub(super) struct EngineMembership {
     pub(super) stop: CancellationToken,
 }
 
-fn membership_error(_error: EngineMembershipError) -> CoreError {
+fn membership_error(error: EngineMembershipError) -> CoreError {
+    // This conflict carries no data and tells the operator what to do.
+    if matches!(&error, EngineMembershipError::Conflict(reason) if reason == FLOW_CONTROL_BACKEND_MISMATCH)
+    {
+        return CoreError::Store {
+            reason: format!("engine membership: {FLOW_CONTROL_BACKEND_MISMATCH}"),
+        };
+    }
     CoreError::Store {
         reason: format!("engine membership: {error}", error = "<redacted>"),
     }

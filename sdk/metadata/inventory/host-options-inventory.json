@@ -52,7 +52,18 @@
     ],
     "coordination": [
       "coordination",
-      "coordination.backend"
+      "coordination.backend",
+      "coordination.endpoint",
+      "coordination.username",
+      "coordination.password",
+      "coordination.password.type",
+      "coordination.password.ref",
+      "coordination.namespace",
+      "coordination.components",
+      "coordination.components[]",
+      "coordination.poolSize",
+      "coordination.connectTimeoutMs",
+      "coordination.commandTimeoutMs"
     ],
     "jobQueue": [
       "jobQueue",
@@ -474,6 +485,7 @@
     ]
   },
   "registryKeys": [
+    "coordination.password.ref",
     "durability.connection.ref",
     "durability.promiseEscrowKey.ref",
     "runtime.host.lanes[].limits.maxTimerMs",
@@ -576,7 +588,18 @@
       ],
       "coordination": [
         "coordination",
-        "coordination.backend"
+        "coordination.backend",
+        "coordination.endpoint",
+        "coordination.username",
+        "coordination.password",
+        "coordination.password.type",
+        "coordination.password.ref",
+        "coordination.namespace",
+        "coordination.components",
+        "coordination.components[]",
+        "coordination.poolSize",
+        "coordination.connectTimeoutMs",
+        "coordination.commandTimeoutMs"
       ],
       "jobQueue": [
         "jobQueue",

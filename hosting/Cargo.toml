@@ -119,6 +119,7 @@ host = [
     "flektor-contracts/metrics",
 ]
 host-memory = ["host", "dep:sysinfo"]
+coordination-redis = ["host", "dep:redis", "dep:url", "dep:zeroize"]
 protocol = [
     "host",
     "dep:axum",
@@ -205,6 +206,7 @@ hashlink = { workspace = true, optional = true }
 hex = { workspace = true, optional = true }
 metrics = { workspace = true, optional = true }
 prost = { workspace = true, optional = true }
+redis = { workspace = true, optional = true, features = ["cluster-async", "connection-manager", "script", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
 reqwest = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -261,7 +263,7 @@ flektor-hosting-testkit = { path = "testkit", default-features = false, features
 tokio-util.workspace = true
 tonic.workspace = true
 tempfile.workspace = true
-testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+testcontainers-modules = { version = "0.15.0", features = ["postgres", "redis"] }
 futures.workspace = true
 sqlx = { workspace = true, features = ["postgres", "chrono", "json", "tls-rustls-ring-webpki"] }
 
@@ -269,6 +271,11 @@ sqlx = { workspace = true, features = ["postgres", "chrono", "json", "tls-rustls
 name = "s3_artifact_store"
 path = "tests/s3_artifact_store.rs"
 required-features = ["testing", "archive-s3", "host-support"]
+
+[[test]]
+name = "redis_control"
+path = "tests/redis_control.rs"
+required-features = ["coordination-redis"]
 
 [[test]]
 name = "s3_compatibility"

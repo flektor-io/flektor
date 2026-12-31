@@ -17,7 +17,7 @@ use flektor_contracts::ports::{
     EngineMembershipConfig, EngineMembershipPort, FlowControlStorePort, PublicationSink,
     PublishEventIntent, SchedulerAdapter, TimerPort,
 };
-use flektor_control_redis::{RedisControlPlane, RedisFlowControlStore, RedisOptions};
+use flektor_host::coordination_redis::{RedisControlPlane, RedisFlowControlStore, RedisOptions};
 use flektor_host::host::{FlektorRuntime, FlektorRuntimeReadHandle, WorkflowSource};
 use flektor_host::host::{HostBuilder, QueueBundle};
 use flektor_host::storage_postgres_implementation::{

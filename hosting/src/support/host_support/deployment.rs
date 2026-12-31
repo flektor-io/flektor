@@ -375,12 +375,13 @@ mod tests {
                 "telemetry-otlp",
                 "telemetry-stdout",
                 "secret-env",
-                "secret-file"
+                "secret-file",
+                "redis"
             ])
         );
         assert_eq!(
             not_announced,
-            &serde_json::json!(["redis", "kafka", "objects-s3", "vault", "audit"])
+            &serde_json::json!(["kafka", "objects-s3", "vault", "audit"])
         );
     }
 

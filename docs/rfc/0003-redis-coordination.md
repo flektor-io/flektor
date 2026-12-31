@@ -4,6 +4,17 @@
 - **Target:** 0.2.0
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md)
 
+## Implementation notes
+
+- The adapter moved from the private `infrastructure/control/redis` crate to the
+  `coordination-redis` feature of `flektor-host`, because `flektor-sdk` is published and cannot
+  depend on an unpublished crate.
+- `for_production` applies when the options select the `durable-production` profile explicitly.
+  Every other Host accepts plaintext for loopback only.
+- The membership check is implemented as a `flow-control:<backend>` capability of the registration,
+  without a migration.
+- `tlsCa` is not part of 0.2.0.
+
 ## Summary
 
 Let a Host keep flow control, the Host cache, cache controls, and circuit breakers in Redis.

@@ -10,7 +10,7 @@ use flektor_contracts::telemetry::{
 };
 use redis::Script;
 
-use crate::{RedisControlError, RedisControlPlane};
+use crate::coordination_redis::{RedisControlError, RedisControlPlane};
 
 const CIRCUIT_STATE_TTL_MS: u64 = 3_153_600_000_000;
 const MAX_SAFE_LUA_INTEGER: u64 = 9_007_199_254_740_991;

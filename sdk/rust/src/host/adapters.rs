@@ -12,8 +12,9 @@ use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_host::secrets::file::FileSecretProvider;
 use serde_json::Value;
 
-use crate::host::durability::{configured_durability_adapters, secrets_directory_from_environment};
-use crate::host::{HostDurabilityOptions, NormalizedHostConfig};
+use crate::host::durability::{compose_durability, secrets_directory_from_environment};
+use crate::host::sections::SectionContext;
+use crate::host::{HostDurabilityOptions, HostProfile, NormalizedHostConfig};
 use crate::plugins::api::SecretHandleResolver;
 
 impl NormalizedHostConfig {
@@ -27,14 +28,34 @@ impl NormalizedHostConfig {
         &self,
         secrets: &dyn SecretHandleResolver,
     ) -> Result<Option<AdapterBundle>, CoreError> {
-        configured_durability_adapters(
+        let flow_control_backend = self
+            .sections
+            .coordination
+            .as_ref()
+            .filter(|coordination| coordination.holds_flow_control())
+            .map(|_| "redis");
+        let Some(durability) = compose_durability(
             &self.durability,
             &self.engine_runtime.promises,
             Some(secrets),
+            None,
+            flow_control_backend,
         )
         .await?
-        .map(|adapters| self.sections.compose(adapters))
-        .transpose()
+        else {
+            return Ok(None);
+        };
+        let context = SectionContext {
+            secrets,
+            production: self
+                .host_profile
+                .is_some_and(|selection| selection.id == HostProfile::DurableProduction),
+            decisions: durability.decisions,
+        };
+        self.sections
+            .compose(durability.adapters, &context)
+            .await
+            .map(Some)
     }
 
     /// Creates the resolver of every secret reference of the Host, with `file:` secrets in the
@@ -103,6 +124,9 @@ impl SecretSources {
         let mut references = storage.clone();
         if let Some(otlp) = &config.otlp {
             references.extend(otlp.headers.values().map(|secret| secret.reference.clone()));
+        }
+        if let Ok(sections) = serde_json::to_value(&config.sections) {
+            Self::collect(&sections, &mut references);
         }
         if let Some(profile) = &config.connector_profile
             && let Ok(profile) = serde_json::to_value(profile)

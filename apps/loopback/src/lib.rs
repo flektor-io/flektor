@@ -1013,6 +1013,7 @@ fn bridge_capabilities() -> Vec<&'static str> {
             "decision-table",
             "decimal",
             "telemetry-otlp",
+            "adapter-redis",
         ]);
     }
     if cfg!(feature = "test-session") {

@@ -37,9 +37,19 @@ export type HostSchemaSchemaHostSecretsBackend = "vault";
 
 export interface HostCoordinationOptions {
   readonly backend: HostSchemaSchemaHostCoordinationBackend;
+  readonly endpoint: string;
+  readonly username?: string;
+  readonly password?: HostSchemaSecretRef;
+  readonly namespace: string;
+  readonly components?: readonly HostSchemaSchemaHostCoordinationComponentsItem[];
+  readonly poolSize?: number;
+  readonly connectTimeoutMs?: number;
+  readonly commandTimeoutMs?: number;
 }
 
 export type HostSchemaSchemaHostCoordinationBackend = "redis";
+
+export type HostSchemaSchemaHostCoordinationComponentsItem = "flowControl" | "cache" | "circuitBreaker" | "workflowCircuitBreaker";
 
 export interface HostJobQueueOptions {
   readonly backend: HostSchemaSchemaHostJobQueueBackend;
@@ -469,6 +479,12 @@ export type HostSchemaSchemaCapacityProfileEnforcement = "warn" | "fail";
 
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MINIMUM = 1 as const;
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MAXIMUM = 4294967295 as const;
+export const HOST_OPTIONS_COORDINATION_POOLSIZE_MINIMUM = 1 as const;
+export const HOST_OPTIONS_COORDINATION_POOLSIZE_MAXIMUM = 256 as const;
+export const HOST_OPTIONS_COORDINATION_CONNECTTIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_COORDINATION_CONNECTTIMEOUTMS_MAXIMUM = 60000 as const;
+export const HOST_OPTIONS_COORDINATION_COMMANDTIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_COORDINATION_COMMANDTIMEOUTMS_MAXIMUM = 30000 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_PROFILES_VERSION_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_MAXCONCURRENT_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_LIMITS_MAXTIMERMS_MINIMUM = 1 as const;
@@ -775,6 +791,9 @@ export type HostOptionsRangeConstraint = {
 
 export const HOST_OPTIONS_RANGE_CONSTRAINTS: readonly HostOptionsRangeConstraint[] = [
   { path: "hostProfile.version", minimum: 1, maximum: 4294967295, integer: true },
+  { path: "coordination.poolSize", minimum: 1, maximum: 256, integer: true },
+  { path: "coordination.connectTimeoutMs", minimum: 1, maximum: 60000, integer: true },
+  { path: "coordination.commandTimeoutMs", minimum: 1, maximum: 30000, integer: true },
   { path: "runtime.host.profiles[].version", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].maxConcurrent", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].limits.maxTimerMs", minimum: 1, maximum: 31536000000, integer: true },
