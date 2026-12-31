@@ -34397,6 +34397,17 @@
         "failed": 7,
         "pin_count": 8,
         "pins_available": 9
+      },
+      "flektor.control.v1.ArtifactRequest": {
+        "scope": 1,
+        "operation": 2,
+        "input_json": 3,
+        "data": 4,
+        "deadline_ms": 5
+      },
+      "flektor.control.v1.ArtifactResponse": {
+        "output_json": 1,
+        "data": 2
       }
     },
     "crates/hosts/protocol/proto/flektor_port_bridge_v1.proto": {

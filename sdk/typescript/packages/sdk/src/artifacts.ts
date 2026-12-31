@@ -119,7 +119,7 @@ export class ArtifactOperations {
         });
       }
     } catch (error) {
-      // The store also removes abandoned writes, so the first error is reported.
+      // INVARIANT: the first error is reported; the store also removes abandoned writes.
       await this.cancelWrite(handle).catch(() => undefined);
       throw error;
     }
