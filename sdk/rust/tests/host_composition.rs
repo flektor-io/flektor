@@ -7,6 +7,12 @@ use flektor_sdk::client::ControlAction;
 use flektor_sdk::client::{ApplyBatchRequest, BatchState, GetBatchRequest, PreviewBatchRequest};
 use std::collections::BTreeMap;
 use std::error::Error;
+#[cfg(all(
+    feature = "plugin-host",
+    feature = "plugin-manager",
+    not(target_arch = "wasm32")
+))]
+use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -54,6 +60,12 @@ use flektor_sdk::host::{
 use flektor_sdk::host::{
     HostAdapterSections, HostStorage, HostStorageBase, HostStorageModule, HostVisibilityOptions,
 };
+#[cfg(all(
+    feature = "plugin-host",
+    feature = "plugin-manager",
+    not(target_arch = "wasm32")
+))]
+use flektor_sdk::plugins::ComponentBootstrapOptions;
 use flektor_sdk::plugins::api::{
     CAPABILITY_PROVIDER_FAILED, CapabilityInvoker, ConnectorPackage, ConnectorPackagePin,
     ConnectorProfile, EffectClass, EffectDeclaration, HTTP_REQUEST_CAPABILITY, Invocation,
@@ -1259,6 +1271,54 @@ async fn connector_provider_factory_runs_once_during_build_and_classifies_its_er
         }
     }
     assert_eq!(invoked.load(Ordering::SeqCst), 1);
+}
+
+#[cfg(all(
+    feature = "plugin-host",
+    feature = "plugin-manager",
+    not(target_arch = "wasm32")
+))]
+#[tokio::test]
+async fn a_component_project_accepts_connector_providers_without_a_connector_profile()
+-> Result<(), Box<dyn Error>> {
+    // Arrange
+    let directory = tempfile::tempdir()?;
+    let project = directory.path().join("flektor.json");
+    fs::write(
+        &project,
+        serde_json::to_vec(&json!({
+            "schemaVersion": 1,
+            "runtime": {"version": env!("CARGO_PKG_VERSION"), "profile": "runtime"},
+            "packages": [{"id": "flektor-http", "version": env!("CARGO_PKG_VERSION")}],
+            "executionPolicy": "trusted-native",
+        }))?,
+    )?;
+    let composition = HostComposition::stateless().register_connector_provider(|_context| {
+        Err(OperatorError::new(
+            CAPABILITY_PROVIDER_FAILED,
+            "provider is not reached",
+        ))
+    });
+
+    // Act
+    let result = Flektor::builder(Scope::new("test-org", "test-project", "test"))
+        .composition(composition)
+        .bootstrap(ComponentBootstrapOptions {
+            project: Some(project),
+            ..ComponentBootstrapOptions::default()
+        })
+        .build()
+        .await;
+
+    // Assert
+    match result {
+        Err(FlektorError::Host(_)) => Ok(()),
+        Err(error) => panic!("the missing component lock must stop the build: {error}"),
+        Ok(host) => {
+            host.close().await?;
+            panic!("a component project without a lock must not start");
+        }
+    }
 }
 
 fn order_profile_with_settings(package: &StaticConnectorPackage) -> Result<HostOptions, String> {

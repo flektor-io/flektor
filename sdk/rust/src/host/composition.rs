@@ -167,8 +167,8 @@ pub enum HostCompositionError {
     /// Explicit capability bindings conflict with a connector profile.
     #[error("manual capability bindings cannot be combined with a connector profile")]
     CapabilityBindingsWithConnectorProfile,
-    /// Connector providers were registered for a Host without a connector profile.
-    #[error("connector providers require a connector profile")]
+    /// Connector providers were registered for a Host that has no connector to use them.
+    #[error("connector providers require a connector profile or a component project with packages")]
     ConnectorProvidersWithoutProfile,
     /// The connector profile carries provider settings that no registered provider reads.
     #[error(
@@ -355,11 +355,12 @@ impl HostComposition {
         self
     }
 
-    /// Registers a provider for capabilities that the connector profile binds.
+    /// Registers a provider for capabilities that the connector profile binds or that the packages
+    /// of the component project require.
     ///
     /// The Host calls `factory` once while it is built, after its egress policy exists, so the
-    /// provider can apply that policy. A Host with providers requires a connector profile. The
-    /// factory reads the profile's `providerSettings` through
+    /// provider can apply that policy. A Host with providers requires a connector profile or a
+    /// component project with packages. The factory reads the profile's `providerSettings` through
     /// [`ConnectorProviderContext::provider_settings`]; settings that no factory reads fail the
     /// build, because the Host does not build first-party providers from them.
     pub fn register_connector_provider<F>(mut self, factory: F) -> Self
