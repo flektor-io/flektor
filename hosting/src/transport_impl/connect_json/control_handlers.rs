@@ -140,6 +140,7 @@ define_control_routes! {
     query_archive => (control::QueryArchiveRequest, control::QueryArchiveResponse, query_archive_request, query_archive);
     get_archived_execution => (control::GetArchivedExecutionRequest, control::GetArchivedExecutionResponse, archived_execution_request, get_archived_execution);
     restore_archive => (control::RestoreArchiveRequest, control::RestoreArchiveResponse, restore_archive_request, restore_archive);
+    invoke_archive => (control::ArchiveOperationRequest, control::ArchiveOperationResponse, decode_request::<control::ArchiveOperationRequest>, invoke_archive);
     explain_readiness => (control::ExplainReadinessRequest, control::ExplainReadinessResponse, |value| decode_request_with_empty_message_fields::<control::ExplainReadinessRequest>(value, &["execution"]), explain_readiness, readiness_json);
     submit_control => (control::SubmitControlRequest, control::CommandReceipt, submit_control_request, submit_control);
     pause_schedule => (control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, decode_request::<control::ChangeScheduleStateRequest>, pause_schedule);

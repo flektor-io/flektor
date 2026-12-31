@@ -500,8 +500,27 @@ object, multipart upload, and, with SSE-KMS, key permissions.
 artifacts of the application scope. A write session lives in the Host that started it. Artifact
 formats are `parquet`, `arrow_ipc`, and `snapshot_json`.
 
-Snapshot storage and the S3 archive are not connected: no Host operation writes snapshots yet, and
-the archive needs the business audit and the `retention` module.
+Snapshot storage is not connected: no Host operation writes snapshots yet.
+
+#### Execution archive
+
+A Host composes the execution archive when the database has the `retention` and `artifacts` modules,
+the `objectStorage` section holds the artifacts, and the `businessAudit` section is set. Exports also
+need `retention.archive.enabled` and `serverSideEncryption`. A Host that enables the archive without
+all of these parts does not start.
+
+`app.archive` in TypeScript and `session.archive()` in Rust act on the application scope. An export
+names one finished execution; nothing is exported on a schedule.
+
+| Operation | Permission |
+| --- | --- |
+| Export, query, get, read the policy | `workflow.read` |
+| Restore, purge, list what blocks a purge | `workflow.control` |
+| Set or release a hold, write the policy | `retention.hold` |
+
+The configured authorization port of the Host decides these permissions. Without one, the scope
+grants of the credential decide, and the grants of `tenant_operator` and `host_administrator` give
+`retention.hold`. Each operation writes a business audit record of the archive.
 
 ### Redis coordination
 

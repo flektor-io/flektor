@@ -25,14 +25,15 @@ use flektor_contracts::ports::{
     ARCHIVE_PAYLOAD_REDACTION_VERSION, ARTIFACT_MAX_BYTES, ARTIFACT_MAX_PARTS,
     ARTIFACT_SCHEMA_VERSION, ArchiveBlockReason, ArchiveClaim, ArchiveClaimRequest,
     ArchiveEventRedactor, ArchiveHoldReceipt, ArchiveHoldRequest, ArchiveLease, ArchiveManifest,
-    ArchiveObject, ArchivePurgeReceipt, ArchivePurgeRequest, ArchiveStoreError, ArchiveStorePort,
-    ArchivedExecution, ArtifactManifest, ArtifactOwner, ArtifactPartition, ArtifactProducer,
-    ArtifactRef, ArtifactRetention, ArtifactScope, ArtifactStorePort, ArtifactWriteMetadata,
-    AuditActor, AuditAppendContext, AuditDurability, AuditEventInput, AuditExecutionRef,
-    AuditResource, AuditStorePort, AuthorizationDecision, AuthorizationDenyReason,
-    AuthorizationPermission, AuthorizationPort, AuthorizationRequest, AuthorizationResource,
-    ExecutionStore, PurgeBlocker, ResourceLifecycle, SNAPSHOT_JSON_CONTENT_TYPE,
-    SNAPSHOT_JSON_FORMAT,
+    ArchiveObject, ArchivePolicyWrite, ArchivePurgeReceipt, ArchivePurgeRequest, ArchiveStoreError,
+    ArchiveStorePort, ArchivedExecution, ArtifactManifest, ArtifactOwner, ArtifactPartition,
+    ArtifactProducer, ArtifactRef, ArtifactRetention, ArtifactScope, ArtifactStorePort,
+    ArtifactWriteMetadata, AuditActor, AuditAppendContext, AuditDurability, AuditEventInput,
+    AuditExecutionRef, AuditResource, AuditStorePort, AuthorizationDecision,
+    AuthorizationDenyReason, AuthorizationPermission, AuthorizationPort, AuthorizationRequest,
+    AuthorizationResource, ExecutionStore, PurgeBlocker, ResourceLifecycle,
+    SNAPSHOT_JSON_CONTENT_TYPE, SNAPSHOT_JSON_FORMAT, ScopeRetentionPolicyReceipt,
+    ScopeRetentionPolicyState,
 };
 #[cfg(feature = "metrics")]
 use flektor_contracts::telemetry::names;
@@ -1114,7 +1115,9 @@ impl From<ArchiveStoreError> for ArchivePurgeError {
     fn from(error: ArchiveStoreError) -> Self {
         match error {
             ArchiveStoreError::NotFound => Self::NotFound,
-            ArchiveStoreError::CommandConflict => Self::CommandConflict,
+            ArchiveStoreError::CommandConflict | ArchiveStoreError::RevisionConflict => {
+                Self::CommandConflict
+            }
             ArchiveStoreError::InvalidRequest | ArchiveStoreError::VerificationExpired => {
                 Self::InvalidRequest
             }
@@ -1403,6 +1406,61 @@ impl ArchiveHoldManager {
                 execution.as_ref(),
                 receipt.recorded_at,
             )
+            .await?;
+        Ok(receipt)
+    }
+}
+
+/// Reads and writes the retention policy that a scope applies to its archive exports.
+pub struct ArchivePolicyManager {
+    archives: Arc<dyn ArchiveStorePort>,
+    authorizer: ArchiveExportAuthorizer,
+    audit: ArchiveOperationAudit,
+}
+
+impl ArchivePolicyManager {
+    pub fn new(
+        archives: Arc<dyn ArchiveStorePort>,
+        authorization: Arc<dyn AuthorizationPort>,
+        audit: Arc<dyn AuditStorePort>,
+    ) -> Result<Self, ArchivePurgeError> {
+        Ok(Self {
+            archives,
+            authorizer: ArchiveExportAuthorizer::new(authorization),
+            audit: ArchiveOperationAudit::new(audit)?,
+        })
+    }
+
+    /// Returns the policy of the scope of `context`, or `None` when the scope uses the Host one.
+    pub async fn policy(
+        &self,
+        context: &NodeContext,
+    ) -> Result<Option<ScopeRetentionPolicyState>, ArchivePurgeError> {
+        self.authorizer
+            .authorize_scope(context, AuthorizationPermission::WorkflowRead)
+            .await
+            .map_err(ArchivePurgeError::from)?;
+        Ok(self.archives.scope_policy(&context.execution.scope).await?)
+    }
+
+    /// Replaces the policy of the scope of `context` when `expected_revision` is the current one.
+    pub async fn set_policy(
+        &self,
+        context: &NodeContext,
+        write: ArchivePolicyWrite,
+    ) -> Result<ScopeRetentionPolicyReceipt, ArchivePurgeError> {
+        if write.policy.scope != context.execution.scope {
+            return Err(ArchivePurgeError::InvalidRequest);
+        }
+        self.authorizer
+            .authorize_scope(context, AuthorizationPermission::RetentionHold)
+            .await
+            .map_err(ArchivePurgeError::from)?;
+        let command_id = write.command_id.clone();
+        let now = context.now();
+        let receipt = self.archives.write_scope_policy(write, now).await?;
+        self.audit
+            .record(context, &command_id, "policy", "written", None, now)
             .await?;
         Ok(receipt)
     }

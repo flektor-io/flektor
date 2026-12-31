@@ -1697,6 +1697,13 @@
       ]
     },
     {
+      "name": "flektor.control.v1.ControlService.InvokeArchive",
+      "stability": "experimental",
+      "idempotent": false,
+      "receipt": false,
+      "keyFields": []
+    },
+    {
       "name": "flektor.control.v1.ControlService.CreateSchedule",
       "stability": "experimental",
       "idempotent": true,
@@ -7384,6 +7391,10 @@
     },
     "flektor.control.v1.ControlService.GetPromise": {
       "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.InvokeArchive": {
+      "idempotent": false,
       "receipt": false
     },
     "flektor.control.v1.ControlService.InvokeArtifact": {
@@ -34198,6 +34209,14 @@
       "flektor.control.v1.RestoreArchiveResponse": {
         "receipt": 1,
         "execution": 2
+      },
+      "flektor.control.v1.ArchiveOperationRequest": {
+        "scope": 1,
+        "operation": 2,
+        "input_json": 3
+      },
+      "flektor.control.v1.ArchiveOperationResponse": {
+        "output_json": 1
       },
       "flektor.control.v1.ScheduleTarget": {
         "version": 1,

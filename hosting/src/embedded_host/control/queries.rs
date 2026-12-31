@@ -844,6 +844,26 @@ impl EmbeddedControlHost {
             .await
     }
 
+    /// The archive service authorizes each operation, because their permissions differ.
+    pub(super) async fn dispatch_invoke_archive(
+        &self,
+        context: ControlRequestContext,
+        request: pb::ArchiveOperationRequest,
+    ) -> Result<pb::ArchiveOperationResponse, ControlError> {
+        let identity = self.verify_control_identity(&context).await?;
+        self.archive_control
+            .as_ref()
+            .ok_or_else(|| {
+                ControlError::with_stable_error_code(
+                    ControlErrorCode::Unavailable,
+                    ErrorCode::ArchiveUnavailable,
+                    "archive provider is unavailable",
+                )
+            })?
+            .invoke_archive(identity, request)
+            .await
+    }
+
     pub(super) async fn dispatch_watch_execution(
         &self,
         context: ControlRequestContext,

@@ -20,6 +20,10 @@ use flektor_core::application::archive_reader::{
 
 use crate::admin::TenantArchiveControlPort;
 #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+use operations::ArchiveCall;
+#[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
+mod operations;
+#[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
 use crate::s3_archive::S3ArchiveExporter;
 
 #[cfg(all(flektor_host_s3, not(target_arch = "wasm32")))]
@@ -289,6 +293,20 @@ impl ArchiveControlPort for S3ArchiveExporter {
             .await
             .map_err(|error| archive_error(&error))
             .and_then(restore_response)
+    }
+
+    async fn invoke_archive(
+        &self,
+        identity: VerifiedIdentity,
+        request: pb::ArchiveOperationRequest,
+    ) -> Result<pb::ArchiveOperationResponse, ControlError> {
+        let scope = scope_from(request.scope)?;
+        let call = ArchiveCall {
+            exporter: self,
+            scope,
+            principal: principal_from(identity),
+        };
+        call.run(&request.operation, &request.input_json).await
     }
 }
 

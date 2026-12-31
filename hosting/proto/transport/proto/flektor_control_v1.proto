@@ -70,6 +70,7 @@ service ControlService {
   rpc QueryArchive(QueryArchiveRequest) returns (QueryArchiveResponse);
   rpc GetArchivedExecution(GetArchivedExecutionRequest) returns (GetArchivedExecutionResponse);
   rpc RestoreArchive(RestoreArchiveRequest) returns (RestoreArchiveResponse);
+  rpc InvokeArchive(ArchiveOperationRequest) returns (ArchiveOperationResponse);
 }
 
 message ArchiveScope {
@@ -143,6 +144,16 @@ message ArchiveRestoreReceipt {
 message RestoreArchiveResponse {
   ArchiveRestoreReceipt receipt = 1;
   GetArchivedExecutionResponse execution = 2;
+}
+
+message ArchiveOperationRequest {
+  ArchiveScope scope = 1;
+  string operation = 2;
+  string input_json = 3;
+}
+
+message ArchiveOperationResponse {
+  string output_json = 1;
 }
 
 enum ScheduleStatus {

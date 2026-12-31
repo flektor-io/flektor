@@ -69,15 +69,22 @@ refuse to start in that case.
 ## Delivered scope
 
 The `blobs`, `artifacts`, and `catalogs` components ship. `snapshots` does not: a Host has no port or
-operation that writes snapshots, so the section rejects it. The archive remains pending, as described
-below.
+operation that writes snapshots, so the section rejects it.
 
 ## Archive
 
-`S3ArchiveExporter` also needs the `retention` module, an `AuthorizationPort`, and an
-`AuditStorePort` ([RFC 0007](0007-business-audit.md)), and it requires server-side encryption. It
-is delivered after [RFC 0007](0007-business-audit.md) and the `retention` module of
-[RFC 0008](0008-postgres-modules.md).
+The Host composes `S3ArchiveExporter` from the `retention` and `artifacts` modules, the S3
+artifacts, and the business audit ([RFC 0007](0007-business-audit.md)). Exports need
+`retention.archive.enabled` and server-side encryption, and a Host that enables the archive without
+all of its parts does not start.
+
+The control service keeps `QueryArchive`, `GetArchivedExecution`, and `RestoreArchive`, and adds
+`InvokeArchive` for export, purge, purge blockers, holds, and the scope policy. Both SDKs expose
+these operations. An export names one execution: nothing selects eligible executions on a schedule.
+
+The configured `AuthorizationPort` decides the archive requests. Without one, the scope grants of the
+credentials decide. No built-in role has `retention.hold`, so the archive gives it to the grants of
+`tenant_operator` and `host_administrator` and leaves the role catalog unchanged.
 
 ## Testing
 

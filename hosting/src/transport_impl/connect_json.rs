@@ -333,6 +333,9 @@ define_gateway_routes! {
     RestoreArchive => ("/flektor.control.v1.ControlService/RestoreArchive", control::RestoreArchiveRequest, control::RestoreArchiveResponse, {
                 restore_archive(&state, authorization.as_deref(), value).await
             }),
+    InvokeArchive => ("/flektor.control.v1.ControlService/InvokeArchive", control::ArchiveOperationRequest, control::ArchiveOperationResponse, {
+                invoke_archive(&state, authorization.as_deref(), value).await
+            }),
     WorkflowApiNegotiate => ("/flektor.api.v1.WorkflowService/Negotiate", workflow_api::NegotiateRequest, workflow_api::NegotiateResponse, {
                 WorkflowRoute::call(&state, authorization.as_deref(), &value, |mut client, request| async move { client.negotiate(request).await }).await
             }),

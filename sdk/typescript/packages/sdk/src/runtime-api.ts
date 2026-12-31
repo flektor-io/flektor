@@ -110,6 +110,7 @@ import type {
 import { AdapterComposer } from '@flektor-io/runtime/adapter-composition';
 import type { AdapterBundle, RemoteAdapter } from './adapter-bundle.js';
 import { adapterCapabilities, flattenAdapterBundle } from './adapter-bundle.js';
+import { ArchiveOperations } from './archive.js';
 import { ArtifactOperations } from './artifacts.js';
 import { CodeLogDelivery } from './code-log-delivery.js';
 import {
@@ -591,6 +592,8 @@ type RuntimeScopedRequest<Request extends { readonly scope: Scope }> = Omit<
 > & { readonly scope?: Scope };
 
 export interface Worker {
+  /** Exports, reads, holds, and purges the execution archive. */
+  readonly archive: ArchiveOperations;
   /** Writes, reads, and retains artifacts. The Host needs an artifact store. */
   readonly artifacts: ArtifactOperations;
   withScope(scope: Scope): Worker;
@@ -1664,6 +1667,7 @@ class RemoteRuntime implements Worker {
   private readonly closeTimeoutMs: number;
   private readonly messages: MessageOperations;
   readonly artifacts: ArtifactOperations;
+  readonly archive: ArchiveOperations;
   constructor(
     options: FlektorConnection,
     client: FlektorControlClient,
@@ -1688,6 +1692,7 @@ class RemoteRuntime implements Worker {
     this.resultWaits = this.shared.resultWaits;
     this.messages = new MessageOperations(client, this.scope, this.timeoutMs);
     this.artifacts = new ArtifactOperations(client, this.scope, this.timeoutMs);
+    this.archive = new ArchiveOperations(client, this.scope, this.timeoutMs);
     this.session = session;
     this.workerId = uniqueId('sdk-worker');
   }

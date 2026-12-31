@@ -1281,6 +1281,13 @@
           ]
         },
         {
+          "name": "flektor.control.v1.ControlService.InvokeArchive",
+          "stability": "experimental",
+          "idempotent": false,
+          "receipt": false,
+          "keyFields": []
+        },
+        {
           "name": "flektor.control.v1.ControlService.CreateSchedule",
           "stability": "experimental",
           "idempotent": true,
@@ -7471,6 +7478,10 @@
         },
         "flektor.control.v1.ControlService.GetPromise": {
           "idempotent": true,
+          "receipt": false
+        },
+        "flektor.control.v1.ControlService.InvokeArchive": {
+          "idempotent": false,
           "receipt": false
         },
         "flektor.control.v1.ControlService.InvokeArtifact": {

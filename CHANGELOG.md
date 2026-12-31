@@ -2,63 +2,6 @@
 
 Release notes are generated from Conventional Commits. Published sections are verified against version tags; an untagged first section is a release candidate.
 
-## 0.1.3
-
-### Highlights
-
-- The adapters of the adapter RFCs become selectable from the SDKs.
-- `flektorctl` can be installed from crates.io as `flektor-cli` and from npm as `@flektor-io/cli`.
-- A new `ListHumanTasks` operation, in the SDKs and in `flektorctl execution tasks`, lists the human tasks of an execution.
-- The PostgreSQL `batch` module is connected: a Host that selects it previews, applies, pauses, resumes, and cancels batch operations.
-- The Rust SDK reads the counters of a batch preview and of a batch, which it could not decode before.
-- The execution search indexer no longer stops for good when it conflicts with a concurrent commit.
-- This patch release is an exception to the versioning policy: it adds capabilities and it changes some public Rust and TypeScript types.
-
-### Fixes
-
-- A provider registered with `HostComposition::register_connector_provider` now serves the external packages of a component project, without a connector profile. Before, the Host ignored it.
-- The `flektor-http` package of the GitHub release makes its own requests when the application registers no provider, so a Rust application needs no other crate. The Host still enforces the egress policy. Requests with secret handles still need a provider of the application.
-
-### Breaking changes in the Rust API
-
-- `flektor-contracts`: `AuthorizationPermission` has a new variant, `AuditRead`. A `match` without a wildcard arm needs a new arm.
-- `flektor-contracts`: `AdminOperationKind` has a new variant, `ListQuarantined`, and `RuntimePort` has a new variant, `Quarantine`. A `match` without a wildcard arm needs a new arm.
-- `flektor-contracts`: `RuntimePorts` has a new field, `quarantine`. A struct literal must set it or end with `..Default::default()`.
-- `flektor-contracts`: the array lengths of `AdminOperationKind::ALL` and `HOST_ADMIN_OPERATIONS` grow. Code that writes the length in a type must change it.
-- `flektor-host`: `S3ServerSideEncryption` has a new variant, `AwsKms`, and `S3Options` has a new field, `kms_key_id`. Add the match arm, and set the field to `None` to keep the earlier behavior.
-- `flektor-host`: `PluginActivationError` and `SidecarLaunchError` have a new variant, `CapabilityProvider`. A `match` without a wildcard arm needs a new arm.
-
-### Breaking changes in the TypeScript API
-
-- `RuntimeEvent` now describes what the engine sends. `type`, `payload` and `timestamp` are gone. Read `eventType` in place of `type`, `attributes` in place of `payload`, and `occurredAt`, an RFC 3339 string, in place of `timestamp`. A `RuntimeEventSink` that reads the earlier fields no longer compiles.
-
-### Changes in log behavior
-
-- Built-in operators now write `debug` records, so a configured log sink, including the default standard-error sink, receives them. To filter them, set `observability.minimumLogLevel` to `INFO` in the runtime configuration.
-- Records of a host operator now follow that minimum level and the redaction of the workflow.
-
-### Upgrade from 0.1.x
-
-- A Host with a new contract digest still completes `Negotiate` with a 0.1.1 peer. The durable worker activation stream requires the exact digest, so replace those workers as the worker rollout guide describes.
-
-### Features
-
-- **feat:** connect the batch module and list human tasks (#138) (`f84f38b8`)
-- **feat:** ship the adapter RFCs in 0.1.3 (#137) (`6960c16c`)
-
-### Fixes
-
-- **fix(sdk):** run HTTP connector packages in Rust applications (#143) (`1362297b`)
-
-### CI
-
-- **ci(release):** fetch crates before the offline tarball check (#136) (`789edca5`)
-
-### Maintenance
-
-- **chore(release):** prepare 0.1.3 (`de158ba7`)
-
-
 ## 0.1.2
 
 ### Highlights
