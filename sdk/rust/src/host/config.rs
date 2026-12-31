@@ -589,6 +589,7 @@ impl HostStorageModule {
                 | Self::Promises
                 | Self::Schedules
                 | Self::Quarantine
+                | Self::Locks
         )
     }
 }

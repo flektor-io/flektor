@@ -12,7 +12,7 @@ use crate::plugins::api::SecretHandleResolver;
 use flektor_contracts::domain::error::CoreError;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
-    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, QuarantineStorePort,
+    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, LockPort, QuarantineStorePort,
     SCHEDULE_STORE_PORT_NAME, ScheduleStorePort, SchedulerAdapter, SecretRef, TimerPort,
 };
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
@@ -23,7 +23,7 @@ use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::{
     DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresDurableActivationStore, PostgresJobQueue,
-    PostgresMembership, PostgresModule, PostgresOptions, PostgresQuarantineStore,
+    PostgresLockPort, PostgresMembership, PostgresModule, PostgresOptions, PostgresQuarantineStore,
     PostgresScheduleControlStore, PostgresScheduleDispatcher, PostgresScheduler,
     PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer, PromiseEscrowKey,
 };
@@ -145,6 +145,13 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     )
                     .await?;
                     adapters = adapters.postgres_promises(storage.clone(), key, promises)?;
+                }
+                if modules.contains(PostgresModule::Locks) {
+                    let locks: Arc<dyn LockPort> = Arc::new(
+                        PostgresLockPort::new(storage.clone())
+                            .map_err(DurabilityComposer::storage_error)?,
+                    );
+                    adapters = adapters.port("lock", locks);
                 }
                 if modules.contains(PostgresModule::Quarantine) {
                     let quarantine = PostgresQuarantineStore::new(

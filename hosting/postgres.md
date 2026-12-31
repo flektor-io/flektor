@@ -72,7 +72,7 @@ Data that only a newer binary understands makes the file breaking too.
 | `batch` | Batch recovery previews and ledger | `visibility`, `retention` |
 | `deployments` | Worker builds, placement, and rollouts | `cluster` |
 | `schedules` | Recurring workflows and the audit of their changes. **Connected** | None |
-| `locks` | Resource locks and waiters | None |
+| `locks` | Resource locks and waiters. **Connected** | None |
 | `queues` | Virtual queues | None |
 | `entities` | Entities and their command outbox | None |
 | `human-tasks` | Human tasks | None |
