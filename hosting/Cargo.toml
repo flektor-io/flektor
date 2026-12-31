@@ -216,7 +216,7 @@ hashlink = { workspace = true, optional = true }
 hex = { workspace = true, optional = true }
 metrics = { workspace = true, optional = true }
 rdkafka = { workspace = true, optional = true }
-rdkafka-sys = { version = "4.10.0", default-features = false, optional = true }
+rdkafka-sys = { version = "4.11.0", default-features = false, optional = true }
 sasl2-sys = { workspace = true, optional = true }
 prost = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
@@ -257,7 +257,7 @@ tonic-prost-build.workspace = true
 tokio = { workspace = true, optional = true, features = ["io-util", "net", "process", "rt-multi-thread"] }
 [target.'cfg(windows)'.dependencies]
 # The default librdkafka build invokes a POSIX configure script, so MSVC uses CMake.
-rdkafka-sys = { version = "4.10.0", default-features = false, features = ["cmake-build"], optional = true }
+rdkafka-sys = { version = "4.11.0", default-features = false, features = ["cmake-build"], optional = true }
 sasl2-sys = { workspace = true, optional = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { workspace = true, optional = true }
