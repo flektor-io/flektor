@@ -1,0 +1,42 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  requireAdapterCapabilities,
+  selectedAdapterSections,
+  usesAdapterSections,
+} from '../adapter-sections.js';
+
+describe('Host adapter sections', () => {
+  test('omits absent and empty sections', () => {
+    // Arrange
+    const options = { eventSources: [] };
+
+    // Act
+    const selected = selectedAdapterSections(options);
+
+    // Assert
+    expect(selected).toEqual({});
+    expect(usesAdapterSections(options)).toBe(false);
+  });
+
+  test('names the capability that the runtime lacks', () => {
+    // Arrange
+    const options = { coordination: { backend: 'redis' as const } };
+
+    // Act
+    const check = () => requireAdapterCapabilities(options, ['graph']);
+
+    // Assert
+    expect(check).toThrow('adapter-redis');
+  });
+
+  test('accepts a section that the runtime declares', () => {
+    // Arrange
+    const options = { coordination: { backend: 'redis' as const } };
+
+    // Act
+    const check = () => requireAdapterCapabilities(options, ['adapter-redis']);
+
+    // Assert
+    expect(check).not.toThrow();
+  });
+});

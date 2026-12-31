@@ -368,6 +368,31 @@ delivery, retry, and dead-letter period; the provider leaves uploaded objects to
 See the [Messaging guide](18-18-messaging.md#claim-check-for-large-messages) for the complete
 binding shape, limits, wire format, and SQS extended-client option.
 
+## Host adapter sections
+
+The Host options of both SDKs, the engine host, and the `flektor-server` profile accept the same
+optional sections. Each one selects a shipped provider by its `backend`.
+
+| Section | Backend | Capability |
+| --- | --- | --- |
+| `secrets` | `vault` | `adapter-vault` |
+| `coordination` | `redis` | `adapter-redis` |
+| `jobQueue` | `kafka` | `adapter-kafka` |
+| `eventSources` (a list) | `kafka` | `adapter-kafka` |
+| `objectStorage` | `s3` | `adapter-s3` |
+| `httpIngress` | none | `adapter-http-ingress` |
+| `businessAudit` | `postgres` | `adapter-audit` |
+
+No section has a provider yet. A Host that receives one does not start: the native Host returns
+`CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before it
+starts the runtime. Every section except `secrets` requires `durability.backend = postgres`.
+
+The Host resolves its secret references with one resolver. `env:NAME` and bare names read the
+environment, `file:name` reads `FLEKTOR_SECRETS_DIR`, and `vault:` requires the `secrets` section.
+Storage, OTLP headers, and connector profiles receive that resolver. File secrets that the options
+name as a `secret_ref` are read before startup and refreshed every 30 seconds. A secret resolver
+that a Rust application provides replaces the Host resolver and cannot be combined with `secrets`.
+
 ## Managed TypeScript runtime profiles
 
 The default `runtime` profile provides Graph and Code, component hosting, PostgreSQL, and the local
@@ -758,6 +783,7 @@ product; [ADR 0004](../architecture/adr-0004-server-product.md) has its rules.
 | --- | --- |
 | `listener` | Both addresses are required. The listeners do not terminate TLS |
 | `durability` | Required. `{"backend": "stateless"}` keeps everything in memory |
+| `secrets`, `coordination`, and the other sections | Optional [Host adapter sections](#host-adapter-sections) |
 | `identity` | Issuer and HTTPS key URL. `caFile` replaces the public certificate authorities for that URL |
 | `callers` | At least one. A grant can also name a `project` and an `environment` |
 | `admin` | Optional. Loopback address and a file with a token of at least 64 bytes |

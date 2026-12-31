@@ -187,9 +187,17 @@ export type {
   ScheduleTarget,
   ScheduleWriteReceipt,
 } from './schedules.js';
+export type { HostAdapterSections } from './adapter-sections.js';
 export type {
   HostProfileSelection,
   HostDurabilityOptions,
+  HostSecretsOptions,
+  HostCoordinationOptions,
+  HostJobQueueOptions,
+  HostSchemaHostEventSource,
+  HostObjectStorageOptions,
+  HostHttpIngressOptions,
+  HostBusinessAuditOptions,
   HostSchemaSecretRef,
   HostRuntimeOptions,
   HostSchemaRuntimeHost,

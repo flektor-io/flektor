@@ -1994,6 +1994,30 @@
         "hostProfile": {
           "$ref": "#/$defs/hostProfileSelection"
         },
+        "secrets": {
+          "$ref": "#/$defs/hostSecrets"
+        },
+        "coordination": {
+          "$ref": "#/$defs/hostCoordination"
+        },
+        "jobQueue": {
+          "$ref": "#/$defs/hostJobQueue"
+        },
+        "eventSources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hostEventSource"
+          }
+        },
+        "objectStorage": {
+          "$ref": "#/$defs/hostObjectStorage"
+        },
+        "httpIngress": {
+          "$ref": "#/$defs/hostHttpIngress"
+        },
+        "businessAudit": {
+          "$ref": "#/$defs/hostBusinessAudit"
+        },
         "durability": {
           "$ref": "#/$defs/hostDurability"
         },
@@ -2293,6 +2317,102 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 4294967295
+        }
+      }
+    },
+    "hostSecrets": {
+      "description": "Source of vault: secret references.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend"
+      ],
+      "properties": {
+        "backend": {
+          "enum": [
+            "vault"
+          ]
+        }
+      }
+    },
+    "hostCoordination": {
+      "description": "Flow control, cache, and circuit breakers that Hosts share. Every section except secrets needs durable storage.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend"
+      ],
+      "properties": {
+        "backend": {
+          "enum": [
+            "redis"
+          ]
+        }
+      }
+    },
+    "hostJobQueue": {
+      "description": "Job queue that replaces the queue of the storage.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend"
+      ],
+      "properties": {
+        "backend": {
+          "enum": [
+            "kafka"
+          ]
+        }
+      }
+    },
+    "hostEventSource": {
+      "description": "Broker whose messages start or resume workflows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend"
+      ],
+      "properties": {
+        "backend": {
+          "enum": [
+            "kafka"
+          ]
+        }
+      }
+    },
+    "hostObjectStorage": {
+      "description": "Storage of blobs, artifacts, catalogs, and archives.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend"
+      ],
+      "properties": {
+        "backend": {
+          "enum": [
+            "s3"
+          ]
+        }
+      }
+    },
+    "hostHttpIngress": {
+      "description": "HTTP listener that receives events.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "hostBusinessAudit": {
+      "description": "Append-only business audit store.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend"
+      ],
+      "properties": {
+        "backend": {
+          "enum": [
+            "postgres"
+          ]
         }
       }
     },
