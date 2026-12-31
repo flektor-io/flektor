@@ -512,6 +512,7 @@ mod control_authentication_inventory_tests {
         "settle_promise",
         "get_promise",
         "invoke_artifact",
+        "list_human_tasks",
         "create_schedule",
         "get_schedule",
         "get_schedule_receipt",
@@ -1251,6 +1252,22 @@ mod control_authentication_inventory_tests {
                     scope: proto_scope(),
                     operation: "describe".into(),
                     ..pb::ArtifactRequest::default()
+                }
+            )
+        );
+        assert_authentication_rejection!(
+            host,
+            tested,
+            "list_human_tasks",
+            context,
+            host.list_human_tasks(
+                context,
+                pb::ListHumanTasksRequest {
+                    scope: proto_scope(),
+                    execution: Some(pb::ExecutionRef {
+                        execution_id: "inventory-execution".into(),
+                        run_id: "run-0".into(),
+                    }),
                 }
             )
         );

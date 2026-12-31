@@ -12,6 +12,7 @@ use super::{
     BatchOperations, ExecutionHandle, ExecutionRef, Executions, FlektorError, MigrationBlocker,
     Scope, Worker, from_value,
 };
+use flektor_contracts::domain::state::HumanTaskView;
 use flektor_contracts::domain::utils::CanonicalJson;
 use flektor_host::protocol_impl::flektor_control_v1 as pb;
 
@@ -21,6 +22,7 @@ const UPDATE_METHOD: &str = "/flektor.control.v1.ControlService/SubmitUpdate";
 const UPDATE_RESULT_METHOD: &str = "/flektor.control.v1.ControlService/GetUpdateResult";
 const SETTLE_PROMISE_METHOD: &str = "/flektor.control.v1.ControlService/SettlePromise";
 const GET_PROMISE_METHOD: &str = "/flektor.control.v1.ControlService/GetPromise";
+const LIST_HUMAN_TASKS_METHOD: &str = "/flektor.control.v1.ControlService/ListHumanTasks";
 const JSON_CONTENT_TYPE: &str = "application/json";
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -747,6 +749,24 @@ impl Worker {
             )
             .await?;
         Self::promise_view(&response, promise)
+    }
+
+    pub(super) async fn list_human_tasks(
+        &self,
+        execution: ExecutionRef,
+    ) -> Result<Vec<HumanTaskView>, FlektorError> {
+        let response = self
+            .call(
+                LIST_HUMAN_TASKS_METHOD,
+                json!({"scope": self.scope, "execution": execution}),
+            )
+            .await?;
+        let bytes = response
+            .get("tasksJson")
+            .and_then(Value::as_str)
+            .and_then(|encoded| STANDARD.decode(encoded).ok())
+            .ok_or(FlektorError::MissingResponse("human task list"))?;
+        Ok(serde_json::from_slice(&bytes)?)
     }
 
     fn promise_digest(kind: &str, outcome: &Value) -> Result<String, FlektorError> {

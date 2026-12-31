@@ -56,6 +56,7 @@ service ControlService {
   rpc SettlePromise(SettlePromiseRequest) returns (SettlePromiseResponse);
   rpc GetPromise(GetPromiseRequest) returns (GetPromiseResponse);
   rpc InvokeArtifact(ArtifactRequest) returns (ArtifactResponse);
+  rpc ListHumanTasks(ListHumanTasksRequest) returns (ListHumanTasksResponse);
   rpc CreateSchedule(CreateScheduleRequest) returns (ScheduleWriteReceipt);
   rpc GetSchedule(GetScheduleRequest) returns (ScheduleRecord);
   rpc GetScheduleReceipt(GetScheduleReceiptRequest) returns (GetScheduleReceiptResponse);
@@ -453,6 +454,16 @@ message GetPromiseResponse {
   string expires_at = 4;
   bytes value_json = 5;
   PromiseError error = 6;
+}
+
+message ListHumanTasksRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+}
+
+message ListHumanTasksResponse {
+  // JSON array of the human task views of the execution, ordered by task ID.
+  bytes tasks_json = 1;
 }
 
 enum PromiseStatus {

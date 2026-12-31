@@ -116,6 +116,7 @@ The catalog contains **35** operations. Changes are authorized by the associated
 | mutation | `flektor.control.v1.ControlService.GetPromise` | experimental | yes | no | — |
 | read | `flektor.control.v1.ControlService.GetSchedule` | experimental | yes | — | durable_schedule_store |
 | mutation | `flektor.control.v1.ControlService.InvokeArtifact` | experimental | no | no | — |
+| mutation | `flektor.control.v1.ControlService.ListHumanTasks` | experimental | yes | no | — |
 | read | `flektor.control.v1.ControlService.ListSchedules` | experimental | yes | — | durable_schedule_store |
 | mutation | `flektor.control.v1.ControlService.PauseBatch` | experimental | yes | yes | command_id |
 | mutation | `flektor.control.v1.ControlService.PauseSchedule` | experimental | yes | yes | command_id |

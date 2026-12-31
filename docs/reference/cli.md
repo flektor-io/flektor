@@ -734,6 +734,7 @@ Inspect:
   trace           Show the nodes of an execution, with attempts and durations
   timeline        Show what happened in an execution, in order
   journal         Read the timeline page by page
+  tasks           Show the human tasks of an execution
 
 Control:
   pause           Stop starting new nodes
