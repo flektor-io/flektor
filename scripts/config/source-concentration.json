@@ -43,7 +43,7 @@
       "reason": "Keep plugin admission, lifecycle transitions, endpoint setup, restart policy, and shutdown together in the supervisor state machine; filesystem and authorization details already live in submodules."
     },
     "hosting/src/transport_impl/engine_service/control.rs": {
-      "lines": 3236,
+      "lines": 3254,
       "reason": "Keep control dispatch and protocol conversion together until a method family owns independent transport dependencies."
     },
     "engine/host-api/src/telemetry/catalog.rs": {
