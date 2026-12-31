@@ -41767,6 +41767,15 @@
         "sdk/typescript/packages/sdk/src/host-options-types.generated.ts",
         "integration.runtime.HostBusinessAuditOptions",
         "surface.typescript.runtime.HostBusinessAuditOptions"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.HostAdapterSections",
+        "sdk/typescript/packages/sdk/src/adapter-sections.ts",
+        "integration.runtime.HostAdapterSections",
+        "surface.typescript.runtime.HostAdapterSections"
       ]
     ],
     "scope": {
