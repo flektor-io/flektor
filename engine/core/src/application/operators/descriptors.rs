@@ -4,7 +4,7 @@ use crate::contracts::ports::{
 };
 use crate::domain::utils::JsonMap;
 use crate::operators::executors::{
-    Assert, Delay, End, EntityCall, Mapping, Patch, Set, State, WaitEvent, WorkflowCall,
+    Assert, Delay, End, EntityCall, Log, Mapping, Patch, Set, State, WaitEvent, WorkflowCall,
 };
 use crate::operators::schema::OperatorSchemaBuilder;
 use std::collections::BTreeSet;
@@ -45,6 +45,7 @@ impl DescriptorBuilder {
         let closed = matches!(
             kind,
             "ASSERT"
+                | "LOG"
                 | "DELAY"
                 | "PATCH"
                 | "STATE"
@@ -57,6 +58,9 @@ impl DescriptorBuilder {
         );
         let properties = match kind {
             "ASSERT" => serde_json::json!({"passed":{"type":"boolean"}}),
+            "LOG" => {
+                serde_json::json!({"level":{"type":"string"},"message":{"type":"string"},"fields":{"type":"object"}})
+            }
             "PATCH" => serde_json::json!({"value":{}}),
             "MATCH" => {
                 serde_json::json!({"matchedCaseId":{"type":"string"},"branch":{"type":"string"},"defaulted":{"type":"boolean"}})
@@ -145,7 +149,7 @@ impl DescriptorBuilder {
 
     fn effect_class(kind: &str) -> Option<EffectClass> {
         Some(match kind {
-            "MAPPING" | "ASSERT" | "PATCH" | "END" | "MATCH" => EffectClass::Pure,
+            "MAPPING" | "ASSERT" | "PATCH" | "END" | "MATCH" | "LOG" => EffectClass::Pure,
             "SIGNAL" => EffectClass::IdempotentByKey,
             "PUBLISH_EVENT" => EffectClass::AtLeastOnce,
             "SET" | "STATE" | "WORKFLOW_CALL" | "ENTITY_CALL" | "DELAY" | "WAIT_EVENT" | "LOCK"
@@ -214,6 +218,7 @@ impl DescriptorBuilder {
             "END" => Self::factory(|| Box::new(End::new(None))),
             "WORKFLOW_CALL" => Self::factory(|| Box::new(WorkflowCall::new(None))),
             "ENTITY_CALL" => Self::factory(|| Box::new(EntityCall::new(None))),
+            "LOG" => Self::factory(|| Box::new(Log::new(None))),
             "DELAY" => Self::factory(|| Box::new(Delay::new(None))),
             "WAIT_EVENT" => Self::factory(|| Box::new(WaitEvent::new(None))),
             _ => return None,
@@ -336,6 +341,16 @@ impl DescriptorBuilder {
                 &["orchestration", "entity"],
                 &["entity_invocation"],
                 OperatorSchemaBuilder::entity_call_schema(),
+                OperatorSchemaBuilder::task_rules(false),
+            ),
+            builtin!(
+                "LOG",
+                "Log",
+                "Writes a record to the log sink. It has no effect on the workflow result.",
+                "core",
+                &["observability"],
+                &[],
+                OperatorSchemaBuilder::log_schema(),
                 OperatorSchemaBuilder::task_rules(false),
             ),
             builtin!(

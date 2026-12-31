@@ -29,6 +29,7 @@ SECTIONS = (
     "httpIngress",
     "businessAudit",
     "visibility",
+    "identity",
     "runtime",
     "worker",
     "queue",
@@ -57,6 +58,7 @@ PUBLIC_SECTION_TYPES = {
     "httpIngress": "HostHttpIngressOptions",
     "businessAudit": "HostBusinessAuditOptions",
     "visibility": "HostVisibilityOptions",
+    "identity": "HostIdentityOptions",
     "runtime": "HostRuntimeOptions",
     "worker": "HostWorkerOptions",
     "queue": "HostQueueOptions",
@@ -87,6 +89,9 @@ PUBLIC_REF_TYPES = {
     "serverLimits": "HostServerOptions",
     "sessionLimits": "HostSessionOptions",
     "hostAdminOptions": "HostAdminOptions",
+    "hostKafkaSecurity": "HostKafkaSecurity",
+    "hostKafkaTopology": "HostKafkaTopology",
+    "hostEventSourceScope": "HostEventSourceScope",
 }
 
 

@@ -1,5 +1,5 @@
 use clap::Parser;
-use flektor_app_cli::{LocalHostExit, LocalHostProcess, ServerProfile};
+use flektor_cli::{LocalHostExit, LocalHostProcess, ServerProfile};
 use std::env::var as EnvVar;
 use std::fs::read_to_string as FsReadToString;
 use std::path::PathBuf;

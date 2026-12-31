@@ -1,5 +1,8 @@
 //! Typed adapter bundles and installers accepted by the host builder.
 
+use crate::CapabilityBinding;
+#[cfg(feature = "audit")]
+use crate::business_audit::BusinessAudit;
 use crate::contracts::durable::{ExecutionCommandPort, InvocationPort};
 use crate::contracts::entity::{EntityCommandOutboxPort, EntityInboxPort};
 use crate::contracts::ports::ConnectorKey;
@@ -25,9 +28,14 @@ use crate::engine_core::host::builder::HostBuilder;
 use crate::engine_core::host::observability::ObservabilityBundle;
 use crate::engine_core::host::persistence::PersistenceBundle;
 use crate::engine_core::host::queue::QueueBundle;
+#[cfg(feature = "ingress-http")]
+use crate::ingress_http::HttpIngressSettings;
+#[cfg(feature = "postgres")]
+use crate::storage_postgres_implementation::PostgresStorage;
 use async_trait::async_trait;
 use flektor_plugin_sdk::ConnectorPackage;
 use std::any::Any;
+use std::mem;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -44,6 +52,20 @@ pub trait HostPort: Any + Send + Sync + 'static {
 }
 
 pub type HostBuildError = CoreError;
+
+/// A managed intake of external events that feeds the event source of the Host.
+///
+/// The Host creates its event source after it installs the adapters, so it attaches the consumer
+/// before it starts any resource.
+pub trait EventSourceConsumer: ResourceLifecycle {
+    /// Gives the consumer the ports that it delivers to.
+    fn attach(
+        &self,
+        source: Arc<dyn RuntimeEventSource>,
+        bindings: Arc<dyn SourceBindingRegistryPort>,
+        quarantine: Arc<dyn QuarantineStorePort>,
+    ) -> Result<(), CoreError>;
+}
 
 /// Coordinates resource closure across the Host and its runtime worker lifecycles.
 pub(super) struct ManagedResourceLifecycle {
@@ -124,8 +146,16 @@ pub struct AdapterBundle {
     pub(super) port_names: Vec<String>,
     pub(super) packages: Vec<Box<dyn ConnectorPackage>>,
     pub(super) resources: Vec<Arc<dyn ResourceLifecycle>>,
+    pub(super) event_consumers: Vec<Arc<dyn EventSourceConsumer>>,
     pub(super) execution_audit: Option<Arc<dyn ExecutionAuditPort>>,
     pub(super) execution_audit_config: ExecutionAuditConfig,
+    capabilities: Vec<CapabilityBinding>,
+    #[cfg(feature = "postgres")]
+    postgres_storage: Option<PostgresStorage>,
+    #[cfg(feature = "audit")]
+    business_audit: Option<BusinessAudit>,
+    #[cfg(feature = "ingress-http")]
+    pub(super) http_ingress: Option<HttpIngressSettings>,
 }
 
 pub(super) struct BoundedExecutionAuditPort {
@@ -293,9 +323,62 @@ impl AdapterBundle {
         self.port_names.iter().any(|name| name == kind)
     }
 
+    /// Binds a capability that a selected adapter provides.
+    pub fn capability(mut self, binding: CapabilityBinding) -> Self {
+        self.capabilities.push(binding);
+        self
+    }
+
+    /// Removes the capability bindings, for the Host that registers them.
+    #[doc(hidden)]
+    pub fn take_capabilities(&mut self) -> Vec<CapabilityBinding> {
+        mem::take(&mut self.capabilities)
+    }
+
+    /// Keeps the durable storage for the adapters that share its pool.
+    #[cfg(feature = "postgres")]
+    #[doc(hidden)]
+    pub fn postgres_storage(mut self, storage: PostgresStorage) -> Self {
+        self.postgres_storage = Some(storage);
+        self
+    }
+
+    #[cfg(feature = "postgres")]
+    #[doc(hidden)]
+    pub fn configured_postgres_storage(&self) -> Option<&PostgresStorage> {
+        self.postgres_storage.as_ref()
+    }
+
+    /// Records the business audit of the Host.
+    #[cfg(feature = "audit")]
+    #[doc(hidden)]
+    pub fn business_audit(mut self, audit: BusinessAudit) -> Self {
+        self.business_audit = Some(audit);
+        self
+    }
+
+    /// Returns the business audit, when the Host selected it.
+    #[cfg(feature = "audit")]
+    pub fn configured_business_audit(&self) -> Option<&BusinessAudit> {
+        self.business_audit.as_ref()
+    }
+
     /// Adds a connector package to the Host composition.
     pub fn connector_package(mut self, package: Box<dyn ConnectorPackage>) -> Self {
         self.packages.push(package);
+        self
+    }
+
+    /// Registers an intake of external events. It is also a managed resource.
+    pub fn event_consumer(mut self, consumer: Arc<dyn EventSourceConsumer>) -> Self {
+        self.event_consumers.push(Arc::clone(&consumer));
+        self.resource(consumer)
+    }
+
+    /// Adds the HTTP ingress listener that the Host runtime opens when it starts.
+    #[cfg(feature = "ingress-http")]
+    pub fn http_ingress(mut self, settings: HttpIngressSettings) -> Self {
+        self.http_ingress = Some(settings);
         self
     }
 
@@ -343,9 +426,15 @@ impl AdapterBundle {
             .observability
             .take()
             .or(extensions.observability.take());
+        self.event_consumers.append(&mut extensions.event_consumers);
         self.ports.append(&mut extensions.ports);
+        self.capabilities.append(&mut extensions.capabilities);
         self.port_names.append(&mut extensions.port_names);
         self.packages.append(&mut extensions.packages);
+        #[cfg(feature = "ingress-http")]
+        {
+            self.http_ingress = self.http_ingress.take().or(extensions.http_ingress.take());
+        }
         for resource in extensions.resources {
             if !self
                 .resources

@@ -837,6 +837,9 @@ impl RuntimeBuilder {
             self.capabilities = profile_bindings.capabilities;
             self.unavailable_optional_capabilities = profile_bindings.unavailable_optional;
         }
+        if let Some(adapters) = self.in_process_adapters.as_mut() {
+            self.capabilities.extend(adapters.take_capabilities());
+        }
         #[cfg(all(
             feature = "protocol",
             feature = "plugin-host",

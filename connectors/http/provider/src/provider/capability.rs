@@ -16,10 +16,9 @@ use crate::provider_http::provider::contract::{
     reason = "The function's established invariants are: HTTP capability catalog is valid JSON; HTTP capability catalog has capabilities; HTTP capability descriptor is valid."
 )]
 pub(super) fn capability_catalog() -> CapabilityProviderCatalog {
-    let document: Value = serde_json::from_str(include_str!(
-        "../../../../../contracts/1.0.0/capability-descriptors.json"
-    ))
-    .expect("HTTP capability catalog is valid JSON");
+    let document: Value =
+        serde_json::from_str(include_str!("../../resources/capability-descriptors.json"))
+            .expect("HTTP capability catalog is valid JSON");
     let capabilities = document["capabilities"]
         .as_array()
         .expect("HTTP capability catalog has capabilities")

@@ -17,7 +17,7 @@ flektor-host ──> flektor-runtime + flektor-core + flektor-contracts + option
 flektor-sdk ──> flektor-host + flektor-runtime + flektor-core + flektor-contracts + flektor-plugin-sdk
 
 connectors ──> flektor-plugin-sdk (+ flektor-contracts where shared contracts are needed)
-flektor-app-cli ──> flektor-sdk + first-party providers
+flektor-cli ──> flektor-sdk + first-party providers
 ```
 
 Composition roots—the SDK, Host, bindings, and playground—may depend on several lower layers.
@@ -48,7 +48,7 @@ interpreter owned by `flektor-core`.
 | Linux plugin sandbox | `plugins/api/src/sandbox_linux.rs` | The private `sandbox-linux` feature in `flektor-plugin-sdk` owns the Linux enforcement module. |
 | Connectors | `connectors/<id>/Cargo.toml` | Individual Cargo packages; external-I/O providers are separate packages under `connectors/<id>/provider`. |
 | Code | `hosting/src/code/` | `flektor-host` owns durable Code hosting and runtime support; the Rust SDK reexports its curated Code surface. |
-| Host CLI | `apps/cli/Cargo.toml`, `src/bin/` | Private `flektor-app-cli` package; it composes the SDK and first-party providers. |
+| Host CLI | `apps/cli/Cargo.toml`, `src/bin/` | Private `flektor-cli` package; it composes the SDK and first-party providers. |
 | Loopback Host | `apps/loopback/Cargo.toml`, `src/bin/` | Private `flektor-app-loopback` package; the engine Host binary source is under `src/bin/`. |
 | Managed process launcher | `apps/process-launcher/Cargo.toml`, `src/` | Private `flektor-app-process-launcher` package; loads the adjacent universal loopback bridge and owns process-mode FFI loading. |
 | Benchmarks and service test harnesses | `apps/benchmarks/`, `apps/tests/{cluster-tests,runtime-loom-tests}/` | Benchmarks and each service test harness have private workspace manifests. |
@@ -151,7 +151,7 @@ injection through the contract; it does not introduce a Runtime dependency on Ho
 - Host-side adapter composition groups ports by responsibility (`PersistenceBundle`, `QueueBundle`,
   `ObservabilityBundle`, and typed runtime ports). A backend may implement multiple families, but
   one family never implies or silently supplies another family's guarantees.
-- `flektor-app-cli` is a private command-line composition root for the ControlService, offline SDK
+- `flektor-cli` is a private command-line composition root for the ControlService, offline SDK
   authoring validation, stateless local development, local contexts, and explicit PostgreSQL
   migration/status commands. It depends on the SDK and first-party provider packages; it does not
   open an execution database for ordinary local diagnostics.
@@ -218,7 +218,7 @@ packages. The architecture check enforces the current boundary.
   feature is enabled.
   `Flektor::create(scope)` starts a stateless local session; `Flektor::builder(scope)` configures
   managed startup. Low-level runtime builders and servers remain implementation details.
-- `flektor-app-cli` composes `flektorctl dev` with a stateless local runtime worker and loopback
+- `flektor-cli` composes `flektorctl dev` with a stateless local runtime worker and loopback
   gRPC/HTTP control endpoints. Durable Host execution uses the PostgreSQL adapter when explicitly
   configured. The CLI remains a headless development host, not a product UI host.
 - The portable Code VM lives in `hosting/src/code/shared_core`. The private kernel Wasm binding

@@ -1,16 +1,21 @@
 [package]
-name = "flektor-app-cli"
+name = "flektor-cli"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Operations and durable store diagnostics for flektorctl"
-publish = false
+description = "flektorctl: the command-line interface for operating Flektor hosts"
+readme = "README.md"
+exclude = ["npm/", "tests/"]
 default-run = "flektorctl"
 
 [features]
+# Links librdkafka, OpenSSL, and SASL, so the published artifacts leave it out.
+kafka = ["flektor-sdk/kafka"]
 code = ["flektor-sdk/code"]
+# Also builds `flektor-server`.
+server = []
 
 [[bin]]
 name = "flektorctl"
@@ -19,14 +24,19 @@ path = "src/bin/flektorctl.rs"
 [[bin]]
 name = "flektor-server"
 path = "src/bin/flektor-server.rs"
+required-features = ["server"]
 
-[[bin]]
-name = "flektor-sdk-gateway"
-path = "src/bin/flektor-sdk-gateway.rs"
+[[test]]
+name = "server_process"
+required-features = ["server"]
 
-[[bin]]
-name = "flektor-conformance-host"
-path = "src/bin/flektor-conformance-host.rs"
+[[test]]
+name = "server_profile"
+required-features = ["server"]
+
+[[test]]
+name = "workflow_api"
+required-features = ["server"]
 
 [lints]
 workspace = true
@@ -38,7 +48,6 @@ flektor-host = { workspace = true, features = ["protocol", "host-support", "plug
 flektor-runtime.workspace = true
 flektor-contracts = { workspace = true }
 flektor-decision-table.workspace = true
-flektor-identity-oidc.workspace = true
 
 anstream.workspace = true
 async-trait.workspace = true
@@ -48,7 +57,7 @@ clap.workspace = true
 clap_complete.workspace = true
 flektor-provider-aws-s3.workspace = true
 flektor-provider-http.workspace = true
-flektor-sdk = { workspace = true, default-features = false, features = ["runtime", "protocol", "postgres", "plugins", "testing", "code", "secret-env", "yaml"] }
+flektor-sdk = { workspace = true, default-features = false, features = ["runtime", "server", "protocol", "postgres", "s3", "plugins", "testing", "code", "secret-env", "yaml", "audit", "vault", "identity-oidc", "redis"] }
 futures.workspace = true
 hex.workspace = true
 prost-types.workspace = true

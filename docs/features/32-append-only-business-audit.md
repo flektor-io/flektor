@@ -38,8 +38,8 @@ The idempotency key is `(tenant_id, producer_id, event_key)`. The same key and c
 persisted receipt; different content returns `AUDIT_EVENT_CONFLICT`. The Host assigns an opaque ID
 and an increasing sequence within the tenant. A consumer-supplied durable adapter must commit the
 event, idempotency index, and sequence atomically. Reopening that adapter must preserve receipts and
-cursors when the same MAC key is retained. Flektor does not ship a durable business-audit
-adapter.
+cursors when the same MAC key is retained. The Host ships a PostgreSQL adapter with these
+guarantees.
 
 Queries accept a resource, execution reference, bounded type list, and occurrence range
 `[from, until)`. Results are ordered by sequence and paged over a high-water snapshot. The canonical
@@ -67,15 +67,43 @@ before execution admission; workflows that do not require audit do not depend on
 <a id="durabilidad-y-composición"></a>
 ## Durability and composition
 
-`flektor_sdk::adapters::audit::InMemoryAuditStore` is created explicitly and declares
-`Volatile` durability; it is suitable only for tests and development. There is no built-in durable audit adapter in Flektor. `PostgresStorage` does not implement
-`AuditStorePort`; consumers that require durable audit must supply and validate their own adapter.
+The `businessAudit` section of the Host options selects the PostgreSQL adapter. It needs the
+`audit` module of the durable storage, which `HostStorage::migrate` installs:
 
-The Host's `AuditAppendCapability` binding pins the producer and schema; `AuditQueryCapability`
-requires an authorization policy. Both fail closed if authenticated context is missing. These
-capabilities are absent from default composition. The HTTP router is not mounted automatically,
-and `Flektor::create` does not compose a durable audit backend: consumers must explicitly register
-an `AuditStorePort`, identity resolver, and read policy before mounting the route.
+```ts
+businessAudit: {
+  backend: 'postgres',
+  cursorKey: { type: 'secret_ref', ref: 'vault:audit/payments#cursorKey' },
+  producers: [{
+    producerId: 'payments',
+    attributesSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { total: { type: 'integer' } },
+    },
+  }],
+  query: { enabled: true },
+}
+```
+
+- `cursorKey` has at least 32 bytes, is stable across restarts, and is shared by every Host.
+- Each `attributesSchema` is a closed object schema. A Host has one or more producers.
+- Workflows use the `FLEKTOR.AUDIT.APPEND` and `FLEKTOR.AUDIT.QUERY` operators. The append input
+  has the event fields, and `producerId` when the Host has more than one producer.
+- Appends of one tenant are serialized on a counter row, so sequence order is commit order.
+- Database triggers reject `UPDATE`, `DELETE`, and `TRUNCATE` of events and idempotency keys. The
+  owner of the tables can remove the triggers, so give the Host a role that only has `INSERT` and
+  `SELECT` on them, and migrate with a different role. Protection against a database administrator
+  is out of scope.
+- The store is `Durable` only with `synchronous_commit` at `on` or `remote_apply`, and the Host
+  refuses to start otherwise.
+- There is no retention or deletion policy yet. Decide one before production use.
+- A query needs one concrete organization, project, and environment in the grants of the caller,
+  and the role of a tenant operator or a host administrator. The permission is `audit.read`.
+- `flektor-server` mounts `POST /audit/v1/events/query` when `query.enabled` is true.
+
+`flektor_sdk::adapters::audit::InMemoryAuditStore` stays `Volatile`, only for tests and
+development. Without the `businessAudit` section a Host has no audit provider.
 
 Stateless mode purges execution state and provides no implicit audit history. To query facts after an
 execution ends, retain them with an explicit durable adapter. A workflow records intent before the
@@ -87,11 +115,12 @@ reconciliation resolves ambiguous outcomes. The append and external effect are n
 
 - Contract, canonicalization, schema, and cursor: `engine/host-api/src/ports/audit.rs`.
 - Opt-in volatile adapter: `engine/runtime/src/adapters/audit.rs`.
-- Authenticated context, producer, and authorization: `infrastructure/audit/src/lib.rs` and
+- Authenticated context, producer, and authorization: `hosting/src/business_audit/` and
   `engine/runtime/src/adapters/plugin/connector.rs`.
 - Read API separate from ControlService: `hosting/src/transport_impl/audit_read.rs`; tests cover required bearer,
   authorization, typed errors, and rejection without echoing payloads.
 - Reusable adapter test kit: `engine/runtime/src/adapters/conformance/audit.rs`, exercised by the in-memory
-  adapter.
+  adapter and by the PostgreSQL adapter.
+- PostgreSQL store: `hosting/src/storage_postgres_implementation/business_audit.rs`.
 - Schema, digest, and bundle validation: `scripts/internal/generate_contract_bundle.py`,
   `scripts/internal/check_contract_ownership.py` y `scripts/tests/test_contract_bundle.py`.

@@ -1,3 +1,4 @@
+use flektor_contracts::domain::workflow::SourceBinding;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -270,6 +271,14 @@ impl<'a> Events<'a> {
     /// Publishes an event using a serialized publication request.
     pub async fn publish(&self, request: Value) -> Result<Value, FlektorError> {
         self._worker.publish_event(request).await
+    }
+
+    /// Registers the source binding that receives events from ingress routes and brokers.
+    pub async fn register_source_binding(
+        &self,
+        binding: SourceBinding,
+    ) -> Result<Value, FlektorError> {
+        self._worker.register_source_binding(binding).await
     }
 
     /// Returns promise operations for this session.

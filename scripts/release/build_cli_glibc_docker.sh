@@ -91,7 +91,7 @@ curl --fail --silent --show-error https://sh.rustup.rs \
   | sh -s -- -y --profile minimal --default-toolchain 1.100.1
 export PATH="$CARGO_HOME/bin:$PATH"
 rustup target add "$TARGET" --toolchain 1.100.1
-cargo +1.100.1 build --package flektor-app-cli --bin flektorctl \
+cargo +1.100.1 build --package flektor-cli --bin flektorctl \
   --target "$TARGET" --release --locked
 cp "/workspace/target/$TARGET/release/flektorctl" \
   "/workspace/target/cli-builds/$TARGET/flektorctl"

@@ -98,7 +98,8 @@
     {
       "name": "business audit adapter",
       "include": [
-        "infrastructure/audit/src/**/*.rs"
+        "hosting/src/business_audit/**/*.rs",
+        "hosting/src/storage_postgres_implementation/business_audit.rs"
       ]
     },
     {

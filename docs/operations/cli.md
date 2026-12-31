@@ -1,17 +1,25 @@
 # Operating `flektorctl`
 
-`flektorctl` is an optional workspace binary. It does not install or configure a Host, and the
-published `flektor-sdk` package does not depend on it. The repository currently has no standalone
-CLI release artifact; build it from a reviewed checkout with the pinned workspace toolchain:
+`flektorctl` is an optional binary. It does not install or configure a Host, and the published
+`flektor-sdk` package does not depend on it. From version 0.2.0, install it from crates.io or npm:
 
 ```sh
-cargo build --locked --release -p flektor-app-cli --bin flektorctl
+cargo install flektor-cli --locked        # builds from source
+npm install -g @flektor-io/cli            # installs the released binary
+```
+
+A project install of the npm package also works, with `npx flektorctl`. Node or Bun starts the
+native binary of the platform. To update, run the same command again.
+
+To build from a reviewed checkout with the pinned workspace toolchain instead:
+
+```sh
+cargo build --locked --release -p flektor-cli --bin flektorctl
 install -m 0755 target/release/flektorctl "$HOME/.local/bin/flektorctl"
 ```
 
-To update it, check out the intended commit, rebuild with the same command, and replace the
-installed binary. `flektor-app-cli` is marked `publish = false`; this procedure does not publish a
-crate or change the SDK package.
+`flektor-server` is not part of the default installation. Add `--features server` to
+`cargo install` or `cargo build` to get it.
 
 Shell completion comes from the binary itself, for example
 `flektorctl completion bash > ~/.local/share/bash-completion/completions/flektorctl`. `zsh`, `fish`,

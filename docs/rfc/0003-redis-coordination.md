@@ -1,8 +1,19 @@
 # RFC 0003: Redis coordination
 
 - **Status:** Draft
-- **Target:** 0.2.0
+- **Target:** 0.1.3
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md)
+
+## Implementation notes
+
+- The adapter moved from the private `infrastructure/control/redis` crate to the
+  `coordination-redis` feature of `flektor-host`, because `flektor-sdk` is published and cannot
+  depend on an unpublished crate.
+- `for_production` applies when the options select the `durable-production` profile explicitly.
+  Every other Host accepts plaintext for loopback only.
+- The membership check is implemented as a `flow-control:<backend>` capability of the registration,
+  without a migration.
+- `tlsCa` is not part of 0.2.0.
 
 ## Summary
 
@@ -80,4 +91,4 @@ two Hosts sharing quota, mismatched-backend refusal, and drain and rollback.
 
 ## Open questions
 
-- Is the membership check needed for 0.2.0, or is a documented procedure enough?
+- Is the membership check needed for 0.1.3, or is a documented procedure enough?

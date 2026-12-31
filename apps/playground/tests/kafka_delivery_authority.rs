@@ -30,10 +30,10 @@ use flektor_contracts::ports::{
 };
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle, WorkflowSource};
+use flektor_host::queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_host::storage_postgres_implementation::{
     PostgresJobOutbox, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
-use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_runtime::composition::internal::StartOptions;
 use flektor_sdk::plugins::api::{OperatorError, SecretHandleResolver};
 use rdkafka::{

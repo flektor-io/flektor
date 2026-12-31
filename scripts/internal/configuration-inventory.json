@@ -9453,6 +9453,19 @@
       "owner": "engine/runtime/src/worker/loop.rs"
     },
     {
+      "id": "hosting/src/business_audit/capability.rs::constant:AUDIT_MAX_IN_FLIGHT:0",
+      "path": "hosting/src/business_audit/capability.rs",
+      "name": "AUDIT_MAX_IN_FLIGHT",
+      "value": "16",
+      "class": "D",
+      "perfType": "T2",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps concurrent audit append and query calls per binding to bound waiting store calls.",
+      "status": "reviewed",
+      "owner": "hosting/src/business_audit/capability.rs"
+    },
+    {
       "id": "hosting/src/code/code_contracts/code_worker.rs::constant:CODE_WORKER_MAX_BATCH_BYTES:0",
       "path": "hosting/src/code/code_contracts/code_worker.rs",
       "name": "CODE_WORKER_MAX_BATCH_BYTES",
@@ -9581,6 +9594,19 @@
       "reason": "Timing policy for hosting/src/core_vm: awakeable ttl ms is 86_400_000 to bound waits, retries, leases, or retention.",
       "status": "reviewed",
       "owner": "hosting/src/code/shared_core/core_vm.rs"
+    },
+    {
+      "id": "hosting/src/embedded_host/message_control/artifact.rs::constant:MAX_READ_BYTES:0",
+      "path": "hosting/src/embedded_host/message_control/artifact.rs",
+      "name": "MAX_READ_BYTES",
+      "value": "8 * 1024 * 1024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps one artifact read so that a response fits in one message.",
+      "status": "reviewed",
+      "owner": "hosting/src/embedded_host/message_control/artifact.rs"
     },
     {
       "id": "hosting/src/ingress_http.rs::constant:DEFAULT_DEADLINE:0",
@@ -10350,6 +10376,84 @@
       "owner": "hosting/src/host/status.rs"
     },
     {
+      "id": "hosting/src/objects_s3/credentials.rs::constant:ENDPOINT_TIMEOUT:0",
+      "path": "hosting/src/objects_s3/credentials.rs",
+      "name": "ENDPOINT_TIMEOUT",
+      "value": "Duration::from_secs(10)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds each request to the token service or the credential agent.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/credentials.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/credentials.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/objects_s3/credentials.rs",
+      "name": "Duration::from_secs",
+      "value": "10",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes the credential request timeout unit at seconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/credentials.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/credentials.rs::constant:MAX_RESPONSE_BYTES:0",
+      "path": "hosting/src/objects_s3/credentials.rs",
+      "name": "MAX_RESPONSE_BYTES",
+      "value": "64 * 1024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps the credential response that the Host keeps in memory.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/credentials.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/credentials.rs::constant:MAX_TOKEN_BYTES:0",
+      "path": "hosting/src/objects_s3/credentials.rs",
+      "name": "MAX_TOKEN_BYTES",
+      "value": "32 * 1024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps the identity token file that the Host reads.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/credentials.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/maintenance.rs::constant:PERIOD:0",
+      "path": "hosting/src/objects_s3/maintenance.rs",
+      "name": "PERIOD",
+      "value": "Duration::from_secs(30)",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes how often the Host relays blob uploads and artifact cleanup.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/maintenance.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/maintenance.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/objects_s3/maintenance.rs",
+      "name": "Duration::from_secs",
+      "value": "30",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes the object storage maintenance period unit at seconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/maintenance.rs"
+    },
+    {
       "id": "hosting/src/remote_definition.rs::constant:DEFAULT_MAX_BYTES:0",
       "path": "hosting/src/remote_definition.rs",
       "name": "DEFAULT_MAX_BYTES",
@@ -10376,15 +10480,15 @@
       "owner": "hosting/src/remote_definition.rs"
     },
     {
-      "id": "hosting/src/secrets/composite.rs::constant:PERIOD:0",
+      "id": "hosting/src/secrets/composite.rs::constant:MAX_STALENESS:0",
       "path": "hosting/src/secrets/composite.rs",
-      "name": "PERIOD",
-      "value": "Duration::from_secs(30)",
-      "class": "C",
-      "perfType": "T3",
+      "name": "MAX_STALENESS",
+      "value": "Duration::from_secs(300)",
+      "class": "S",
+      "perfType": "T2",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: fixes how often the Host refreshes prepared file and vault secret references.",
+      "reason": "Current behavior: bounds how long a secret survives while its source cannot be reached.",
       "status": "reviewed",
       "owner": "hosting/src/secrets/composite.rs"
     },
@@ -10392,12 +10496,25 @@
       "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:0",
       "path": "hosting/src/secrets/composite.rs",
       "name": "Duration::from_secs",
-      "value": "30",
-      "class": "C",
-      "perfType": "T3",
+      "value": "300",
+      "class": "S",
+      "perfType": "T2",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: fixes the secret refresh period unit at seconds.",
+      "reason": "Current behavior: bounds how long a secret survives while its source cannot be reached.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
+    },
+    {
+      "id": "hosting/src/secrets/composite.rs::constant:PERIOD:0",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "PERIOD",
+      "value": "Duration::from_secs(30)",
+      "class": "S",
+      "perfType": "T2",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: sets how often prepared secrets are read again.",
       "status": "reviewed",
       "owner": "hosting/src/secrets/composite.rs"
     },
@@ -10405,12 +10522,25 @@
       "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:1",
       "path": "hosting/src/secrets/composite.rs",
       "name": "Duration::from_secs",
-      "value": "1",
-      "class": "C",
-      "perfType": "T3",
+      "value": "30",
+      "class": "S",
+      "perfType": "T2",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: keeps a caller-provided secret refresh period at one second or more.",
+      "reason": "Current behavior: sets how often prepared secrets are read again.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
+    },
+    {
+      "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:2",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "Duration::from_secs",
+      "value": "1",
+      "class": "S",
+      "perfType": "T2",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: floors the refresh period so the task cannot spin.",
       "status": "reviewed",
       "owner": "hosting/src/secrets/composite.rs"
     },
@@ -10909,8 +11039,8 @@
       "owner": "hosting/testkit/src/provider_fault_kit.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/cache_store.rs::constant:CONTROL_RETENTION_MS:0",
-      "path": "infrastructure/control/redis/src/cache_store.rs",
+      "id": "hosting/src/coordination_redis/cache_store.rs::constant:CONTROL_RETENTION_MS:0",
+      "path": "hosting/src/coordination_redis/cache_store.rs",
       "name": "CONTROL_RETENTION_MS",
       "value": "MAX_REDIS_CACHE_TTL_MS + 24 * 60 * 60 * 1_000",
       "class": "S",
@@ -10919,11 +11049,11 @@
       "key": null,
       "reason": "Current behavior: retains Redis control markers for one day beyond the maximum cache TTL.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/cache_store.rs"
+      "owner": "hosting/src/coordination_redis/cache_store.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/cache_store.rs::constant:ENVELOPE_HEADER_BYTES:0",
-      "path": "infrastructure/control/redis/src/cache_store.rs",
+      "id": "hosting/src/coordination_redis/cache_store.rs::constant:ENVELOPE_HEADER_BYTES:0",
+      "path": "hosting/src/coordination_redis/cache_store.rs",
       "name": "ENVELOPE_HEADER_BYTES",
       "value": "5 + 8 + 32",
       "class": "S",
@@ -10932,11 +11062,11 @@
       "key": null,
       "reason": "Current behavior: fixes the bounded cache envelope header size used for safe decoding.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/cache_store.rs"
+      "owner": "hosting/src/coordination_redis/cache_store.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/cache_store.rs::constant:MAX_INDEX_MEMBERS:0",
-      "path": "infrastructure/control/redis/src/cache_store.rs",
+      "id": "hosting/src/coordination_redis/cache_store.rs::constant:MAX_INDEX_MEMBERS:0",
+      "path": "hosting/src/coordination_redis/cache_store.rs",
       "name": "MAX_INDEX_MEMBERS",
       "value": "4_096",
       "class": "S",
@@ -10945,11 +11075,11 @@
       "key": null,
       "reason": "Current behavior: caps Redis cache index membership to bound memory and invalidation work.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/cache_store.rs"
+      "owner": "hosting/src/coordination_redis/cache_store.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/cache_store.rs::constant:MAX_REDIS_CACHE_TTL_MS:0",
-      "path": "infrastructure/control/redis/src/cache_store.rs",
+      "id": "hosting/src/coordination_redis/cache_store.rs::constant:MAX_REDIS_CACHE_TTL_MS:0",
+      "path": "hosting/src/coordination_redis/cache_store.rs",
       "name": "MAX_REDIS_CACHE_TTL_MS",
       "value": "365 * 24 * 60 * 60 * 1_000",
       "class": "S",
@@ -10958,11 +11088,11 @@
       "key": null,
       "reason": "Current behavior: caps Redis cache TTL at one year.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/cache_store.rs"
+      "owner": "hosting/src/coordination_redis/cache_store.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/cache_store.rs::constant:MAX_REDIS_CACHE_VALUE_BYTES:0",
-      "path": "infrastructure/control/redis/src/cache_store.rs",
+      "id": "hosting/src/coordination_redis/cache_store.rs::constant:MAX_REDIS_CACHE_VALUE_BYTES:0",
+      "path": "hosting/src/coordination_redis/cache_store.rs",
       "name": "MAX_REDIS_CACHE_VALUE_BYTES",
       "value": "16 * 1024 * 1024",
       "class": "S",
@@ -10971,11 +11101,11 @@
       "key": null,
       "reason": "Current behavior: bounds a Redis cache value to 16 MiB before encoding or storage.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/cache_store.rs"
+      "owner": "hosting/src/coordination_redis/cache_store.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/circuit_breaker.rs::constant:CIRCUIT_STATE_TTL_MS:0",
-      "path": "infrastructure/control/redis/src/circuit_breaker.rs",
+      "id": "hosting/src/coordination_redis/circuit_breaker.rs::constant:CIRCUIT_STATE_TTL_MS:0",
+      "path": "hosting/src/coordination_redis/circuit_breaker.rs",
       "name": "CIRCUIT_STATE_TTL_MS",
       "value": "3_153_600_000_000",
       "class": "S",
@@ -10984,11 +11114,11 @@
       "key": null,
       "reason": "Current behavior: bounds Redis circuit-breaker state retention so stale state eventually expires.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/circuit_breaker.rs"
+      "owner": "hosting/src/coordination_redis/circuit_breaker.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/circuit_breaker.rs::constant:MAX_SAFE_LUA_INTEGER:0",
-      "path": "infrastructure/control/redis/src/circuit_breaker.rs",
+      "id": "hosting/src/coordination_redis/circuit_breaker.rs::constant:MAX_SAFE_LUA_INTEGER:0",
+      "path": "hosting/src/coordination_redis/circuit_breaker.rs",
       "name": "MAX_SAFE_LUA_INTEGER",
       "value": "9_007_199_254_740_991",
       "class": "S",
@@ -10997,11 +11127,11 @@
       "key": null,
       "reason": "Current behavior: caps Lua integer arguments at the exact IEEE-754 safe integer boundary.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/circuit_breaker.rs"
+      "owner": "hosting/src/coordination_redis/circuit_breaker.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/flow_control.rs::constant:ACTIVE_FLOW_CONTROL_TTL_MS:0",
-      "path": "infrastructure/control/redis/src/flow_control.rs",
+      "id": "hosting/src/coordination_redis/flow_control.rs::constant:ACTIVE_FLOW_CONTROL_TTL_MS:0",
+      "path": "hosting/src/coordination_redis/flow_control.rs",
       "name": "ACTIVE_FLOW_CONTROL_TTL_MS",
       "value": "3_153_600_000_000",
       "class": "S",
@@ -11010,11 +11140,11 @@
       "key": null,
       "reason": "Current behavior: bounds active Redis flow-control state retention while keeping it durable across normal operation.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/flow_control.rs"
+      "owner": "hosting/src/coordination_redis/flow_control.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/flow_control.rs::constant:MAX_SAFE_LUA_INTEGER:0",
-      "path": "infrastructure/control/redis/src/flow_control.rs",
+      "id": "hosting/src/coordination_redis/flow_control.rs::constant:MAX_SAFE_LUA_INTEGER:0",
+      "path": "hosting/src/coordination_redis/flow_control.rs",
       "name": "MAX_SAFE_LUA_INTEGER",
       "value": "9_007_199_254_740_991",
       "class": "S",
@@ -11023,11 +11153,11 @@
       "key": null,
       "reason": "Current behavior: caps Lua integer arguments at the exact IEEE-754 safe integer boundary.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/flow_control.rs"
+      "owner": "hosting/src/coordination_redis/flow_control.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/flow_control.rs::constant:RELEASE_MARKER_TTL_MS:0",
-      "path": "infrastructure/control/redis/src/flow_control.rs",
+      "id": "hosting/src/coordination_redis/flow_control.rs::constant:RELEASE_MARKER_TTL_MS:0",
+      "path": "hosting/src/coordination_redis/flow_control.rs",
       "name": "RELEASE_MARKER_TTL_MS",
       "value": "31_536_000_000",
       "class": "S",
@@ -11036,11 +11166,11 @@
       "key": null,
       "reason": "Current behavior: retains idempotent Redis release markers for one year.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/flow_control.rs"
+      "owner": "hosting/src/coordination_redis/flow_control.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/flow_control.rs::constant:RELEASE_SCAN_BATCH:0",
-      "path": "infrastructure/control/redis/src/flow_control.rs",
+      "id": "hosting/src/coordination_redis/flow_control.rs::constant:RELEASE_SCAN_BATCH:0",
+      "path": "hosting/src/coordination_redis/flow_control.rs",
       "name": "RELEASE_SCAN_BATCH",
       "value": "128",
       "class": "S",
@@ -11049,11 +11179,11 @@
       "key": null,
       "reason": "Current behavior: bounds each Redis release recovery scan batch to 128 obligations.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/flow_control.rs"
+      "owner": "hosting/src/coordination_redis/flow_control.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::constant:DEFAULT_REDIS_COMMAND_TIMEOUT:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::constant:DEFAULT_REDIS_COMMAND_TIMEOUT:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "DEFAULT_REDIS_COMMAND_TIMEOUT",
       "value": "Duration::from_secs(2)",
       "class": "S",
@@ -11062,11 +11192,11 @@
       "key": null,
       "reason": "Current behavior: defaults each Redis command to a bounded two-second timeout.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::constant:DEFAULT_REDIS_CONNECT_TIMEOUT:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::constant:DEFAULT_REDIS_CONNECT_TIMEOUT:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "DEFAULT_REDIS_CONNECT_TIMEOUT",
       "value": "Duration::from_secs(3)",
       "class": "S",
@@ -11075,11 +11205,11 @@
       "key": null,
       "reason": "Current behavior: defaults Redis connection establishment to a bounded three-second timeout.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::constant:DEFAULT_REDIS_POOL_SIZE:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::constant:DEFAULT_REDIS_POOL_SIZE:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "DEFAULT_REDIS_POOL_SIZE",
       "value": "16",
       "class": "S",
@@ -11088,11 +11218,11 @@
       "key": null,
       "reason": "Current behavior: defaults the Redis connection pool to sixteen connections.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::constant:MAX_REDIS_COMMAND_TIMEOUT:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::constant:MAX_REDIS_COMMAND_TIMEOUT:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "MAX_REDIS_COMMAND_TIMEOUT",
       "value": "Duration::from_secs(30)",
       "class": "S",
@@ -11101,11 +11231,11 @@
       "key": null,
       "reason": "Current behavior: caps each Redis command timeout at thirty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::constant:MAX_REDIS_CONNECT_TIMEOUT:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::constant:MAX_REDIS_CONNECT_TIMEOUT:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "MAX_REDIS_CONNECT_TIMEOUT",
       "value": "Duration::from_secs(60)",
       "class": "S",
@@ -11114,11 +11244,11 @@
       "key": null,
       "reason": "Current behavior: caps Redis connection establishment at sixty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::constant:MAX_REDIS_POOL_SIZE:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::constant:MAX_REDIS_POOL_SIZE:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "MAX_REDIS_POOL_SIZE",
       "value": "256",
       "class": "S",
@@ -11127,11 +11257,11 @@
       "key": null,
       "reason": "Current behavior: caps concurrent Redis commands at 256 in-flight operations.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::constant:MAX_REDIS_PROFILE_BYTES:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::constant:MAX_REDIS_PROFILE_BYTES:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "MAX_REDIS_PROFILE_BYTES",
       "value": "64",
       "class": "S",
@@ -11140,11 +11270,11 @@
       "key": null,
       "reason": "Current behavior: bounds profile identifiers used in Redis key construction to 64 bytes.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::constant:MAX_REDIS_SCOPE_BYTES:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::constant:MAX_REDIS_SCOPE_BYTES:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "MAX_REDIS_SCOPE_BYTES",
       "value": "128",
       "class": "S",
@@ -11153,11 +11283,11 @@
       "key": null,
       "reason": "Current behavior: bounds scope identifiers used in Redis key construction to 128 bytes.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::constant:MIN_REDIS_TIMEOUT:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::constant:MIN_REDIS_TIMEOUT:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "MIN_REDIS_TIMEOUT",
       "value": "Duration::from_millis(1)",
       "class": "S",
@@ -11166,11 +11296,11 @@
       "key": null,
       "reason": "Current behavior: rejects Redis timeouts below one millisecond.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::inline:Duration::from_millis:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::inline:Duration::from_millis:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "Duration::from_millis",
       "value": "1",
       "class": "S",
@@ -11179,11 +11309,11 @@
       "key": null,
       "reason": "Current behavior: enforces a minimum Redis timeout of one millisecond.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::inline:Duration::from_secs:0",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "Duration::from_secs",
       "value": "3",
       "class": "S",
@@ -11192,11 +11322,11 @@
       "key": null,
       "reason": "Current behavior: sets the default Redis connection timeout to three seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::inline:Duration::from_secs:1",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "Duration::from_secs",
       "value": "60",
       "class": "S",
@@ -11205,11 +11335,11 @@
       "key": null,
       "reason": "Current behavior: caps the Redis connection timeout at sixty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::inline:Duration::from_secs:2",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::inline:Duration::from_secs:2",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "Duration::from_secs",
       "value": "2",
       "class": "S",
@@ -11218,11 +11348,11 @@
       "key": null,
       "reason": "Current behavior: sets the default Redis command timeout to two seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/options.rs::inline:Duration::from_secs:3",
-      "path": "infrastructure/control/redis/src/options.rs",
+      "id": "hosting/src/coordination_redis/options.rs::inline:Duration::from_secs:3",
+      "path": "hosting/src/coordination_redis/options.rs",
       "name": "Duration::from_secs",
       "value": "30",
       "class": "S",
@@ -11231,11 +11361,11 @@
       "key": null,
       "reason": "Current behavior: caps the Redis command timeout at thirty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/options.rs"
+      "owner": "hosting/src/coordination_redis/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_JWKS_MAX_RESPONSE_BYTES:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_JWKS_MAX_RESPONSE_BYTES:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_JWKS_MAX_RESPONSE_BYTES",
       "value": "1_048_576",
       "class": "S",
@@ -11244,11 +11374,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_JWKS_MAX_RESPONSE_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_JWKS_REFRESH_INTERVAL:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_JWKS_REFRESH_INTERVAL:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_JWKS_REFRESH_INTERVAL",
       "value": "Duration::from_secs(5)",
       "class": "S",
@@ -11257,11 +11387,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_JWKS_REFRESH_INTERVAL.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_JWKS_TIMEOUT:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_JWKS_TIMEOUT:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_JWKS_TIMEOUT",
       "value": "Duration::from_secs(5)",
       "class": "S",
@@ -11270,11 +11400,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_JWKS_TIMEOUT.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_JWKS_TTL:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_JWKS_TTL:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_JWKS_TTL",
       "value": "Duration::from_secs(300)",
       "class": "S",
@@ -11283,11 +11413,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_JWKS_TTL.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_MAX_TOKEN_BYTES:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_MAX_TOKEN_BYTES:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_MAX_TOKEN_BYTES",
       "value": "16_384",
       "class": "S",
@@ -11296,11 +11426,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_MAX_TOKEN_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:MAX_IDENTITY_LEEWAY_SECONDS:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:MAX_IDENTITY_LEEWAY_SECONDS:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "MAX_IDENTITY_LEEWAY_SECONDS",
       "value": "300",
       "class": "S",
@@ -11309,11 +11439,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound MAX_IDENTITY_LEEWAY_SECONDS.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:MAX_REPLAY_CAPACITY:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:MAX_REPLAY_CAPACITY:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "MAX_REPLAY_CAPACITY",
       "value": "1_000_000",
       "class": "S",
@@ -11322,11 +11452,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound MAX_REPLAY_CAPACITY.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "300",
       "class": "S",
@@ -11335,11 +11465,11 @@
       "key": null,
       "reason": "Current behavior: sets the default OIDC JWKS cache TTL to five minutes.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:1",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "5",
       "class": "S",
@@ -11348,11 +11478,11 @@
       "key": null,
       "reason": "Current behavior: sets the default OIDC JWKS request deadline to five seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:2",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:2",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "5",
       "class": "S",
@@ -11361,11 +11491,11 @@
       "key": null,
       "reason": "Current behavior: sets the default unknown-key refresh interval to five seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:3",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:3",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "1",
       "class": "S",
@@ -11374,11 +11504,11 @@
       "key": null,
       "reason": "Current behavior: requires an OIDC JWKS cache TTL of at least one second.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:4",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:4",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "3_600",
       "class": "S",
@@ -11387,11 +11517,11 @@
       "key": null,
       "reason": "Current behavior: caps an OIDC JWKS cache TTL at one hour.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:5",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:5",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "1",
       "class": "S",
@@ -11400,11 +11530,11 @@
       "key": null,
       "reason": "Current behavior: requires an OIDC JWKS request timeout of at least one second.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:6",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:6",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "30",
       "class": "S",
@@ -11413,11 +11543,11 @@
       "key": null,
       "reason": "Current behavior: caps an OIDC JWKS request timeout at thirty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:7",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:7",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "1",
       "class": "S",
@@ -11426,11 +11556,11 @@
       "key": null,
       "reason": "Current behavior: requires an unknown-key refresh interval of at least one second.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:8",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:8",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "300",
       "class": "S",
@@ -11439,7 +11569,7 @@
       "key": null,
       "reason": "Current behavior: caps unknown-key refreshes at one per five minutes.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
       "id": "hosting/src/objects_s3/artifact.rs::constant:ARTIFACT_CLEANUP_BATCH:0",
@@ -11741,21 +11871,8 @@
       "owner": "hosting/src/objects_s3/snapshot.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/adapter.rs::constant:OBSERVATION_TIMEOUT:0",
-      "path": "infrastructure/queue/kafka/src/adapter.rs",
-      "name": "OBSERVATION_TIMEOUT",
-      "value": "Duration::from_secs(2)",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: caps Kafka deep-health observation requests at two seconds.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/adapter.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/adapter.rs::constant:RELAY_BATCH_LIMIT:0",
-      "path": "infrastructure/queue/kafka/src/adapter.rs",
+      "id": "hosting/src/queue_kafka/adapter.rs::constant:RELAY_BATCH_LIMIT:0",
+      "path": "hosting/src/queue_kafka/adapter.rs",
       "name": "RELAY_BATCH_LIMIT",
       "value": "256",
       "class": "S",
@@ -11764,63 +11881,24 @@
       "key": null,
       "reason": "Current behavior: bounds each PostgreSQL outbox relay batch.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/adapter.rs"
+      "owner": "hosting/src/queue_kafka/adapter.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/adapter.rs::constant:RELAY_FAILURE_BACKOFF:0",
-      "path": "infrastructure/queue/kafka/src/adapter.rs",
-      "name": "RELAY_FAILURE_BACKOFF",
-      "value": "Duration::from_millis(500)",
+      "id": "hosting/src/queue_kafka/adapter.rs::constant:OBSERVATION_TIMEOUT:0",
+      "path": "hosting/src/queue_kafka/adapter.rs",
+      "name": "OBSERVATION_TIMEOUT",
+      "value": "Duration::from_secs(2)",
       "class": "S",
       "perfType": "T3",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: backs off a failed PostgreSQL outbox relay run for 500 ms while preserving cancellation.",
+      "reason": "Current behavior: caps Kafka deep-health observation requests at two seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/adapter.rs"
+      "owner": "hosting/src/queue_kafka/adapter.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/adapter.rs::constant:RELAY_POLL_INTERVAL:0",
-      "path": "infrastructure/queue/kafka/src/adapter.rs",
-      "name": "RELAY_POLL_INTERVAL",
-      "value": "Duration::from_millis(100)",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: polls the durable job outbox every one hundred milliseconds.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/adapter.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/adapter.rs::inline:Duration::from_millis:0",
-      "path": "infrastructure/queue/kafka/src/adapter.rs",
-      "name": "Duration::from_millis",
-      "value": "100",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: polls the durable job outbox every one hundred milliseconds.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/adapter.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/adapter.rs::inline:Duration::from_millis:1",
-      "path": "infrastructure/queue/kafka/src/adapter.rs",
-      "name": "Duration::from_millis",
-      "value": "500",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: backs off a failed PostgreSQL outbox relay run for 500 ms while preserving cancellation.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/adapter.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/adapter.rs::inline:Duration::from_secs:0",
-      "path": "infrastructure/queue/kafka/src/adapter.rs",
+      "id": "hosting/src/queue_kafka/adapter.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/queue_kafka/adapter.rs",
       "name": "Duration::from_secs",
       "value": "2",
       "class": "S",
@@ -11829,11 +11907,128 @@
       "key": null,
       "reason": "Current behavior: caps Kafka deep-health observation requests at two seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/adapter.rs"
+      "owner": "hosting/src/queue_kafka/adapter.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::constant:BASE_RETRY_DELAY:0",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
+      "id": "hosting/src/queue_kafka/adapter.rs::constant:RELAY_POLL_INTERVAL:0",
+      "path": "hosting/src/queue_kafka/adapter.rs",
+      "name": "RELAY_POLL_INTERVAL",
+      "value": "Duration::from_millis(100)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: polls the durable job outbox every one hundred milliseconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/adapter.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/adapter.rs::inline:Duration::from_millis:0",
+      "path": "hosting/src/queue_kafka/adapter.rs",
+      "name": "Duration::from_millis",
+      "value": "100",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: polls the durable job outbox every one hundred milliseconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/adapter.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/adapter.rs::constant:RELAY_FAILURE_BACKOFF:0",
+      "path": "hosting/src/queue_kafka/adapter.rs",
+      "name": "RELAY_FAILURE_BACKOFF",
+      "value": "Duration::from_millis(500)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: backs off a failed PostgreSQL outbox relay run for 500 ms while preserving cancellation.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/adapter.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/adapter.rs::inline:Duration::from_millis:1",
+      "path": "hosting/src/queue_kafka/adapter.rs",
+      "name": "Duration::from_millis",
+      "value": "500",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: backs off a failed PostgreSQL outbox relay run for 500 ms while preserving cancellation.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/adapter.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/adapter.rs::constant:GROUP_JOIN_GRACE:0",
+      "path": "hosting/src/queue_kafka/adapter.rs",
+      "name": "GROUP_JOIN_GRACE",
+      "value": "Duration::from_secs(60)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: marks a Kafka consumer unready after sixty seconds outside its group.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/adapter.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/adapter.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/queue_kafka/adapter.rs",
+      "name": "Duration::from_secs",
+      "value": "60",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: marks a Kafka consumer unready after sixty seconds outside its group.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/adapter.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/ingress.rs::constant:INGRESS_BATCH_LIMIT:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
+      "name": "INGRESS_BATCH_LIMIT",
+      "value": "32",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps the records one ingress poll processes at 32.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/ingress.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/ingress.rs::constant:INGRESS_FAILURE_BACKOFF:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
+      "name": "INGRESS_FAILURE_BACKOFF",
+      "value": "Duration::from_secs(1)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: waits one second before a failed ingress polls again.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/ingress.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/ingress.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
+      "name": "Duration::from_secs",
+      "value": "1",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: waits one second before a failed ingress polls again.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/ingress.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/ingress.rs::constant:BASE_RETRY_DELAY:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
       "name": "BASE_RETRY_DELAY",
       "value": "Duration::from_millis(100)",
       "class": "S",
@@ -11842,76 +12037,11 @@
       "key": null,
       "reason": "Current behavior: starts bounded ingress retries at one hundred milliseconds.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
+      "owner": "hosting/src/queue_kafka/ingress.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::constant:INGRESS_LAG_OBSERVATION_TIMEOUT:0",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
-      "name": "INGRESS_LAG_OBSERVATION_TIMEOUT",
-      "value": "Duration::from_secs(2)",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: bounds Kafka ingress lag observations to two seconds.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::constant:MAX_RETRY_DELAY:0",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
-      "name": "MAX_RETRY_DELAY",
-      "value": "Duration::from_secs(30)",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: caps Kafka ingress retry delay at thirty seconds.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::constant:MAX_RETRY_EXPONENT:0",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
-      "name": "MAX_RETRY_EXPONENT",
-      "value": "8",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: bounds exponential Kafka ingress retry growth.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::constant:QUARANTINE_EXPIRY_SWEEP_BATCH:0",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
-      "name": "QUARANTINE_EXPIRY_SWEEP_BATCH",
-      "value": "256",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: bounds each automatic quarantine payload expiry sweep to 256 rows.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::constant:QUARANTINE_EXPIRY_SWEEP_INTERVAL:0",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
-      "name": "QUARANTINE_EXPIRY_SWEEP_INTERVAL",
-      "value": "Duration::from_secs(60)",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: runs automatic quarantine payload expiry sweeps once per minute.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::inline:Duration::from_millis:0",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
+      "id": "hosting/src/queue_kafka/ingress.rs::inline:Duration::from_millis:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
       "name": "Duration::from_millis",
       "value": "100",
       "class": "S",
@@ -11920,11 +12050,24 @@
       "key": null,
       "reason": "Current behavior: starts bounded ingress retries at one hundred milliseconds.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
+      "owner": "hosting/src/queue_kafka/ingress.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::inline:Duration::from_secs:0",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
+      "id": "hosting/src/queue_kafka/ingress.rs::constant:MAX_RETRY_DELAY:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
+      "name": "MAX_RETRY_DELAY",
+      "value": "Duration::from_secs(30)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps Kafka ingress retry delay at thirty seconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/ingress.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/ingress.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/queue_kafka/ingress.rs",
       "name": "Duration::from_secs",
       "value": "30",
       "class": "S",
@@ -11933,11 +12076,37 @@
       "key": null,
       "reason": "Current behavior: caps Kafka ingress retry delay at thirty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
+      "owner": "hosting/src/queue_kafka/ingress.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::inline:Duration::from_secs:1",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
+      "id": "hosting/src/queue_kafka/ingress.rs::constant:MAX_RETRY_EXPONENT:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
+      "name": "MAX_RETRY_EXPONENT",
+      "value": "8",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds exponential Kafka ingress retry growth.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/ingress.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/ingress.rs::constant:INGRESS_LAG_OBSERVATION_TIMEOUT:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
+      "name": "INGRESS_LAG_OBSERVATION_TIMEOUT",
+      "value": "Duration::from_secs(2)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds Kafka ingress lag observations to two seconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/ingress.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/ingress.rs::inline:Duration::from_secs:2",
+      "path": "hosting/src/queue_kafka/ingress.rs",
       "name": "Duration::from_secs",
       "value": "2",
       "class": "S",
@@ -11946,11 +12115,24 @@
       "key": null,
       "reason": "Current behavior: bounds Kafka ingress lag observations to two seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
+      "owner": "hosting/src/queue_kafka/ingress.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/ingress.rs::inline:Duration::from_secs:2",
-      "path": "infrastructure/queue/kafka/src/ingress.rs",
+      "id": "hosting/src/queue_kafka/ingress.rs::constant:QUARANTINE_EXPIRY_SWEEP_INTERVAL:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
+      "name": "QUARANTINE_EXPIRY_SWEEP_INTERVAL",
+      "value": "Duration::from_secs(60)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: runs automatic quarantine payload expiry sweeps once per minute.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/ingress.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/ingress.rs::inline:Duration::from_secs:3",
+      "path": "hosting/src/queue_kafka/ingress.rs",
       "name": "Duration::from_secs",
       "value": "60",
       "class": "S",
@@ -11959,63 +12141,24 @@
       "key": null,
       "reason": "Current behavior: runs automatic quarantine payload expiry sweeps once per minute.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/ingress.rs"
+      "owner": "hosting/src/queue_kafka/ingress.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/options.rs::constant:MAX_BROKERS_BYTES:0",
-      "path": "infrastructure/queue/kafka/src/options.rs",
-      "name": "MAX_BROKERS_BYTES",
-      "value": "1_024",
+      "id": "hosting/src/queue_kafka/ingress.rs::constant:QUARANTINE_EXPIRY_SWEEP_BATCH:0",
+      "path": "hosting/src/queue_kafka/ingress.rs",
+      "name": "QUARANTINE_EXPIRY_SWEEP_BATCH",
+      "value": "256",
       "class": "S",
-      "perfType": "T1",
+      "perfType": "T3",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: bounds the Kafka bootstrap server configuration string.",
+      "reason": "Current behavior: bounds each automatic quarantine payload expiry sweep to 256 rows.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
+      "owner": "hosting/src/queue_kafka/ingress.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/options.rs::constant:MAX_GROUP_BYTES:0",
-      "path": "infrastructure/queue/kafka/src/options.rs",
-      "name": "MAX_GROUP_BYTES",
-      "value": "128",
-      "class": "S",
-      "perfType": "T1",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: bounds Kafka consumer group identifiers.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/options.rs::constant:MAX_KAFKA_IN_FLIGHT:0",
-      "path": "infrastructure/queue/kafka/src/options.rs",
-      "name": "MAX_KAFKA_IN_FLIGHT",
-      "value": "4_096",
-      "class": "S",
-      "perfType": "T2",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: caps in-flight Kafka job deliveries to bound consumer memory.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/options.rs::constant:MAX_KAFKA_IN_FLIGHT_BYTES:0",
-      "path": "infrastructure/queue/kafka/src/options.rs",
-      "name": "MAX_KAFKA_IN_FLIGHT_BYTES",
-      "value": "64 * 1024 * 1024",
-      "class": "S",
-      "perfType": "T1",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: caps in-flight Kafka job bytes at sixty-four mebibytes.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/options.rs::constant:MAX_KAFKA_MESSAGE_BYTES:0",
-      "path": "infrastructure/queue/kafka/src/options.rs",
+      "id": "hosting/src/queue_kafka/options.rs::constant:MAX_KAFKA_MESSAGE_BYTES:0",
+      "path": "hosting/src/queue_kafka/options.rs",
       "name": "MAX_KAFKA_MESSAGE_BYTES",
       "value": "16 * 1024 * 1024",
       "class": "S",
@@ -12024,24 +12167,37 @@
       "key": null,
       "reason": "Current behavior: caps each Kafka job message at sixteen mebibytes.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
+      "owner": "hosting/src/queue_kafka/options.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/options.rs::constant:MAX_RETENTION_MS:0",
-      "path": "infrastructure/queue/kafka/src/options.rs",
-      "name": "MAX_RETENTION_MS",
-      "value": "365 * 24 * 60 * 60 * 1_000",
+      "id": "hosting/src/queue_kafka/options.rs::constant:MAX_KAFKA_IN_FLIGHT:0",
+      "path": "hosting/src/queue_kafka/options.rs",
+      "name": "MAX_KAFKA_IN_FLIGHT",
+      "value": "4_096",
       "class": "S",
-      "perfType": "T3",
+      "perfType": "T2",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: caps internal job topic retention at one year.",
+      "reason": "Current behavior: caps in-flight Kafka job deliveries to bound consumer memory.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
+      "owner": "hosting/src/queue_kafka/options.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/options.rs::constant:MAX_TOPIC_BYTES:0",
-      "path": "infrastructure/queue/kafka/src/options.rs",
+      "id": "hosting/src/queue_kafka/options.rs::constant:MAX_KAFKA_IN_FLIGHT_BYTES:0",
+      "path": "hosting/src/queue_kafka/options.rs",
+      "name": "MAX_KAFKA_IN_FLIGHT_BYTES",
+      "value": "64 * 1024 * 1024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps in-flight Kafka job bytes at sixty-four mebibytes.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/options.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/options.rs::constant:MAX_TOPIC_BYTES:0",
+      "path": "hosting/src/queue_kafka/options.rs",
       "name": "MAX_TOPIC_BYTES",
       "value": "249",
       "class": "S",
@@ -12050,37 +12206,50 @@
       "key": null,
       "reason": "Current behavior: bounds Kafka topic identifiers before broker configuration.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
+      "owner": "hosting/src/queue_kafka/options.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/options.rs::inline:Duration::from_millis:0",
-      "path": "infrastructure/queue/kafka/src/options.rs",
-      "name": "Duration::from_millis",
-      "value": "100",
+      "id": "hosting/src/queue_kafka/options.rs::constant:MAX_BROKERS_BYTES:0",
+      "path": "hosting/src/queue_kafka/options.rs",
+      "name": "MAX_BROKERS_BYTES",
+      "value": "1_024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds the Kafka bootstrap server configuration string.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/options.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/options.rs::constant:MAX_GROUP_BYTES:0",
+      "path": "hosting/src/queue_kafka/options.rs",
+      "name": "MAX_GROUP_BYTES",
+      "value": "128",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds Kafka consumer group identifiers.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/options.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/options.rs::constant:MAX_RETENTION_MS:0",
+      "path": "hosting/src/queue_kafka/options.rs",
+      "name": "MAX_RETENTION_MS",
+      "value": "365 * 24 * 60 * 60 * 1_000",
       "class": "S",
       "perfType": "T3",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: defaults Kafka receive polling to one hundred milliseconds.",
+      "reason": "Current behavior: caps internal job topic retention at one year.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
+      "owner": "hosting/src/queue_kafka/options.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/options.rs::inline:Duration::from_secs:0",
-      "path": "infrastructure/queue/kafka/src/options.rs",
-      "name": "Duration::from_secs",
-      "value": "10",
-      "class": "S",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Current behavior: defaults the PostgreSQL outbox lease to ten seconds.",
-      "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
-    },
-    {
-      "id": "infrastructure/queue/kafka/src/options.rs::inline:Duration::from_secs:1",
-      "path": "infrastructure/queue/kafka/src/options.rs",
+      "id": "hosting/src/queue_kafka/options.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/queue_kafka/options.rs",
       "name": "Duration::from_secs",
       "value": "10",
       "class": "S",
@@ -12089,11 +12258,37 @@
       "key": null,
       "reason": "Current behavior: defaults Kafka producer requests to ten seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
+      "owner": "hosting/src/queue_kafka/options.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/options.rs::inline:Duration::from_secs:2",
-      "path": "infrastructure/queue/kafka/src/options.rs",
+      "id": "hosting/src/queue_kafka/options.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/queue_kafka/options.rs",
+      "name": "Duration::from_secs",
+      "value": "10",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: defaults Kafka producer requests to ten seconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/options.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/options.rs::inline:Duration::from_millis:0",
+      "path": "hosting/src/queue_kafka/options.rs",
+      "name": "Duration::from_millis",
+      "value": "100",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: defaults Kafka receive polling to one hundred milliseconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/queue_kafka/options.rs"
+    },
+    {
+      "id": "hosting/src/queue_kafka/options.rs::inline:Duration::from_secs:2",
+      "path": "hosting/src/queue_kafka/options.rs",
       "name": "Duration::from_secs",
       "value": "60",
       "class": "S",
@@ -12102,11 +12297,11 @@
       "key": null,
       "reason": "Current behavior: caps Kafka producer requests at sixty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
+      "owner": "hosting/src/queue_kafka/options.rs"
     },
     {
-      "id": "infrastructure/queue/kafka/src/options.rs::inline:Duration::from_secs:3",
-      "path": "infrastructure/queue/kafka/src/options.rs",
+      "id": "hosting/src/queue_kafka/options.rs::inline:Duration::from_secs:3",
+      "path": "hosting/src/queue_kafka/options.rs",
       "name": "Duration::from_secs",
       "value": "5",
       "class": "S",
@@ -12115,7 +12310,20 @@
       "key": null,
       "reason": "Current behavior: caps Kafka receive requests at five seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/queue/kafka/src/options.rs"
+      "owner": "hosting/src/queue_kafka/options.rs"
+    },
+    {
+      "id": "sdk/rust/src/host/sections/kafka.rs::constant:DEFAULT_MAX_IN_FLIGHT:0",
+      "path": "sdk/rust/src/host/sections/kafka.rs",
+      "name": "DEFAULT_MAX_IN_FLIGHT",
+      "value": "128",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: default in-flight record count of a Kafka Host section.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/host/sections/kafka.rs"
     },
     {
       "id": "hosting/src/secrets/file/mod.rs::constant:FILE_ATTRIBUTE_REPARSE_POINT:0",
@@ -12183,8 +12391,8 @@
       "owner": "hosting/src/secrets/file/mod.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_MAX_RESPONSE_BYTES:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_MAX_RESPONSE_BYTES:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_MAX_RESPONSE_BYTES",
       "value": "1_048_576",
       "class": "S",
@@ -12193,11 +12401,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_MAX_RESPONSE_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_MAX_RETRIES:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_MAX_RETRIES:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_MAX_RETRIES",
       "value": "2",
       "class": "S",
@@ -12206,11 +12414,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_MAX_RETRIES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_MAX_SECRET_BYTES:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_MAX_SECRET_BYTES:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_MAX_SECRET_BYTES",
       "value": "262_144",
       "class": "S",
@@ -12219,11 +12427,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_MAX_SECRET_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_REFRESH_BEFORE_EXPIRY:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_REFRESH_BEFORE_EXPIRY:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_REFRESH_BEFORE_EXPIRY",
       "value": "Duration::from_secs(30)",
       "class": "S",
@@ -12232,11 +12440,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_REFRESH_BEFORE_EXPIRY.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_REQUEST_TIMEOUT:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_REQUEST_TIMEOUT:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_REQUEST_TIMEOUT",
       "value": "Duration::from_secs(5)",
       "class": "S",
@@ -12245,11 +12453,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_REQUEST_TIMEOUT.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::inline:Duration::from_secs:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "Duration::from_secs",
       "value": "5",
       "class": "S",
@@ -12258,11 +12466,11 @@
       "key": null,
       "reason": "Current behavior: sets the default Vault request deadline to five seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::inline:Duration::from_secs:1",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "Duration::from_secs",
       "value": "30",
       "class": "S",
@@ -12271,11 +12479,11 @@
       "key": null,
       "reason": "Current behavior: sets the default Vault lease renewal margin to thirty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::inline:Duration::from_secs:2",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::inline:Duration::from_secs:2",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "Duration::from_secs",
       "value": "30",
       "class": "S",
@@ -12284,11 +12492,11 @@
       "key": null,
       "reason": "Current behavior: caps the Vault request timeout at thirty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::inline:Duration::from_secs:3",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::inline:Duration::from_secs:3",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "Duration::from_secs",
       "value": "300",
       "class": "S",
@@ -12297,11 +12505,11 @@
       "key": null,
       "reason": "Current behavior: caps the Vault lease renewal margin at five minutes.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/vault_client.rs::constant:MAX_AUTH_CREDENTIAL_BYTES:0",
-      "path": "infrastructure/secrets/vault/src/vault_client.rs",
+      "id": "hosting/src/secrets/vault/vault_client.rs::constant:MAX_AUTH_CREDENTIAL_BYTES:0",
+      "path": "hosting/src/secrets/vault/vault_client.rs",
       "name": "MAX_AUTH_CREDENTIAL_BYTES",
       "value": "16_384",
       "class": "S",
@@ -12310,11 +12518,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound MAX_AUTH_CREDENTIAL_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/vault_client.rs"
+      "owner": "hosting/src/secrets/vault/vault_client.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/vault_client.rs::constant:MAX_AUTH_REQUEST_BYTES:0",
-      "path": "infrastructure/secrets/vault/src/vault_client.rs",
+      "id": "hosting/src/secrets/vault/vault_client.rs::constant:MAX_AUTH_REQUEST_BYTES:0",
+      "path": "hosting/src/secrets/vault/vault_client.rs",
       "name": "MAX_AUTH_REQUEST_BYTES",
       "value": "32_768",
       "class": "S",
@@ -12323,7 +12531,7 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound MAX_AUTH_REQUEST_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/vault_client.rs"
+      "owner": "hosting/src/secrets/vault/vault_client.rs"
     },
     {
       "id": "hosting/src/storage_postgres_implementation/activation.rs::constant:MAX_ACTIVATION_RECONCILE:0",
@@ -14302,6 +14510,19 @@
       "owner": "plugins/api/src/sandbox_linux.rs"
     },
     {
+      "id": "sdk/rust/src/client/artifacts.rs::constant:CHUNK_BYTES:0",
+      "path": "sdk/rust/src/client/artifacts.rs",
+      "name": "CHUNK_BYTES",
+      "value": "1024 * 1024",
+      "class": "C",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: splits artifact writes and reads into 1 MiB requests.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/client/artifacts.rs"
+    },
+    {
       "id": "sdk/rust/src/client/builder.rs::inline:Duration::from_secs:3",
       "path": "sdk/rust/src/client/builder.rs",
       "name": "Duration::from_secs",
@@ -14599,6 +14820,45 @@
       "reason": "A40 heuristic contract, identity, or wire classification; review before changing.",
       "status": "heuristic",
       "owner": "sdk/rust/src/host/connector_profile.rs"
+    },
+    {
+      "id": "sdk/rust/src/host/sections/object_storage/s3.rs::constant:RELAY_BATCH:0",
+      "path": "sdk/rust/src/host/sections/object_storage/s3.rs",
+      "name": "RELAY_BATCH",
+      "value": "64",
+      "class": "C",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds the objects that one maintenance pass handles.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/host/sections/object_storage/s3.rs"
+    },
+    {
+      "id": "sdk/rust/src/host/sections/object_storage/s3.rs::constant:STALE_UPLOAD_AGE:0",
+      "path": "sdk/rust/src/host/sections/object_storage/s3.rs",
+      "name": "STALE_UPLOAD_AGE",
+      "value": "Duration::from_secs(60 * 60)",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: treats a multipart upload without a part for one hour as abandoned.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/host/sections/object_storage/s3.rs"
+    },
+    {
+      "id": "sdk/rust/src/host/sections/object_storage/s3.rs::inline:Duration::from_secs:0",
+      "path": "sdk/rust/src/host/sections/object_storage/s3.rs",
+      "name": "Duration::from_secs",
+      "value": "60 * 60",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes the abandoned upload age unit at seconds.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/host/sections/object_storage/s3.rs"
     },
     {
       "id": "sdk/rust/src/testing_adapters/activation.rs::constant:MAX_REFERENCE_ACTIVATION_BATCH:0",
@@ -19801,8 +20061,8 @@
       "owner": "hosting/src/host/product/circuit_breaker.rs"
     },
     {
-      "id": "infrastructure/control/redis/src/workflow_circuit_breaker.rs::constant:MAX_SAFE_LUA_INTEGER:0",
-      "path": "infrastructure/control/redis/src/workflow_circuit_breaker.rs",
+      "id": "hosting/src/coordination_redis/workflow_circuit_breaker.rs::constant:MAX_SAFE_LUA_INTEGER:0",
+      "path": "hosting/src/coordination_redis/workflow_circuit_breaker.rs",
       "name": "MAX_SAFE_LUA_INTEGER",
       "value": "9_007_199_254_740_991",
       "class": "S",
@@ -19811,7 +20071,7 @@
       "key": null,
       "reason": "Current behavior: caps Lua integer arguments at the exact IEEE-754 safe integer boundary.",
       "status": "reviewed",
-      "owner": "infrastructure/control/redis/src/workflow_circuit_breaker.rs"
+      "owner": "hosting/src/coordination_redis/workflow_circuit_breaker.rs"
     },
     {
       "id": "connectors/messaging/provider/src/claim_check.rs::constant:DEFAULT_MAX_RESOLVED_BYTES:0",
@@ -20397,6 +20657,19 @@
       "reason": "Authoring default: a for_each runs one item at a time unless the workflow sets maxConcurrency.",
       "status": "reviewed",
       "owner": "engine/core/src/application/plan/control_flow/types.rs"
+    },
+    {
+      "id": "hosting/src/coordination_redis/options.rs::constant:MAX_REDIS_SECRET_REFERENCE_BYTES:0",
+      "path": "hosting/src/coordination_redis/options.rs",
+      "name": "MAX_REDIS_SECRET_REFERENCE_BYTES",
+      "value": "1024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds the secret reference of the Redis password.",
+      "status": "reviewed",
+      "owner": "hosting/src/coordination_redis/options.rs"
     }
   ]
 }

@@ -176,6 +176,11 @@ for clients built against that inventory. Future releases may retain reviewed ea
 their wire shapes remain supported. This list does not enable reads of older persisted execution
 records.
 
+The bundle also retains `sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4`,
+the digest of 0.1.1, so that a Host with a later contract still completes `Negotiate` with a 0.1.1
+peer. The `durable-worker-activation-v1` stream accepts only the Host's own digest, so replace those
+workers as the [worker rollout guide](../operations/worker-rollout.md) describes.
+
 Execution operator pins use the `sha256:flektor-operator-identity-v1:` digest prefix. They persist
 the config and output schema shapes and the operator requirements needed to classify a live change
 after restart. This pin shape is a pre-publication format; it has no dual-read compatibility with the

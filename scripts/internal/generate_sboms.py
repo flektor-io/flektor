@@ -35,6 +35,12 @@ RUST_PUBLIC_PACKAGES = {
     "flektor-runtime": "engine/runtime/Cargo.toml",
     "flektor-host": "hosting/Cargo.toml",
     "flektor-sdk": "sdk/rust/Cargo.toml",
+    "flektor-connector-http": "connectors/http/Cargo.toml",
+    "flektor-connector-s3": "connectors/s3/Cargo.toml",
+    "flektor-connector-decision-table": "connectors/decision-table/Cargo.toml",
+    "flektor-connector-http-provider": "connectors/http/provider/Cargo.toml",
+    "flektor-connector-s3-provider": "connectors/s3/provider/Cargo.toml",
+    "flektor-cli": "apps/cli/Cargo.toml",
 }
 
 
@@ -193,7 +199,7 @@ class SbomPlan:
                 raise FileNotFoundError(f"Rust owner package manifest is missing: {manifest}")
             package_version = ReleaseManifest.package_version(repository_root, manifest_relative, package_name)
             package = cls._one(
-                (artifact_root / "rust").glob(f"{package_name}-*.crate"),
+                (artifact_root / "rust").glob(f"{package_name}-[0-9]*.crate"),
                 f"{package_name} crate",
                 allow_missing,
                 artifact_root / "rust" / f"{package_name}-{package_version}.crate",

@@ -22,7 +22,8 @@ mod stderr_log_sink;
 
 pub use crate::core_runtime::internal::EngineIdentityOptions;
 pub use builder::{
-    AdapterBundle, ConnectorAdapter, HostBuildError, HostBuilder, HostPort, RemotePortBridgeConfig,
+    AdapterBundle, ConnectorAdapter, EventSourceConsumer, HostBuildError, HostBuilder, HostPort,
+    RemotePortBridgeConfig,
 };
 pub use config::{
     AdapterRef, BuiltinsConfig, ConnectorBindingConfig, DecisionTraceConfig, HostConfig,

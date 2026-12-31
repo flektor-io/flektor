@@ -4,6 +4,8 @@ use std::ffi::OsStr;
 use std::sync::Arc;
 
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::ports::RequestIdentityVerifier;
+use flektor_host::embedded_host::ScopedControlCredential;
 use flektor_host::host::AdapterBundle;
 use flektor_host::secrets::composite::{CompositeSecretResolver, SecretScheme};
 #[cfg(feature = "secret-env")]
@@ -12,13 +14,64 @@ use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_host::secrets::file::FileSecretProvider;
 use serde_json::Value;
 
-use crate::host::durability::{
-    configured_durability_adapters_with_secrets_directory, secrets_directory_from_environment,
-};
-use crate::host::{HostDurabilityOptions, NormalizedHostConfig};
+use crate::host::durability::{DurabilityComposer, secrets_directory_from_environment};
+use crate::host::sections::SectionContext;
+use crate::host::{HostDurabilityOptions, HostJobQueueOptions, HostProfile, NormalizedHostConfig};
 use crate::plugins::api::SecretHandleResolver;
 
+/// The verifier and the scope grants of the `identity` section.
+#[non_exhaustive]
+pub struct CallerIdentity {
+    /// Verifies the tokens of the identity provider.
+    pub verifier: Arc<dyn RequestIdentityVerifier>,
+    /// The grants of the callers that the section names.
+    pub credentials: Vec<ScopedControlCredential>,
+}
+
 impl NormalizedHostConfig {
+    /// Creates the caller identity that the `identity` section selects, and reads the provider keys so
+    /// that a Host does not listen before it can verify its callers.
+    ///
+    /// Returns `None` without the section. A binary without the provider returns
+    /// [`CoreError::CapabilityUnavailable`].
+    pub async fn configured_caller_identity(&self) -> Result<Option<CallerIdentity>, CoreError> {
+        let Some(identity) = &self.sections.identity else {
+            return Ok(None);
+        };
+        #[cfg(all(feature = "identity-oidc", not(target_arch = "wasm32")))]
+        {
+            let verifier = identity.verifier()?;
+            verifier.warm_up().await.map_err(|_| CoreError::Store {
+                reason: "the identity provider keys are unavailable".into(),
+            })?;
+            let credentials = identity
+                .callers
+                .iter()
+                .map(|caller| {
+                    ScopedControlCredential::verified_identity(
+                        identity.issuer.clone(),
+                        caller.subject.clone(),
+                        caller.grants.clone(),
+                    )
+                    .map_err(|_| CoreError::InvalidCommand {
+                        reason: "an identity caller has an invalid subject or grant".into(),
+                    })
+                })
+                .collect::<Result<_, _>>()?;
+            Ok(Some(CallerIdentity {
+                verifier: Arc::new(verifier),
+                credentials,
+            }))
+        }
+        #[cfg(not(all(feature = "identity-oidc", not(target_arch = "wasm32"))))]
+        {
+            let _ = identity;
+            Err(CoreError::CapabilityUnavailable {
+                capability: "oidc identity".into(),
+            })
+        }
+    }
+
     /// Builds the storage adapters and the adapters of every selected section.
     ///
     /// `secrets` is the only resolver that the adapters receive. Use
@@ -27,18 +80,70 @@ impl NormalizedHostConfig {
     /// Returns `None` for a stateless Host, which has no adapter sections.
     pub async fn configured_host_adapters(
         &self,
-        secrets: &dyn SecretHandleResolver,
+        secrets: Arc<dyn SecretHandleResolver>,
     ) -> Result<Option<AdapterBundle>, CoreError> {
-        configured_durability_adapters_with_secrets_directory(
+        let flow_control_backend = self
+            .sections
+            .coordination
+            .as_ref()
+            .filter(|coordination| coordination.holds_flow_control())
+            .map(|_| "redis");
+        let Some(durability) = DurabilityComposer::compose(
             &self.durability,
             self.sections.visibility.as_ref(),
             &self.engine_runtime.promises,
-            Some(secrets),
+            Some(secrets.as_ref()),
             None,
+            flow_control_backend,
         )
         .await?
-        .map(|adapters| self.sections.compose(adapters))
-        .transpose()
+        else {
+            return Ok(None);
+        };
+        let context = SectionContext {
+            secrets,
+            production: self
+                .host_profile
+                .is_some_and(|selection| selection.id == HostProfile::DurableProduction),
+            #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+            storage: Some(durability.storage),
+            quarantine: durability.quarantine,
+            decisions: durability.decisions,
+            jobs_topic: self
+                .sections
+                .job_queue
+                .as_ref()
+                .map(HostJobQueueOptions::topic),
+        };
+        let adapters = match &self.sections.secrets {
+            Some(section) => {
+                let directory = secrets_directory_from_environment();
+                let bootstrap = Arc::new(SecretSources::local_resolver(directory.as_deref()));
+                section.compose(durability.adapters, bootstrap)?
+            }
+            None => durability.adapters,
+        };
+        let adapters = self.sections.compose(adapters, &context).await?;
+        self.grant_audit_readers(&adapters);
+        Ok(Some(adapters))
+    }
+
+    /// The identities of the Host options can read the audit with the grants that they have.
+    fn grant_audit_readers(&self, adapters: &AdapterBundle) {
+        #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+        if let Some(audit) = adapters.configured_business_audit() {
+            for credential in &self.security.credentials {
+                if let Some(identity) = &credential.identity {
+                    audit.authorization().grant(
+                        &identity.issuer,
+                        &identity.subject,
+                        &credential.grants,
+                    );
+                }
+            }
+        }
+        #[cfg(not(all(feature = "audit", not(target_arch = "wasm32"))))]
+        let _ = adapters;
     }
 
     /// Creates the resolver of every secret reference of the Host, with `file:` secrets in the
@@ -57,23 +162,12 @@ impl NormalizedHostConfig {
         secrets_directory: Option<&OsStr>,
     ) -> Result<Arc<CompositeSecretResolver>, CoreError> {
         let sources = SecretSources::of(self);
-        let mut resolver = CompositeSecretResolver::new();
-        #[cfg(feature = "secret-env")]
-        {
-            resolver = resolver.with_environment(Arc::new(EnvSecretHandles::default()));
-        }
-        #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
-        if let Some(directory) = secrets_directory {
-            resolver = resolver.with_provider(
-                SecretScheme::File,
-                Arc::new(FileSecretProvider::new(directory)),
-            );
-        }
-        #[cfg(not(all(feature = "secret-file", not(target_arch = "wasm32"))))]
-        let _ = secrets_directory;
+        let mut resolver = SecretSources::local_resolver(secrets_directory);
         if let Some(secrets) = &self.sections.secrets {
             // The bootstrap credentials of the provider are environment and file references.
-            resolver = resolver.with_provider(SecretScheme::Vault, secrets.provider()?);
+            let bootstrap = Arc::new(SecretSources::local_resolver(secrets_directory));
+            resolver =
+                resolver.with_provider(SecretScheme::Vault, secrets.connect(bootstrap).await?);
         }
         sources.require_served_by(&resolver)?;
         resolver
@@ -93,6 +187,24 @@ struct SecretSources {
 }
 
 impl SecretSources {
+    /// Creates the resolver of the sources that need no other service: `env:` and `file:`.
+    fn local_resolver(secrets_directory: Option<&OsStr>) -> CompositeSecretResolver {
+        let resolver = CompositeSecretResolver::new();
+        #[cfg(feature = "secret-env")]
+        let resolver = resolver.with_environment(Arc::new(EnvSecretHandles::default()));
+        #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
+        let resolver = match secrets_directory {
+            Some(directory) => resolver.with_provider(
+                SecretScheme::File,
+                Arc::new(FileSecretProvider::new(directory)),
+            ),
+            None => resolver,
+        };
+        #[cfg(not(all(feature = "secret-file", not(target_arch = "wasm32"))))]
+        let _ = secrets_directory;
+        resolver
+    }
+
     fn of(config: &NormalizedHostConfig) -> Self {
         let mut storage = Vec::new();
         if let HostDurabilityOptions::Postgres {
@@ -117,10 +229,21 @@ impl SecretSources {
         if let Some(otlp) = &config.otlp {
             references.extend(otlp.headers.values().map(|secret| secret.reference.clone()));
         }
+        if let Ok(sections) = serde_json::to_value(&config.sections) {
+            Self::collect(&sections, &mut references);
+        }
         if let Some(profile) = &config.connector_profile
             && let Ok(profile) = serde_json::to_value(profile)
         {
             Self::collect(&profile, &mut references);
+        }
+        if let Some(object_storage) = &config.sections.object_storage
+            && let Ok(object_storage) = serde_json::to_value(object_storage)
+        {
+            Self::collect(&object_storage, &mut references);
+        }
+        if let Some(http_ingress) = &config.sections.http_ingress {
+            references.extend(http_ingress.secret_references().map(str::to_owned));
         }
         Self {
             storage,

@@ -63,9 +63,11 @@ verified identity and one permission decision before accessing their provider or
 | `validate_graph_workflow` | D | verified control identity | identity-bound | yes: `workflow.read` | read |
 | `start_node_test` | D | verified control identity | identity-bound | yes: `workflow.start` | write |
 | `publish_event` | D | verified control identity | identity-bound | yes: `workflow.start` | write |
+| `register_source_binding` | D | verified control identity | identity-bound | yes: `workflow.start` | write |
 | `send_signal` | D | verified control identity | identity-bound | yes: `workflow.control` | write |
 | `settle_promise` | D | verified control identity | identity-bound | yes: `workflow.control` | write |
 | `get_promise` | D | verified control identity | identity-bound | yes: `workflow.read` | read |
+| `invoke_artifact` | D | verified control identity | identity-bound | yes: `workflow.read`, `workflow.control` | write |
 | `list_human_tasks` | D | verified control identity | identity-bound | yes: `workflow.read` | read |
 | `create_schedule` | D | verified control identity | identity-bound | yes: `schedule.control` | write |
 | `get_schedule` | D | verified control identity | identity-bound | yes: `schedule.control` | read |

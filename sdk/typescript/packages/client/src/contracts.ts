@@ -1113,6 +1113,26 @@ export type SettlePromiseResponse = {
   readonly state: number | string;
   readonly waiterCount?: number | string;
 } & JsonObject;
+export type ArtifactCommandRequest = {
+  readonly scope: Scope;
+  readonly operation:
+    | 'beginWrite'
+    | 'writePart'
+    | 'finishWrite'
+    | 'cancelWrite'
+    | 'describe'
+    | 'read'
+    | 'pin'
+    | 'release';
+  readonly inputJson: string;
+  readonly data?: Uint8Array;
+  readonly deadlineMs?: number;
+};
+export type ArtifactCommandResponse = {
+  readonly outputJson?: string;
+  /** Base64, the JSON form of a protobuf bytes field. */
+  readonly data?: string;
+} & JsonObject;
 export type GetPromiseRequest = {
   readonly scope: Scope;
   readonly execution: ControlExecutionRef;
@@ -1361,6 +1381,43 @@ export type PublishEventResponse = {
   readonly eventId?: string;
   readonly deliveredWaits?: string;
   readonly duplicate?: boolean;
+} & JsonObject;
+export type SourceBindingTarget =
+  | {
+      readonly kind: 'workflow_trigger';
+      readonly triggerId: string;
+    }
+  | {
+      readonly kind: 'event_wait';
+      readonly eventName: string;
+      readonly correlationKey: string;
+      readonly catalogDigest: string;
+    }
+  | {
+      readonly kind: 'entity_command';
+      readonly organizationId: string;
+      readonly projectId: string;
+      readonly namespace: string;
+      readonly environment: string;
+      readonly service: string;
+      readonly handler: string;
+      readonly key: JsonValue;
+    };
+export type SourceBinding = {
+  readonly bindingId: string;
+  readonly sourceKind: string;
+  readonly topic: string;
+  readonly revision: number;
+  readonly target: SourceBindingTarget;
+  readonly enabled: boolean;
+};
+export type RegisterSourceBindingRequest = CallContext & {
+  readonly scope: Scope;
+  readonly binding: SourceBinding;
+};
+export type RegisterSourceBindingResponse = {
+  readonly bindingId?: string;
+  readonly revision?: string;
 } & JsonObject;
 export type ExportReplayRequest = {
   readonly scope: Scope;
@@ -1699,6 +1756,24 @@ export function publishEventWire(request: PublishEventRequest): JsonObject {
           JSON.stringify(request.payload),
         )) as unknown as JsonValue,
     occurred_at: request.occurredAt ?? '',
+  };
+}
+
+export function registerSourceBindingWire(
+  request: RegisterSourceBindingRequest,
+): JsonObject {
+  return {
+    scope: request.scope,
+    binding_json: new TextEncoder().encode(
+      JSON.stringify({
+        ...request.binding,
+        scope: {
+          organizationId: request.scope.organization,
+          projectId: request.scope.project,
+          environment: request.scope.environment,
+        },
+      }),
+    ) as unknown as JsonValue,
   };
 }
 

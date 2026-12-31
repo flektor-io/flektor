@@ -33,6 +33,13 @@ read-back evidence.
 ```json
 {
   "sdkPackages": [
+    "@flektor-io/cli",
+    "@flektor-io/cli-darwin-arm64",
+    "@flektor-io/cli-linux-arm64-gnu",
+    "@flektor-io/cli-linux-arm64-musl",
+    "@flektor-io/cli-linux-x64-gnu",
+    "@flektor-io/cli-linux-x64-musl",
+    "@flektor-io/cli-win32-x64-msvc",
     "@flektor-io/runtime-darwin-arm64",
     "@flektor-io/runtime-linux-arm64-gnu",
     "@flektor-io/runtime-linux-arm64-musl",
@@ -40,6 +47,12 @@ read-back evidence.
     "@flektor-io/runtime-linux-x64-musl",
     "@flektor-io/runtime-win32-x64-msvc",
     "@flektor-io/sdk",
+    "flektor-cli",
+    "flektor-connector-decision-table",
+    "flektor-connector-http",
+    "flektor-connector-http-provider",
+    "flektor-connector-s3",
+    "flektor-connector-s3-provider",
     "flektor-contracts",
     "flektor-core",
     "flektor-host",
@@ -149,6 +162,16 @@ under its separate SDK-07 removal schedule. Do not describe an Incubating entry 
 integration merely because its source is present in the workspace.
 
 ## Publish
+
+The release also publishes `flektor-cli`, its five support crates and the `@flektor-io/cli` npm
+packages. The support crates are `flektor-connector-http`, `flektor-connector-s3`,
+`flektor-connector-decision-table`,
+`flektor-connector-http-provider` and `flektor-connector-s3-provider`. They exist for the CLI and
+the Host.
+
+Trusted Publishing cannot create a package. Before the first release that contains a new crate or
+npm package, its owner has to publish it once by hand and then configure the trusted publisher of
+this workflow, as for the earlier packages.
 
 Follow the [0.1.0 release guide](0.1.0-release-guide.md). For later versions, follow the
 [workflow runbook](1.0-manual-runbook.md).

@@ -1535,15 +1535,27 @@ fn host_config_defaults_keep_the_previous_effective_limits() {
 #[test]
 fn adapter_sections_are_kept_and_need_durable_storage() {
     // Arrange
+    let redis = json!({
+        "backend": "redis",
+        "endpoint": "redis://127.0.0.1:6379",
+        "namespace": "flektor"
+    });
     let durable = json!({
         "durability": {
             "backend": "postgres",
             "connection": { "type": "secret_ref", "ref": "env:FLEKTOR_DATABASE_URL" }
         },
-        "coordination": { "backend": "redis" }
+        "coordination": redis
     });
-    let stateless = json!({ "coordination": { "backend": "redis" } });
-    let secrets_only = json!({ "secrets": { "backend": "vault" } });
+    let stateless = json!({ "coordination": redis });
+    let secrets_only = json!({ "secrets": {
+        "backend": "vault",
+        "address": "https://vault.internal:8200",
+        "authentication": {
+            "method": "token",
+            "token": { "type": "secret_ref", "ref": "env:VAULT_TOKEN" }
+        }
+    } });
 
     // Act
     let normalize = |value: &Value| {

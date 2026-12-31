@@ -8,22 +8,77 @@ mod business_audit;
 mod coordination;
 mod event_sources;
 mod http_ingress;
+mod identity;
 mod job_queue;
+mod kafka;
 mod object_storage;
 mod secrets;
 
-pub use business_audit::HostBusinessAuditOptions;
-pub use coordination::HostCoordinationOptions;
-pub use event_sources::HostEventSourceOptions;
-pub use http_ingress::HostHttpIngressOptions;
+pub use business_audit::{
+    HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
+};
+pub use coordination::{HostCoordinationComponent, HostCoordinationOptions};
+pub use event_sources::{HostEventSourceOptions, HostEventSourceScope};
+pub use http_ingress::{
+    HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation, HostHttpIngressLimits,
+    HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute, HostHttpIngressScope,
+    HostHttpIngressSecret, HostHttpIngressSecrets,
+};
+pub use identity::{HostCallerOptions, HostIdentityOptions};
 pub use job_queue::HostJobQueueOptions;
-pub use object_storage::HostObjectStorageOptions;
-pub use secrets::HostSecretsOptions;
+pub use kafka::{
+    HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology,
+};
+pub use object_storage::{
+    HostObjectStorageComponent, HostObjectStorageOptions, HostS3Addressing, HostS3Encryption,
+    HostS3ObjectStorageOptions,
+};
+pub use secrets::{HostSecretsOptions, HostVaultAuthentication};
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use crate::host::HostVisibilityOptions;
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::ports::CircuitBreakerDecisionStore;
 use flektor_host::host::AdapterBundle;
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+use flektor_host::storage_postgres_implementation::PostgresStorage;
 use serde::{Deserialize, Serialize};
+
+use crate::plugins::api::SecretHandleResolver;
+
+/// What the composition of a section reads from the rest of the Host.
+#[cfg_attr(
+    not(any(feature = "kafka", feature = "s3", feature = "redis")),
+    allow(dead_code)
+)]
+pub(crate) struct SectionContext<'a> {
+    /// The only resolver that adapters receive.
+    pub(crate) secrets: Arc<dyn SecretHandleResolver>,
+    /// Whether the options select the `durable-production` profile.
+    pub(crate) production: bool,
+    /// The durable storage of the Host.
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+    pub(crate) storage: Option<PostgresStorage>,
+    /// Whether the storage has the `quarantine` module.
+    pub(crate) quarantine: bool,
+    /// The durable record of circuit-breaker decisions.
+    pub(crate) decisions: Option<Arc<dyn CircuitBreakerDecisionStore>>,
+    /// The topic of the Kafka job queue, when the options select it.
+    pub(crate) jobs_topic: Option<&'a str>,
+}
+
+#[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
+impl SectionContext<'_> {
+    pub(crate) fn storage(&self) -> Result<&PostgresStorage, CoreError> {
+        self.storage
+            .as_ref()
+            .ok_or_else(|| CoreError::CapabilityUnavailable {
+                capability: "PostgreSQL durability".into(),
+            })
+    }
+}
 
 /// The optional adapter sections. They have the same names in every SDK and in `flektor-server`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
@@ -55,6 +110,10 @@ pub struct HostAdapterSections {
     /// this section the module creates its tables and indexes nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visibility: Option<HostVisibilityOptions>,
+    /// The identity provider whose tokens authenticate callers. It adds no port and needs no
+    /// durable storage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub identity: Option<HostIdentityOptions>,
 }
 
 impl HostAdapterSections {
@@ -77,24 +136,39 @@ impl HostAdapterSections {
     ///
     /// Sections that other components write to come first. Ingress listeners and event sources come
     /// last, so that shutdown, which uses the reverse order, stops the intake before them.
-    pub(crate) fn compose(&self, mut adapters: AdapterBundle) -> Result<AdapterBundle, CoreError> {
+    pub(crate) async fn compose(
+        &self,
+        mut adapters: AdapterBundle,
+        context: &SectionContext<'_>,
+    ) -> Result<AdapterBundle, CoreError> {
         if let Some(coordination) = &self.coordination {
-            adapters = coordination.compose(adapters)?;
+            adapters = coordination.compose(adapters, context).await?;
         }
         if let Some(job_queue) = &self.job_queue {
-            adapters = job_queue.compose(adapters)?;
+            adapters = job_queue.compose(adapters, context).await?;
         }
         if let Some(object_storage) = &self.object_storage {
-            adapters = object_storage.compose(adapters)?;
+            adapters = object_storage.compose(adapters, context).await?;
         }
+        HostObjectStorageOptions::require_stored_references_are_readable(
+            self.object_storage.as_ref(),
+            context,
+        )
+        .await?;
         if let Some(business_audit) = &self.business_audit {
-            adapters = business_audit.compose(adapters)?;
+            adapters = business_audit.compose(adapters, context.secrets.as_ref())?;
         }
         if let Some(http_ingress) = &self.http_ingress {
-            adapters = http_ingress.compose(adapters)?;
+            adapters = http_ingress.compose(adapters, context.secrets.as_ref())?;
         }
+        let mut names = BTreeSet::new();
         for event_source in &self.event_sources {
-            adapters = event_source.compose(adapters)?;
+            if !names.insert(event_source.name()) {
+                return Err(CoreError::InvalidCommand {
+                    reason: "eventSources names must be unique".into(),
+                });
+            }
+            adapters = event_source.compose(adapters, context).await?;
         }
         Ok(adapters)
     }
@@ -102,34 +176,68 @@ impl HostAdapterSections {
 
 #[cfg(test)]
 mod tests {
-    use flektor_contracts::domain::error::CoreError;
-    use flektor_host::host::AdapterBundle;
     use serde_json::json;
 
     use super::HostAdapterSections;
 
-    #[test]
-    fn a_section_that_the_binary_cannot_serve_names_its_capability() {
-        // Arrange
-        let sections: HostAdapterSections =
-            serde_json::from_value(json!({ "coordination": { "backend": "redis" } }))
-                .expect("sections");
+    /// Every section has a provider when all features are on, so this needs a build without Redis.
+    #[cfg(not(feature = "redis"))]
+    mod without_redis {
+        use std::sync::Arc;
 
-        // Act
-        let result = sections.compose(AdapterBundle::new());
+        use flektor_contracts::domain::error::CoreError;
+        use flektor_host::host::AdapterBundle;
+        use serde_json::json;
 
-        // Assert
-        assert!(matches!(
-            result,
-            Err(CoreError::CapabilityUnavailable { capability })
-                if capability == "redis coordination"
-        ));
+        use super::super::{HostAdapterSections, SectionContext};
+        use crate::plugins::api::{OperatorError, SecretHandleResolver};
+
+        struct NoSecrets;
+
+        impl SecretHandleResolver for NoSecrets {
+            fn resolve(&self, _handle: &str) -> Result<Vec<u8>, OperatorError> {
+                Err(OperatorError::capability_unauthorized("secret handle"))
+            }
+        }
+
+        #[tokio::test]
+        async fn a_section_that_the_binary_cannot_serve_names_its_capability() {
+            // Arrange
+            let sections: HostAdapterSections = serde_json::from_value(json!({ "coordination": {
+                "backend": "redis",
+                "endpoint": "redis://127.0.0.1:6379",
+                "namespace": "flektor"
+            } }))
+            .expect("sections");
+            let context = SectionContext {
+                secrets: Arc::new(NoSecrets),
+                production: false,
+                #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+                storage: None,
+                quarantine: false,
+                jobs_topic: None,
+                decisions: None,
+            };
+
+            // Act
+            let result = sections.compose(AdapterBundle::new(), &context).await;
+
+            // Assert
+            assert!(matches!(
+                result,
+                Err(CoreError::CapabilityUnavailable { capability })
+                    if capability == "redis coordination"
+            ));
+        }
     }
 
     #[test]
     fn a_section_rejects_unknown_fields_and_backends() {
         // Arrange
-        let unknown_field = json!({ "jobQueue": { "backend": "kafka", "password": "value" } });
+        let unknown_field = json!({ "jobQueue": {
+            "backend": "kafka", "bootstrapServers": "localhost:9092", "topic": "jobs",
+            "groupId": "workers", "password": "value"
+        } });
         let unknown_backend = json!({ "jobQueue": { "backend": "sqs" } });
 
         // Act

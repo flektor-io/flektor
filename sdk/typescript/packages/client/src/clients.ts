@@ -35,6 +35,8 @@ import {
   type ExplainReadinessRequest,
   type ExplainReadinessResponse,
   type GetUpdateResultRequest,
+  type ArtifactCommandRequest,
+  type ArtifactCommandResponse,
   type GetPromiseRequest,
   type ListHumanTasksRequest,
   type ListHumanTasksResponse,
@@ -75,6 +77,9 @@ import {
   previewResetWire,
   type PublishEventRequest,
   type PublishEventResponse,
+  type RegisterSourceBindingRequest,
+  type RegisterSourceBindingResponse,
+  registerSourceBindingWire,
   type PendingExecutionStatus,
   type PendingGateReceipt,
   previewRestartWire,
@@ -621,11 +626,27 @@ export class FlektorControlClient extends ServiceClient {
   ): Promise<PublishEventResponse> {
     return this.unary('PublishEvent', publishEventWire(request), options);
   }
+  registerSourceBinding(
+    request: RegisterSourceBindingRequest,
+    options?: CallOptions,
+  ): Promise<RegisterSourceBindingResponse> {
+    return this.unary(
+      'RegisterSourceBinding',
+      registerSourceBindingWire(request),
+      options,
+    );
+  }
   settlePromise(
     request: SettlePromiseRequest,
     options?: CallOptions,
   ): Promise<SettlePromiseResponse> {
     return this.unary('SettlePromise', request as unknown as Request, options);
+  }
+  invokeArtifact(
+    request: ArtifactCommandRequest,
+    options?: CallOptions,
+  ): Promise<ArtifactCommandResponse> {
+    return this.unary('InvokeArtifact', request as unknown as Request, options);
   }
   getPromise(
     request: GetPromiseRequest,

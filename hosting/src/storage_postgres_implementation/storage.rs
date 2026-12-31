@@ -31,6 +31,8 @@ use zeroize::{Zeroize, Zeroizing};
 use crate::storage_postgres_implementation::MigrationReport;
 use crate::storage_postgres_implementation::MigrationStatus;
 use crate::storage_postgres_implementation::PostgresMigrator;
+#[cfg(feature = "audit")]
+use crate::storage_postgres_implementation::PostgresSynchronousCommit;
 use crate::storage_postgres_implementation::SchemaStatus;
 use crate::storage_postgres_implementation::definition_cache::{
     KnownDefinitions, PARSED_DEFINITION_CACHE_CAPACITY, ParsedDefinitionCache,
@@ -261,6 +263,11 @@ impl PostgresStorage {
 
     fn remember_installed(&self, modules: PostgresModuleSet) {
         self.installed.store(modules.bits(), Ordering::Release);
+    }
+
+    #[cfg(feature = "audit")]
+    pub(crate) fn synchronous_commit(&self) -> PostgresSynchronousCommit {
+        self.options.synchronous_commit
     }
 
     /// Requires that the configuration selects `module`.

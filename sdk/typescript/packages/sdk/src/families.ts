@@ -19,6 +19,7 @@ import type {
   ExecutionReference,
   ExecutionSnapshot,
   EventPublishOptions,
+  SourceBindingOptions,
   NodeTestHandle,
   OperatorDefinition,
   OperatorRegistration,
@@ -201,6 +202,11 @@ export class Events {
 
   publish(options: EventPublishOptions) {
     return this.runtime.publishEvent(options);
+  }
+
+  /** Registers the source binding that an HTTP ingress route delivers to. */
+  registerSourceBinding(options: SourceBindingOptions) {
+    return this.runtime.registerSourceBinding(options);
   }
 }
 

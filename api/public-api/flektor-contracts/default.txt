@@ -20362,6 +20362,7 @@ impl core::marker::UnsafeUnpin for flektor_contracts::ports::AuthorizationMode
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::AuthorizationMode
 impl !core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::AuthorizationMode
 pub enum flektor_contracts::ports::AuthorizationPermission
+pub flektor_contracts::ports::AuthorizationPermission::AuditRead
 pub flektor_contracts::ports::AuthorizationPermission::ConfigApply
 pub flektor_contracts::ports::AuthorizationPermission::CredentialRotate
 pub flektor_contracts::ports::AuthorizationPermission::DefinitionBind
@@ -31852,6 +31853,7 @@ pub const flektor_contracts::ports::EXECUTION_AUDIT_PORT_NAME: &str
 pub const flektor_contracts::ports::EXECUTION_VISIBILITY_QUERY_PORT_NAME: &str
 pub const flektor_contracts::ports::EXTERNAL_EXECUTION_JOURNAL_PORT_NAME: &str
 pub const flektor_contracts::ports::EXTERNAL_EXECUTION_RESERVATION_PORT_NAME: &str
+pub const flektor_contracts::ports::FLOW_CONTROL_BACKEND_MISMATCH: &str
 pub const flektor_contracts::ports::GRAPH_NODE_ACTIVATION_CAPABILITY: &str
 pub const flektor_contracts::ports::GRAPH_NODE_CONTRACT_KIND: &str
 pub const flektor_contracts::ports::HOST_ADMIN_OPERATIONS: [flektor_contracts::ports::HostAdminOperationDescriptor; 35]

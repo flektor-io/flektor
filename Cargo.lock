@@ -2314,8 +2314,6 @@ dependencies = [
  "flektor-contracts",
  "flektor-host",
  "flektor-hosting-testkit",
- "flektor-infrastructure-control-redis",
- "flektor-infrastructure-queue-kafka",
  "flektor-plugin-sdk",
  "flektor-runtime",
  "serde_json",
@@ -2333,53 +2331,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "flektor-app-cli"
-version = "0.1.2"
-dependencies = [
- "anstream",
- "async-trait",
- "base64 0.23.1",
- "chrono",
- "clap",
- "clap_complete",
- "flektor-connector-decision-table",
- "flektor-connector-http-provider",
- "flektor-connector-s3-provider",
- "flektor-contracts",
- "flektor-host",
- "flektor-hosting-testkit",
- "flektor-infrastructure-identity-oidc",
- "flektor-plugin-sdk",
- "flektor-runtime",
- "flektor-sdk",
- "futures",
- "hex",
- "prost-types",
- "reqwest 0.13.5",
- "ring",
- "rustls",
- "semver",
- "serde",
- "serde_json",
- "serde_norway",
- "sha2 0.11.3",
- "terminal_size",
- "testcontainers-modules",
- "thiserror",
- "tokio",
- "tokio-rustls",
- "tokio-stream",
- "tonic",
- "tower",
- "url",
- "uuid",
-]
-
-[[package]]
 name = "flektor-app-component-runner"
 version = "0.1.2"
 dependencies = [
  "flektor-host",
+ "tokio",
+]
+
+[[package]]
+name = "flektor-app-conformance-host"
+version = "0.1.2"
+dependencies = [
+ "clap",
+ "flektor-cli",
+ "flektor-host",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 
@@ -2426,7 +2393,7 @@ dependencies = [
  "axum",
  "chrono",
  "clap",
- "flektor-app-cli",
+ "flektor-cli",
  "flektor-connector-cache-provider",
  "flektor-connector-data-plane-provider",
  "flektor-connector-data-validation",
@@ -2440,9 +2407,6 @@ dependencies = [
  "flektor-core",
  "flektor-host",
  "flektor-hosting-testkit",
- "flektor-infrastructure-control-redis",
- "flektor-infrastructure-identity-oidc",
- "flektor-infrastructure-queue-kafka",
  "flektor-infrastructure-telemetry",
  "flektor-plugin-sdk",
  "flektor-runtime",
@@ -2473,6 +2437,48 @@ dependencies = [
  "flektor-app-loopback",
  "libloading",
  "serde_json",
+]
+
+[[package]]
+name = "flektor-cli"
+version = "0.1.2"
+dependencies = [
+ "anstream",
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "clap",
+ "clap_complete",
+ "flektor-connector-decision-table",
+ "flektor-connector-http-provider",
+ "flektor-connector-s3-provider",
+ "flektor-contracts",
+ "flektor-host",
+ "flektor-hosting-testkit",
+ "flektor-plugin-sdk",
+ "flektor-runtime",
+ "flektor-sdk",
+ "futures",
+ "hex",
+ "prost-types",
+ "reqwest 0.13.5",
+ "ring",
+ "rustls",
+ "semver",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "sha2 0.11.3",
+ "terminal_size",
+ "testcontainers-modules",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
+ "tokio-stream",
+ "tonic",
+ "tower",
+ "url",
+ "uuid",
 ]
 
 [[package]]
@@ -3012,15 +3018,20 @@ dependencies = [
  "http",
  "hyper",
  "hyper-util",
+ "jsonwebtoken",
  "libc",
  "metrics",
  "pin-project-lite",
  "proptest",
  "prost",
  "prost-types",
+ "rdkafka",
+ "rdkafka-sys",
+ "redis",
  "reqwest 0.13.5",
  "ring",
  "rustls",
+ "sasl2-sys",
  "semver",
  "serde",
  "serde_json",
@@ -3056,102 +3067,6 @@ dependencies = [
  "flektor-plugin-sdk",
  "hex",
  "ring",
- "sha2 0.11.3",
- "testcontainers-modules",
- "thiserror",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "flektor-infrastructure-audit"
-version = "0.1.2"
-dependencies = [
- "async-trait",
- "flektor-contracts",
- "flektor-host",
- "flektor-plugin-sdk",
- "flektor-runtime",
- "hex",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tokio",
-]
-
-[[package]]
-name = "flektor-infrastructure-control-redis"
-version = "0.1.2"
-dependencies = [
- "async-trait",
- "chrono",
- "flektor-contracts",
- "flektor-plugin-sdk",
- "hex",
- "redis",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "testcontainers-modules",
- "thiserror",
- "tokio",
- "url",
- "zeroize",
-]
-
-[[package]]
-name = "flektor-infrastructure-identity-oidc"
-version = "0.1.2"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.23.1",
- "chrono",
- "flektor-contracts",
- "jsonwebtoken",
- "reqwest 0.13.5",
- "ring",
- "serde_json",
- "sha2 0.11.3",
- "thiserror",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "flektor-infrastructure-queue-kafka"
-version = "0.1.2"
-dependencies = [
- "async-trait",
- "chrono",
- "flektor-contracts",
- "flektor-host",
- "flektor-plugin-sdk",
- "hex",
- "rdkafka",
- "rdkafka-sys",
- "sasl2-sys",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "sqlx",
- "testcontainers-modules",
- "thiserror",
- "tokio",
- "tokio-util",
- "zeroize",
-]
-
-[[package]]
-name = "flektor-infrastructure-secrets-vault"
-version = "0.1.2"
-dependencies = [
- "async-trait",
- "axum",
- "flektor-contracts",
- "hex",
- "reqwest 0.13.5",
- "serde_json",
  "sha2 0.11.3",
  "testcontainers-modules",
  "thiserror",

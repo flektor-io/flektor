@@ -28,6 +28,11 @@ impl HostBuilder {
             self = self.connector_port::<ExecutionAuditConnectorKey>(audit);
         }
         self.packages.extend(adapters.packages);
+        self.state.event_consumers.extend(adapters.event_consumers);
+        #[cfg(feature = "ingress-http")]
+        if let Some(http_ingress) = adapters.http_ingress {
+            self.state.http_ingress = Some(http_ingress);
+        }
         for resource in adapters.resources {
             self = self.resource(resource);
         }

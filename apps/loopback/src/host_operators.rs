@@ -422,7 +422,8 @@ impl OperatorHandler for HostOperatorHandler {
                 "nodeId": invocation.node_id.clone(),
                 "attempt": invocation.attempt,
                 "effectKey": invocation.idempotency_key.clone(),
-                "secretHandles": invocation.secret_handles
+                "secretHandles": invocation.secret_handles,
+                "logPolicy": invocation.metadata.get("flektor.logPolicy")
             }]),
             context: PortBridgeCallContext {
                 request_id: format!("{}:{}", invocation.execution_id, invocation.invocation_id),

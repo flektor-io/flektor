@@ -6,7 +6,6 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "First-party S3-compatible capability provider for Flektor hosts"
-publish = false
 [lints]
 workspace = true
 

@@ -20,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::contracts::ports;
+use crate::engine_core::host::builder::EventSourceConsumer;
 use crate::engine_core::host::config::{
     AdapterRef, BuiltinsConfig, DecisionTraceConfig, HostConfig, LaneBindingConfig,
     OperationBindingConfig, ProfileBindingConfig, RemotePortConfig, WorkerBindingConfig,
@@ -28,6 +29,8 @@ use crate::engine_core::host::diagnostics::{
     HostDiagnostic, HostDiagnosticCode, ReadinessDiagnostic,
 };
 use crate::engine_core::internal::FunctionResolver;
+#[cfg(feature = "ingress-http")]
+use crate::ingress_http::HttpIngressSettings;
 
 pub use crate::contracts::host::HostMode;
 
@@ -168,9 +171,13 @@ pub struct Bindings {
 }
 
 pub struct HostState {
+    /// Listener that the product runtime opens with its event source and binding registry.
+    #[cfg(feature = "ingress-http")]
+    pub(crate) http_ingress: Option<HttpIngressSettings>,
     pub mode: HostMode,
     pub engine_identity: EngineIdentityOptions,
     pub ports: RuntimePorts,
+    pub(crate) event_consumers: Vec<Arc<dyn EventSourceConsumer>>,
     /// Whether the composer set `ports.limits`, rather than leaving the port default.
     pub limits_declared: bool,
     pub metrics: Option<Arc<dyn MetricsSink>>,

@@ -147,6 +147,7 @@ struct ManagedRuntimeBuild {
     normalized: NormalizedHostConfig,
     scope_credentials: Vec<ScopedControlCredential>,
     composed_profile: Option<HostProfile>,
+    caller_identities: bool,
     #[cfg(feature = "plugin-manager")]
     bootstrap: ComponentBootstrapOptions,
     #[cfg(feature = "plugin-manager")]
@@ -166,6 +167,7 @@ struct ManagedSessionReady {
     scope: Scope,
     token: String,
     scope_credentials: Vec<ScopedControlCredential>,
+    caller_identities: bool,
     identity_verifier: Option<Arc<dyn RequestIdentityVerifier>>,
     transport: SessionTransport,
     response_limits: ResponseLimits,
@@ -463,7 +465,7 @@ impl FlektorBuilder {
             composition,
             operators,
             mut secret_handle_resolver,
-            identity_verifier,
+            mut identity_verifier,
             transport,
             #[cfg(feature = "plugin-manager")]
             bootstrap,
@@ -526,9 +528,27 @@ impl FlektorBuilder {
                     ErrorPhase::Planning,
                 ))
             })?;
-        let scope_credentials = normalized
+        let mut scope_credentials = normalized
             .security
             .resolve_credentials(secret_handle_resolver.as_deref())?;
+        if normalized.sections.identity.is_some() && identity_verifier.is_some() {
+            return Err(FlektorError::Host(
+                "the identity section cannot be used with a caller identity verifier".into(),
+            ));
+        }
+        let configured_identity =
+            normalized
+                .configured_caller_identity()
+                .await
+                .map_err(|error| {
+                    FlektorError::from(ErrorEnvelope::from_core(&error, ErrorPhase::Planning))
+                })?;
+        // A Host with its own identity section gives its token to no caller, only to its parts.
+        let caller_identities = configured_identity.is_some();
+        if let Some(identity) = configured_identity {
+            identity_verifier = Some(identity.verifier);
+            scope_credentials.extend(identity.credentials);
+        }
         if normalized
             .security
             .credentials
@@ -568,9 +588,9 @@ impl FlektorBuilder {
             {
                 secret_handle_resolver = Some(resolver.clone());
             }
-            let secrets: Option<&dyn SecretHandleResolver> = match &own_resolver {
-                Some(resolver) => Some(resolver.as_ref()),
-                None => secret_handle_resolver.as_deref(),
+            let secrets: Option<Arc<dyn SecretHandleResolver>> = match &own_resolver {
+                Some(resolver) => Some(resolver.clone()),
+                None => secret_handle_resolver.clone(),
             };
             if let Some(secrets) = secrets.filter(|_| !normalized.durability.is_stateless()) {
                 let mut adapters = normalized
@@ -584,6 +604,8 @@ impl FlektorBuilder {
                     adapters = adapters.resource(Arc::new(refresh));
                 }
                 composition = composition.with_configured_durability(adapters)?;
+            } else if let Some(refresh) = refresh {
+                composition = composition.with_resource(Arc::new(refresh));
             }
         }
         composition.validate()?;
@@ -605,6 +627,7 @@ impl FlektorBuilder {
             normalized,
             scope_credentials,
             composed_profile,
+            caller_identities,
             #[cfg(feature = "plugin-manager")]
             bootstrap,
             #[cfg(feature = "plugin-manager")]
@@ -874,6 +897,7 @@ impl ManagedRuntimeBuild {
             normalized,
             scope_credentials,
             composed_profile,
+            caller_identities,
             #[cfg(feature = "plugin-manager")]
             bootstrap,
             #[cfg(feature = "plugin-manager")]
@@ -1133,6 +1157,7 @@ impl ManagedRuntimeBuild {
             scope,
             token,
             scope_credentials,
+            caller_identities,
             identity_verifier,
             transport,
             response_limits,
@@ -1155,6 +1180,7 @@ impl ManagedSessionReady {
             token,
             scope_credentials,
             identity_verifier,
+            caller_identities,
             transport,
             response_limits,
             close_timeout,
@@ -1186,6 +1212,11 @@ impl ManagedSessionReady {
             server
                 .with_control_identity_verifier(verifier)
                 .map_err(|error| FlektorError::Host(error.to_string()))?
+        } else {
+            server
+        };
+        let server = if caller_identities {
+            server.with_caller_identities()
         } else {
             server
         };

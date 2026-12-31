@@ -24,6 +24,9 @@ import release_state  # noqa: E402
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
 RUNTIMES = ("@flektor-io/runtime-linux-x64-gnu", "@flektor-io/runtime-win32-x64-msvc")
 SDK = "@flektor-io/sdk"
+CLI_PLATFORMS = tuple(name.replace("/runtime-", "/cli-") for name in RUNTIMES)
+CLI = (*CLI_PLATFORMS, "@flektor-io/cli")
+PACKAGES = (*RUNTIMES, *CLI, SDK)
 
 
 class DisposableRegistry:
@@ -90,9 +93,12 @@ class ReleaseStateTests(unittest.TestCase):
             "sdk/metadata/inventory/native-host-support.json",
             json.dumps({"sdkVersion": "0.1.0", "targets": [{"npmPackage": name} for name in RUNTIMES]}),
         )
-        for name in (*RUNTIMES, SDK):
-            manifest = json.dumps({"name": name, "version": "0.1.0"})
-            self._write(f"sdk/typescript/packages/{name.split('/')[1]}/package.json", manifest)
+        for name in PACKAGES:
+            document = {"name": name, "version": "0.1.0"}
+            if name == "@flektor-io/cli":
+                document["optionalDependencies"] = dict.fromkeys(CLI_PLATFORMS, "0.1.0")
+            manifest = json.dumps(document)
+            self._write(self._manifest_path(name), manifest)
             with tarfile.open(self.artifacts / self._filename(name), "w:gz") as archive:
                 entry = tarfile.TarInfo("package/package.json")
                 entry.size = len(manifest)
@@ -114,6 +120,12 @@ class ReleaseStateTests(unittest.TestCase):
 
     def _commit(self, message: str) -> None:
         self._git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", message)
+
+    @staticmethod
+    def _manifest_path(name: str) -> str:
+        directory = name.split("/")[1]
+        parent = "apps/cli/npm" if name in CLI else "sdk/typescript/packages"
+        return f"{parent}/{directory}/package.json"
 
     @staticmethod
     def _filename(name: str) -> str:
@@ -170,7 +182,8 @@ class ReleaseStateTests(unittest.TestCase):
         self.assertIn(f"pending {self._filename(SDK)}", interrupted)
         self.assertNotIn(f"pending {self._filename(RUNTIMES[0])}", interrupted)
         self._publish(RUNTIMES[1])
-        self._publish(SDK)
+        for name in (*CLI, SDK):
+            self._publish(name)
         finished = self._reconcile()
         self.assertIn("publish  done", finished)
         self.assertIn(identity, finished)
@@ -179,7 +192,7 @@ class ReleaseStateTests(unittest.TestCase):
     def test_plan_lists_the_sdk_after_every_runtime(self) -> None:
         planned = self._run("npm-plan", "--registry", self.registry.url).splitlines()
 
-        self.assertEqual(planned, [self._filename(name) for name in (*RUNTIMES, SDK)])
+        self.assertEqual(planned, [self._filename(name) for name in PACKAGES])
 
     def test_published_version_with_other_contents_stops_the_release(self) -> None:
         self._approve()
@@ -299,24 +312,25 @@ class ReleaseStateTests(unittest.TestCase):
 
     def test_latest_plan_moves_only_the_packages_behind_the_release(self) -> None:
         self.registry.latest = {RUNTIMES[0]: "0.1.0", RUNTIMES[1]: "0.0.9", SDK: "0.0.10"}
+        self.registry.latest.update(dict.fromkeys(CLI, "0.1.0"))
 
         planned = self._latest_plan()
 
         self.assertEqual(planned, [f"{RUNTIMES[1]}@0.1.0", f"{SDK}@0.1.0"])
 
     def test_latest_never_moves_back_or_to_a_prerelease(self) -> None:
-        self.registry.latest = {name: "0.2.0" for name in (*RUNTIMES, SDK)}
+        self.registry.latest = {name: "0.2.0" for name in PACKAGES}
         self.assertEqual(self._latest_plan(), [])
-        self.registry.latest = {name: "0.0.9" for name in (*RUNTIMES, SDK)}
+        self.registry.latest = {name: "0.0.9" for name in PACKAGES}
         self._write(
             "sdk/metadata/inventory/native-host-support.json",
             json.dumps({"sdkVersion": "0.1.0-rc.1", "targets": [{"npmPackage": name} for name in RUNTIMES]}),
         )
-        for name in (*RUNTIMES, SDK):
-            self._write(
-                f"sdk/typescript/packages/{name.split('/')[1]}/package.json",
-                json.dumps({"name": name, "version": "0.1.0-rc.1"}),
-            )
+        for name in PACKAGES:
+            document = {"name": name, "version": "0.1.0-rc.1"}
+            if name == "@flektor-io/cli":
+                document["optionalDependencies"] = dict.fromkeys(CLI_PLATFORMS, "0.1.0-rc.1")
+            self._write(self._manifest_path(name), json.dumps(document))
 
         self.assertEqual(self._latest_plan(), [])
 
@@ -348,7 +362,7 @@ class ReleaseStateTests(unittest.TestCase):
     def test_publish_waits_for_both_registries(self) -> None:
         self._stage_crates()
         self._approve()
-        for name in (*RUNTIMES, SDK):
+        for name in PACKAGES:
             self._publish(name)
         self.assertIn("publish  pending", self._reconcile())
         for name in release_state.CRATES:
@@ -356,7 +370,7 @@ class ReleaseStateTests(unittest.TestCase):
 
         finished = self._reconcile_cargo()
 
-        self.assertIn("publish  done: 3 npm packages and 6 crates match the candidate", finished)
+        self.assertIn("publish  done: 6 npm packages and 12 crates match the candidate", finished)
 
 
 if __name__ == "__main__":

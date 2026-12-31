@@ -215,8 +215,10 @@ class ReleaseScopeChecker:
         selected = [item for item in host["targets"] if item.get("release", True)]
         rows = registry["manifests"]
         npm = sorted(row["product"] for row in rows if row.get("firstRelease") and row["ecosystem"] == "npm")
-        if npm != sorted(["@flektor-io/sdk", *(item["npmPackage"] for item in selected)]):
-            self.errors.append("runtime packages differ from the npm release allowlist")
+        runtimes = [item["npmPackage"] for item in selected]
+        cli_packages = [name.replace("/runtime-", "/cli-") for name in runtimes]
+        if npm != sorted(["@flektor-io/sdk", *runtimes, "@flektor-io/cli", *cli_packages]):
+            self.errors.append("npm packages differ from the npm release allowlist")
         cargo = sorted(row["product"] for row in rows if row.get("firstRelease") and row["ecosystem"] == "cargo")
         if cargo and cargo != sorted(PUBLIC_PACKAGES):
             self.errors.append("Cargo publication requires the complete reviewed owner set")
@@ -297,6 +299,7 @@ def availability_inventory(
     version = inventory["version"]
     targets = {row["npmPackage"]: row["triple"] for row in host["targets"]
                if row.get("release", True)}
+    targets.update({name.replace("/runtime-", "/cli-"): triple for name, triple in list(targets.items())})
     for name in inventory["npm"]:
         add("npm", name, version, targets.get(name), "planned")
     for row in cargo:
@@ -435,7 +438,10 @@ def render_availability(report: dict[str, Any]) -> str:
     for row in report["artifacts"]:
         if row["kind"] == "connector-sbom":
             continue
-        name = "@flektor-io/runtime-*" if row["kind"] == "npm" and row["target"] else row["name"]
+        name = row["name"]
+        if row["kind"] == "npm" and row["target"]:
+            family = "runtime" if name.startswith("@flektor-io/runtime-") else "cli"
+            name = f"@flektor-io/{family}-*"
         state = row["scope"] if row["availability"] == "unknown" else row["availability"]
         products.setdefault((row["kind"], name, row["version"]), {})[row["target"]] = state
     versions = ", ".join(f"`{version}`" for version in report.get("earlierReleases", []))
@@ -506,6 +512,26 @@ def runtime_manifests(root: Path) -> list[str]:
         if manifest["name"] != name or manifest["version"] != support["sdkVersion"] or manifest.get("private"):
             raise ReleaseVersionError(f"runtime package identity mismatch: {path}")
         paths.append(path)
+    return paths
+
+
+def cli_manifests(root: Path) -> list[str]:
+    """Return the npm packages of flektorctl: every platform package before the launcher."""
+    paths = []
+    for runtime in runtime_manifests(root):
+        directory = Path(runtime).parent.name.replace("runtime-", "cli-")
+        paths.append(f"apps/cli/npm/{directory}/package.json")
+    paths.append("apps/cli/npm/cli/package.json")
+    version = json.loads((root / "sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))["sdkVersion"]
+    for path in paths:
+        manifest = json.loads((root / path).read_text(encoding="utf-8"))
+        name = f"@flektor-io/{Path(path).parent.name}"
+        if manifest["name"] != name or manifest["version"] != version or manifest.get("private"):
+            raise ReleaseVersionError(f"CLI package identity mismatch: {path}")
+    expected = {f"@flektor-io/{Path(path).parent.name}": version for path in paths[:-1]}
+    launcher = json.loads((root / paths[-1]).read_text(encoding="utf-8"))
+    if launcher.get("optionalDependencies") != expected:
+        raise ReleaseVersionError("@flektor-io/cli must pin every platform package")
     return paths
 
 

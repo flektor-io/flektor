@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "apps/cli",
+    "apps/conformance-host",
     "apps/component-runner",
     "apps/process-launcher",
     "sdk/rust",
@@ -46,11 +47,6 @@ members = [
     "engine/runtime",
     "engine/host-api",
     "plugins/api",
-    "infrastructure/secrets/vault",
-    "infrastructure/identity/oidc",
-    "infrastructure/control/redis",
-    "infrastructure/queue/kafka",
-    "infrastructure/audit",
     "infrastructure/telemetry",
     "hosting",
     "hosting/testkit",
@@ -79,25 +75,20 @@ flektor-core = { path = "engine/core", version = "0.1.2", default-features = fal
 flektor-runtime = { path = "engine/runtime", version = "0.1.2", default-features = false }
 flektor-plugin-sdk = { path = "plugins/api", version = "0.1.2", default-features = false }
 flektor-host = { path = "hosting", version = "0.1.2", default-features = false }
-flektor-hosting-testkit = { path = "hosting/testkit", version = "0.1.0", default-features = false }
-flektor-secret-vault = { package = "flektor-infrastructure-secrets-vault", path = "infrastructure/secrets/vault", version = "0.1.0", default-features = false }
-flektor-identity-oidc = { package = "flektor-infrastructure-identity-oidc", path = "infrastructure/identity/oidc", version = "0.1.0", default-features = false }
-flektor-control-redis = { package = "flektor-infrastructure-control-redis", path = "infrastructure/control/redis", version = "0.1.0", default-features = false }
-flektor-queue-kafka = { package = "flektor-infrastructure-queue-kafka", path = "infrastructure/queue/kafka", version = "0.1.0", default-features = false }
-flektor-infrastructure-audit = { path = "infrastructure/audit", version = "0.1.0", default-features = false }
+flektor-hosting-testkit = { path = "hosting/testkit", default-features = false }
 flektor-infrastructure-telemetry = { path = "infrastructure/telemetry", version = "0.1.0", default-features = false }
 flektor-cache = { package = "flektor-connector-cache", path = "connectors/cache", version = "0.1.0" }
 flektor-data-plane = { package = "flektor-connector-data-plane", path = "connectors/data-plane", version = "0.1.0" }
 sdk-connector-data-plane = { package = "flektor-connector-data-plane", path = "connectors/data-plane", version = "0.1.0" }
 flektor-data-validation = { package = "flektor-connector-data-validation", path = "connectors/data-validation", version = "0.1.0" }
 flektor-dataframe = { package = "flektor-connector-dataframe", path = "connectors/dataframe", version = "0.1.0" }
-flektor-decision-table = { package = "flektor-connector-decision-table", path = "connectors/decision-table", version = "0.1.0" }
+flektor-decision-table = { package = "flektor-connector-decision-table", path = "connectors/decision-table", version = "0.1.2" }
 flektor-docker = { package = "flektor-connector-docker", path = "connectors/docker", version = "0.1.0" }
 sdk-connector-docker = { package = "flektor-connector-docker", path = "connectors/docker", version = "0.1.0" }
-flektor-http = { package = "flektor-connector-http", path = "connectors/http", version = "0.1.0" }
+flektor-http = { package = "flektor-connector-http", path = "connectors/http", version = "0.1.2" }
 flektor-kubernetes = { package = "flektor-connector-kubernetes", path = "connectors/kubernetes", version = "0.1.0" }
 sdk-connector-kubernetes = { package = "flektor-connector-kubernetes", path = "connectors/kubernetes", version = "0.1.0" }
-flektor-s3 = { package = "flektor-connector-s3", path = "connectors/s3", version = "0.1.0" }
+flektor-s3 = { package = "flektor-connector-s3", path = "connectors/s3", version = "0.1.2" }
 flektor-shell = { package = "flektor-connector-shell", path = "connectors/shell", version = "0.1.0" }
 sdk-connector-shell = { package = "flektor-connector-shell", path = "connectors/shell", version = "0.1.0" }
 flektor-sql = { package = "flektor-connector-sql", path = "connectors/sql", version = "0.1.0" }
@@ -108,10 +99,9 @@ sdk-connector-reconcile = { package = "flektor-connector-reconcile", path = "con
 flektor-python = { package = "flektor-connector-python", path = "connectors/python", version = "0.1.0" }
 flektor-messaging = { package = "flektor-connector-messaging", path = "connectors/messaging", version = "0.1.0" }
 sdk-connector-messaging = { package = "flektor-connector-messaging", path = "connectors/messaging", version = "0.1.0" }
-flektor-cli = { package = "flektor-app-cli", path = "apps/cli", version = "0.1.0" }
-flektor-app-cli = { package = "flektor-app-cli", path = "apps/cli", version = "0.1.0" }
-flektor-provider-http = { package = "flektor-connector-http-provider", path = "connectors/http/provider", version = "0.1.0" }
-flektor-provider-aws-s3 = { package = "flektor-connector-s3-provider", path = "connectors/s3/provider", version = "0.1.0" }
+flektor-cli = { path = "apps/cli" }
+flektor-provider-http = { package = "flektor-connector-http-provider", path = "connectors/http/provider", version = "0.1.2" }
+flektor-provider-aws-s3 = { package = "flektor-connector-s3-provider", path = "connectors/s3/provider", version = "0.1.2" }
 flektor-provider-cache = { package = "flektor-connector-cache-provider", path = "connectors/cache/provider", version = "0.1.0" }
 flektor-provider-data-plane = { package = "flektor-connector-data-plane-provider", path = "connectors/data-plane/provider", version = "0.1.0" }
 flektor-provider-dataframe = { package = "flektor-connector-dataframe-provider", path = "connectors/dataframe/provider", version = "0.1.0" }
@@ -180,7 +170,7 @@ tar = "0.4"
 tempfile = "3"
 thiserror = "2.0.18"
 tracing = "0.1.41"
-tokio = { version = "1.45.0", default-features = false, features = ["sync", "time", "macros", "rt"] }
+tokio = { version = "1.51.0", default-features = false, features = ["sync", "time", "macros", "rt"] }
 tokio-stream = "0.1.16"
 tokio-util = "0.7.12"
 tower = { version = "0.5.3", features = ["util"] }
@@ -189,7 +179,7 @@ tonic-prost = "0.14.9"
 tonic-prost-build = "0.14.9"
 url = { version = "2.5.8", default-features = false, features = ["std"] }
 uuid = { version = "1", features = ["v4", "v5"] }
-zeroize = "1.8.0"
+zeroize = "1.8.2"
 wasm-bindgen = "0.2.108"
 js-sys = "0.3.85"
 wasm-bindgen-futures = "0.4"

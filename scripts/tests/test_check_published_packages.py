@@ -67,11 +67,11 @@ class PublishedPackageTests(unittest.TestCase):
                 self.assertIn("[dependencies]", text)
 
     def test_private_workspace_package_cannot_be_publishable(self):
-        result = metadata(public=set(check.PUBLIC_PACKAGES) | {"flektor-connector-http"})
+        result = metadata(public=set(check.PUBLIC_PACKAGES) | {"flektor-connector-cache"})
         result["packages"].append(
             {
-                "name": "flektor-connector-http",
-                "manifest_path": str(check.ROOT / "connectors/http/Cargo.toml"),
+                "name": "flektor-connector-cache",
+                "manifest_path": str(check.ROOT / "connectors/cache/Cargo.toml"),
                 "publish": None,
                 "license": "MIT",
                 "dependencies": [],
@@ -79,7 +79,7 @@ class PublishedPackageTests(unittest.TestCase):
         )
         self.assertEqual(
             check.package_errors(result),
-            ["unexpected publishable workspace packages: flektor-connector-http"],
+            ["unexpected publishable workspace packages: flektor-connector-cache"],
         )
 
     def test_sdk_cannot_depend_on_a_private_workspace_package(self):

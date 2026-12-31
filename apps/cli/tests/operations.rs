@@ -17,7 +17,7 @@ use support::TestExpect;
 
 use async_trait::async_trait;
 use clap::Parser;
-use flektor_app_cli::operations::Cli;
+use flektor_cli::operations::Cli;
 use flektor_host::protocol_impl::control::{
     ControlError, ControlErrorCode, ControlEventStream, ControlGrpcService, ControlHost,
     ControlRequestContext,
@@ -691,6 +691,14 @@ impl ControlHost for FixtureHost {
                 br#"{"previewDigest":"sha256:preview","previewExpiresAt":"2030-01-01T00:00:00Z"}"#
                     .to_vec(),
         })
+    }
+
+    async fn register_source_binding(
+        &self,
+        _context: ControlRequestContext,
+        _request: pb::RegisterSourceBindingRequest,
+    ) -> Result<pb::RegisterSourceBindingResponse, ControlError> {
+        Err(ControlError::invalid("source bindings are not supported"))
     }
 
     async fn publish_event(

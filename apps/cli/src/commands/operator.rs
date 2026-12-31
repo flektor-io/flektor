@@ -3,7 +3,7 @@ use serde_json::{Map, Value, json};
 
 use crate::operation_error::OperationError;
 
-const CATALOG: &str = include_str!("../../../../contracts/1.0.0/operation-catalog.json");
+const CATALOG: &str = include_str!("../../resources/operation-catalog.json");
 
 #[derive(Clone, Debug, Subcommand)]
 pub enum OperatorCommand {

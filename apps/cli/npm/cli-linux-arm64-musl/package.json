@@ -1,0 +1,25 @@
+{
+  "name": "@flektor-io/cli-linux-arm64-musl",
+  "version": "0.1.2",
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "flektorctl binary for Linux arm64 with musl",
+  "license": "MIT",
+  "repository": "https://github.com/flektor-io/flektor",
+  "files": [
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.txt",
+    "bin/flektorctl"
+  ],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "libc": [
+    "musl"
+  ]
+}

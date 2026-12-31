@@ -4,6 +4,8 @@ mod activation;
 mod archive;
 mod batch_recovery;
 mod blob_refs;
+#[cfg(feature = "audit")]
+mod business_audit;
 mod capabilities;
 mod circuit_breaker;
 mod command_receipts;
@@ -21,6 +23,7 @@ mod membership;
 mod messages;
 mod migrations;
 mod modules;
+mod object_references;
 mod options;
 mod placement;
 mod processed_rows;
@@ -49,6 +52,8 @@ pub use batch_recovery::{PostgresBatchLedgerStore, PostgresBatchPreviewStore};
 pub use blob_refs::{
     BlobUploadLease, MAX_POSTGRES_BLOB_UPLOAD_BATCH, PostgresBlobReferenceRegistry,
 };
+#[cfg(feature = "audit")]
+pub use business_audit::PostgresAuditStore;
 pub use capabilities::{
     POSTGRES_PORT_CAPABILITIES, PostgresPortCapabilities, postgres_port_capabilities,
 };
@@ -71,6 +76,7 @@ pub use migrations::{
     SchemaStatus,
 };
 pub use modules::{PostgresBase, PostgresModule, PostgresModuleSet};
+pub use object_references::StoredObjectReferences;
 pub use options::{
     DEFAULT_LOCK_TIMEOUT_MS, DEFAULT_MAX_CONNECTIONS, DEFAULT_STATEMENT_TIMEOUT_MS,
     MAX_LOCK_TIMEOUT_MS, MAX_POSTGRES_CONNECTIONS, MAX_STATEMENT_TIMEOUT_MS, MIN_TIMEOUT_MS,

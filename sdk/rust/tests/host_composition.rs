@@ -40,6 +40,8 @@ use flektor_sdk::code::host::{
 };
 #[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
 use flektor_sdk::code::runtime::{CodeContext, CodeError, CodeFuture, ValueOrFailure};
+#[cfg(all(feature = "postgres", feature = "audit", not(target_arch = "wasm32")))]
+use flektor_sdk::host::HostBusinessAuditOptions;
 use flektor_sdk::host::native::configured_durability_adapters;
 use flektor_sdk::host::ports::CoreError;
 use flektor_sdk::host::{
@@ -1838,4 +1840,192 @@ async fn a_typed_control_action_reaches_a_waiting_human_task() {
             .expect("the Host accepts the typed action")
             .expect("read the run");
     }
+}
+
+#[cfg(all(feature = "postgres", feature = "audit", not(target_arch = "wasm32")))]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_postgres_host_appends_one_audit_event_from_a_workflow() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    ModuleHost::migrate(vec![HostStorageModule::Audit], Arc::clone(&resolver))
+        .await
+        .expect("install the audit module");
+    let section: HostBusinessAuditOptions = serde_json::from_value(json!({
+        "backend": "postgres",
+        "cursorKey": {"type": "secret_ref", "ref": "promises/test-escrow-key"},
+        "producers": [{
+            "producerId": "orders",
+            "attributesSchema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {"total": {"type": "integer"}}
+            }
+        }]
+    }))
+    .expect("business audit section");
+    let mut sections = HostAdapterSections::default();
+    sections.business_audit = Some(section);
+    let durability = HostDurabilityOptions::Postgres {
+        connection: SecretRef::new("postgres/test-host-dsn"),
+        schema: None,
+        base: None,
+        modules: vec![HostStorageModule::Audit],
+        promise_escrow_key: None,
+    };
+    let storage = StorageOptions::default()
+        .with_durability(
+            durability,
+            HostWorkerOptions::default(),
+            HostExecutionOptions::default(),
+        )
+        .with_adapter_sections(sections);
+    let options = HostOptions::builder()
+        .storage(storage)
+        .build()
+        .expect("valid business audit options");
+    let module = ModuleHost { options, resolver };
+    let host = module
+        .build(HostComposition::stateless())
+        .await
+        .expect("build PostgreSQL Host with business audit");
+    let workflow_id = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "audited-order", "entry": ["record"]},
+            "nodes": [
+                {"id": "record", "operation": "FLEKTOR.AUDIT.APPEND", "input": {
+                    "eventKey": "order-42-approved",
+                    "eventType": "order.approved",
+                    "occurredAt": "2026-12-31T00:00:00Z",
+                    "resource": {"type": "order", "id": "42"},
+                    "action": "approve",
+                    "result": "success",
+                    "attributes": {"total": 84}
+                }},
+                {"id": "finish", "operation": "core.end",
+                 "input": {"receipt": "@node.record.output"}}
+            ],
+            "edges": [{"from": "record", "to": "finish"}]
+        }))
+        .await
+        .expect("register the audited workflow")
+        .workflow_id;
+
+    // Act
+    let first = host
+        .run(workflow_id.clone(), json!({}))
+        .await
+        .expect("append the event");
+    let repeated = host
+        .run(workflow_id, json!({}))
+        .await
+        .expect("reuse the event key in another execution");
+    host.close().await.expect("close PostgreSQL Host");
+
+    // Assert
+    assert_eq!(first.status.as_str(), "succeeded", "{:?}", first.error);
+    // The stored event names the first execution, so the same key from another one conflicts.
+    assert_eq!(
+        repeated.error.as_ref().map(|error| error.code),
+        Some(ErrorCode::AuditEventConflict)
+    );
+    let receipt = first.output.expect("the receipt of the first append");
+    assert_eq!(receipt["receipt"]["sequence"], json!(1), "{receipt}");
+}
+
+/// Hosts of one database share quota only if they all keep it in the same place.
+#[cfg(all(feature = "redis", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn hosts_share_redis_coordination_and_refuse_a_different_flow_control_backend() {
+    // Arrange
+    let Some((_postgres, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let redis = GenericImage::new("redis", "7.4-alpine")
+        .with_wait_for(WaitFor::message_on_stdout("Ready to accept connections"))
+        .with_exposed_port(6379.tcp())
+        .start()
+        .await
+        .expect("start Redis");
+    let port = redis.get_host_port_ipv4(6379).await.expect("Redis port");
+    let durability = HostDurabilityOptions::Postgres {
+        connection: SecretRef::new("postgres/test-host-dsn"),
+        schema: Some("flektor_coordination".into()),
+        base: None,
+        modules: Vec::new(),
+        promise_escrow_key: None,
+    };
+    HostStorage::migrate(&durability, Some(resolver.as_ref()))
+        .await
+        .expect("apply PostgreSQL migrations");
+    let coordination: HostAdapterSections = serde_json::from_value(json!({
+        "coordination": {
+            "backend": "redis",
+            "endpoint": format!("redis://127.0.0.1:{port}/0"),
+            "namespace": "composition-test"
+        }
+    }))
+    .expect("coordination section");
+    let build = |sections: HostAdapterSections| {
+        let options = HostOptions::builder()
+            .storage(
+                StorageOptions::default()
+                    .with_durability(
+                        durability.clone(),
+                        HostWorkerOptions::default(),
+                        HostExecutionOptions::default(),
+                    )
+                    .with_adapter_sections(sections),
+            )
+            .build()
+            .expect("valid Host options");
+        Flektor::builder(Scope::new("test-org", "test-project", "test"))
+            .options(options)
+            .secret_handle_resolver(resolver.clone())
+            .build()
+    };
+
+    // Act
+    let first = build(coordination.clone())
+        .await
+        .expect("build the first Host with Redis coordination");
+    let workflow = first
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "coordinated", "entry": ["finish"]},
+            "nodes": [{"id": "finish", "operation": "core.end", "input": {"answer": 42}}]
+        }))
+        .await
+        .expect("register workflow");
+    let result = first
+        .run(workflow.workflow_id, json!({}))
+        .await
+        .expect("run workflow with Redis coordination");
+    let second = build(coordination.clone())
+        .await
+        .expect("a Host with the same backend joins");
+    let mismatched = build(HostAdapterSections::default()).await;
+    second.close().await.expect("close the second Host");
+    first.close().await.expect("close the first Host");
+    let after_drain = build(HostAdapterSections::default()).await;
+    redis.stop().await.expect("stop Redis");
+    let outage = build(coordination).await;
+
+    // Assert
+    assert_eq!(result.status.as_str(), "succeeded");
+    let mismatch = mismatched.err().expect("a mismatched Host is refused");
+    assert!(
+        mismatch
+            .to_string()
+            .contains("different flow-control backend"),
+        "{mismatch}"
+    );
+    after_drain
+        .expect("the backend changes after every Host stopped")
+        .close()
+        .await
+        .expect("close the drained Host");
+    assert!(outage.is_err());
 }

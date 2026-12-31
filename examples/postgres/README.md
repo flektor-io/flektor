@@ -26,7 +26,7 @@ The Rust examples create their tables when they start. For TypeScript, create th
 repository root:
 
 ```bash
-cargo run --locked -p flektor-app-cli --bin flektorctl -- \
+cargo run --locked -p flektor-cli --bin flektorctl -- \
   storage migrate postgres --connection-ref env:FLEKTOR_DATABASE_URL --schema flektor --module schedules
 ```
 

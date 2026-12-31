@@ -1,7 +1,7 @@
 # RFC 0008: PostgreSQL modules without an SDK feature
 
 - **Status:** Draft
-- **Target:** 0.2.0
+- **Target:** 0.1.3
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md)
 
 ## Summary
@@ -54,5 +54,5 @@ connect the feature. Any new column or table follows the rules for additive sche
 
 ## Open questions
 
-- All modules ship in 0.2.0. `queues` and `entities` carry the most schedule risk. If they are not
+- All modules ship in 0.1.3. `queues` and `entities` carry the most schedule risk. If they are not
   ready, the owner decides whether the release waits.

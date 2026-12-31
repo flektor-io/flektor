@@ -1148,6 +1148,21 @@ async fn built_in_host_negotiates_own_and_listed_digests_and_rejects_unrelated_p
 }
 
 #[tokio::test]
+async fn built_in_host_negotiates_the_digest_of_0_1_1_peers() {
+    // Arrange
+    const RELEASE_0_1_1_DIGEST: &str =
+        "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4";
+
+    // Act
+    let negotiated =
+        negotiate_with_host(CONTRACT_DIGEST, negotiate_request(RELEASE_0_1_1_DIGEST)).await;
+
+    // Assert
+    assert!(COMPATIBLE_CONTRACT_DIGESTS.contains(&RELEASE_0_1_1_DIGEST));
+    assert_eq!(negotiated.expect("0.1.1 digest"), RELEASE_0_1_1_DIGEST);
+}
+
+#[tokio::test]
 async fn custom_digest_host_negotiates_only_its_own_digest() {
     // Arrange
     let host = custom_contract_digest();

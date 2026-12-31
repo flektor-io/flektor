@@ -616,6 +616,82 @@ impl ArtifactStorePort for S3ArtifactStore {
         ))
     }
 
+    fn supports_bounded_stream_ranges(&self) -> bool {
+        true
+    }
+
+    async fn open_read_range(
+        &self,
+        context: &NodeContext,
+        reference: &ArtifactRef,
+        offset: u64,
+        byte_count: u64,
+        max_chunk_bytes: usize,
+    ) -> Result<ArtifactStream, CoreError> {
+        reference.validate()?;
+        let end = offset
+            .checked_add(byte_count)
+            .filter(|end| byte_count > 0 && max_chunk_bytes > 0 && *end <= reference.byte_size)
+            .ok_or_else(Self::invalid_artifact)?;
+        let Some((stored, object_key)) = self.registry.find(&reference.artifact_id).await? else {
+            return Err(Self::artifact_unavailable());
+        };
+        if stored != *reference {
+            return Err(Self::invalid_artifact());
+        }
+        let manifest = self
+            .registry
+            .manifest(&reference.artifact_id)
+            .await?
+            .ok_or_else(Self::artifact_unavailable)?;
+        if manifest.digest()? != reference.digest {
+            return Err(Self::invalid_artifact());
+        }
+        // Each partition that the range touches is read whole, so that its digest is verified.
+        let mut start = 0_u64;
+        let mut selected = Vec::new();
+        for partition in manifest.partitions {
+            let next = start.saturating_add(partition.byte_size);
+            if next > offset && start < end {
+                selected.push((start, partition));
+            }
+            start = next;
+        }
+        let client = self.client.clone();
+        let context = context.clone();
+        let verified = stream::iter(selected).then(move |(start, partition)| {
+            let client = client.clone();
+            let context = context.clone();
+            let object_key = object_key.clone();
+            async move {
+                let bytes = client
+                    .get_object_range(&context, &object_key, start, partition.byte_size)
+                    .await?;
+                if ArtifactScope::content_hash(&bytes) != partition.digest {
+                    return Err(CoreError::Blob {
+                        reason: "artifact partition failed integrity verification".into(),
+                    });
+                }
+                let skip = usize::try_from(offset.saturating_sub(start))
+                    .map_err(|_| Self::invalid_artifact())?;
+                let take = usize::try_from(end.saturating_sub(start))
+                    .map_err(|_| Self::invalid_artifact())?
+                    .min(bytes.len());
+                Ok(bytes[skip..take].to_vec())
+            }
+        });
+        let chunks = verified.flat_map(move |result: Result<Vec<u8>, CoreError>| {
+            stream::iter(match result {
+                Ok(bytes) => bytes
+                    .chunks(max_chunk_bytes)
+                    .map(|chunk| Ok(chunk.to_vec()))
+                    .collect::<Vec<_>>(),
+                Err(error) => vec![Err(error)],
+            })
+        });
+        Ok(Box::pin(chunks))
+    }
+
     async fn describe(
         &self,
         context: &NodeContext,

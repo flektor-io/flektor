@@ -218,9 +218,7 @@ impl Display for HostRpcFailure {
 fn error_catalog_entry(scope: &str, code: &str) -> Option<&'static ErrorCatalogEntry> {
     static CATALOG: OnceLock<Option<ErrorCatalog>> = OnceLock::new();
     CATALOG
-        .get_or_init(|| {
-            serde_json::from_str(include_str!("../../../contracts/1.0.0/errors.json")).ok()
-        })
+        .get_or_init(|| serde_json::from_str(include_str!("../resources/errors.json")).ok())
         .as_ref()?
         .errors
         .iter()

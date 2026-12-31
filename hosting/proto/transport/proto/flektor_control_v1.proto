@@ -38,6 +38,7 @@ service ControlService {
   rpc GetControlReceipt(GetControlReceiptRequest) returns (CommandReceipt);
   rpc RepinExecution(RepinExecutionRequest) returns (CommandReceipt);
   rpc PublishEvent(PublishEventRequest) returns (PublishEventResponse);
+  rpc RegisterSourceBinding(RegisterSourceBindingRequest) returns (RegisterSourceBindingResponse);
   rpc ExportReplay(ExportReplayRequest) returns (ExportReplayResponse);
 
 
@@ -54,6 +55,7 @@ service ControlService {
   rpc GetUpdateResult(GetUpdateResultRequest) returns (UpdateResultResponse);
   rpc SettlePromise(SettlePromiseRequest) returns (SettlePromiseResponse);
   rpc GetPromise(GetPromiseRequest) returns (GetPromiseResponse);
+  rpc InvokeArtifact(ArtifactRequest) returns (ArtifactResponse);
   rpc ListHumanTasks(ListHumanTasksRequest) returns (ListHumanTasksResponse);
   rpc CreateSchedule(CreateScheduleRequest) returns (ScheduleWriteReceipt);
   rpc GetSchedule(GetScheduleRequest) returns (ScheduleRecord);
@@ -420,6 +422,22 @@ message SettlePromiseResponse {
   bool duplicate = 2;
   PromiseStatus state = 3;
   uint32 waiter_count = 4;
+}
+
+// One operation of the artifact store: beginWrite, writePart, finishWrite, cancelWrite,
+// describe, read, pin, or release. The JSON documents use the field names of the artifact
+// contract, and data carries the bytes of writePart and read.
+message ArtifactRequest {
+  Scope scope = 1;
+  string operation = 2;
+  string input_json = 3;
+  bytes data = 4;
+  uint64 deadline_ms = 5;
+}
+
+message ArtifactResponse {
+  string output_json = 1;
+  bytes data = 2;
 }
 
 message GetPromiseRequest {
@@ -1439,6 +1457,16 @@ message PublishEventResponse {
   string event_id = 1;
   uint64 delivered_waits = 2;
   bool duplicate = 3;
+}
+
+message RegisterSourceBindingRequest {
+  Scope scope = 1;
+  bytes binding_json = 2;
+}
+
+message RegisterSourceBindingResponse {
+  string binding_id = 1;
+  uint64 revision = 2;
 }
 
 message ExportReplayRequest {

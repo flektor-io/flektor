@@ -8,7 +8,8 @@ Configuration lives in `EngineRuntimeConfig`, `HostConfig`, `RuntimePorts`, and 
 contracts. The host chooses values, secrets, infrastructure, listeners, and ports.
 
 The first-release deployment catalog supports PostgreSQL as its only durable database, plus OIDC, OTLP/stdout telemetry, and
-environment- or file-backed secrets. Redis, Kafka, objects-S3, Vault, and business audit are
+environment- or file-backed secrets. Redis coordination is available through the
+[`coordination` section](#redis-coordination). Kafka, objects-S3, Vault, and business audit are
 internal options, not announced or selected by first-release profiles. The signed 1.0 plugin index
 contains no Wasm components or component runner; that implementation is retained for an additive
 1.x release.
@@ -383,11 +384,16 @@ optional sections. Each one selects a shipped provider by its `backend`.
 | `httpIngress` | none | `adapter-http-ingress` |
 | `businessAudit` | `postgres` | `adapter-audit` |
 | `visibility` | none, part of PostgreSQL durability | none |
+| `identity` | none | `adapter-oidc` |
 
-`visibility` is served by every Host with PostgreSQL storage that lists the `visibility` module. The
-other sections have no provider yet. A Host that receives one does not start: the native Host returns
-`CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before it
-starts the runtime. Every section except `secrets` requires `durability.backend = postgres`.
+Every section has a shipped provider. A Rust build includes it through a feature of `flektor-sdk`:
+`vault` for `secrets`, `redis` for `coordination`, `kafka` for `jobQueue` and `eventSources`, `s3`
+for `objectStorage`, `server` for `httpIngress`, `audit` for `businessAudit`, and `identity-oidc` for
+[`identity`](#caller-identity). `visibility` is served by every Host with PostgreSQL storage that
+lists the `visibility` module. A Host that cannot serve a section does not start: the native Host
+returns `CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before
+it starts the runtime. Every section except `secrets` and `identity` requires
+`durability.backend = postgres`.
 
 The Host resolves its secret references with one resolver. `env:NAME` and bare names read the
 environment, `file:name` reads `FLEKTOR_SECRETS_DIR`, and `vault:` requires the `secrets` section.
@@ -395,11 +401,188 @@ Storage, OTLP headers, and connector profiles receive that resolver. File secret
 name as a `secret_ref` are read before startup and refreshed every 30 seconds. A secret resolver
 that a Rust application provides replaces the Host resolver and cannot be combined with `secrets`.
 
+### Kafka job queue and event sources
+
+Kafka links librdkafka, OpenSSL, and SASL, so it is opt-in: enable the `kafka` feature of
+`flektor-sdk`, of the engine host (`flektor-app-loopback`), or of `flektor-server`. The published
+TypeScript runtime packages and server image do not include it yet.
+
+```ts
+jobQueue: {
+  backend: 'kafka',
+  bootstrapServers: 'b-1.msk:9096,b-2.msk:9096',
+  topic: 'flektor.payments.jobs',
+  groupId: 'flektor-payments',
+  topology: { partitions: 12, replicationFactor: 3, retentionMs: 604800000 },
+  security: {
+    protocol: 'saslTls',
+    mechanism: 'SCRAM-SHA-512',
+    username: { type: 'secret_ref', ref: 'env:KAFKA_USERNAME' },
+    password: { type: 'secret_ref', ref: 'env:KAFKA_PASSWORD' },
+  },
+},
+eventSources: [{
+  backend: 'kafka',
+  name: 'orders',
+  topic: 'orders.events',
+  groupId: 'flektor-orders',
+  bootstrapServers: 'b-1.msk:9094',
+  security: { protocol: 'tls' },
+  scope: { organization: 'acme', project: 'orders', environment: 'production' },
+}]
+```
+
+- Without `security` the connection is plaintext, which is accepted only for loopback brokers.
+  `durable-production` requires `saslTls`. MSK IAM authentication is not supported.
+- The job queue creates its topic. Without that permission the topic must already exist with the
+  configured partitions, replicas, and retention.
+- An event source needs the `quarantine` storage module and a topic other than the jobs topic. It
+  delivers to the source binding `bindingId`, which defaults to `name`, of `scope`. It consumes
+  nothing until that binding is registered and active. With `topology` the Host creates or verifies
+  the topic; without it the topic must exist.
+- Delivery is at least once. PostgreSQL remains the transition and claim authority. Offsets advance
+  only after a durable ingress or quarantine receipt.
+- Readiness turns not ready when a consumer cannot join its group or an event source keeps failing.
+- To change the queue backend of a database with pending jobs: drain, stop every Host, change the
+  setting, and start. All Hosts of one database use the same backend and topic. Roll back the same
+  way. No test yet proves that a switch without draining keeps the pending jobs.
+
+### Vault and OpenBao
+
+The `secrets` section needs the `vault` feature in a Rust Host. The `service` native profile and
+`flektor-server` include it.
+
+### Object storage
+
+`objectStorage` keeps blobs, artifacts, and catalog payloads in S3-compatible storage. It requires
+`durability.modules` to include `artifacts`.
+
+```ts
+const app = await Flektor.create({
+  scope,
+  durability: {
+    backend: 'postgres',
+    connection: secretRef('env:DATABASE_URL'),
+    modules: ['artifacts'],
+  },
+  objectStorage: {
+    backend: 's3',
+    endpoint: 'https://s3.us-east-1.amazonaws.com',
+    region: 'us-east-1',
+    bucket: 'flektor-payments',
+    addressing: 'virtualHosted',
+    serverSideEncryption: 'aws:kms',
+    kmsKeyId: 'alias/flektor',
+  },
+});
+```
+
+| Field | Meaning |
+| --- | --- |
+| `accessKey`, `secretKey`, `sessionToken` | Secret references. `sessionToken` belongs to a temporary access key |
+| `stsEndpoint` | Token service of the workload identity. Default: the regional AWS STS endpoint |
+| `prefix` | Prefix of every object key. Default: `flektor/v1` |
+| `addressing` | `path` (default) or `virtualHosted` |
+| `serverSideEncryption`, `kmsKeyId` | `AES256` or `aws:kms`. A key identifier requires `aws:kms` |
+| `components` | `blobs`, `artifacts`, and `catalogs`. Default: all |
+| `timeoutMs`, `maxRetries`, `partSizeBytes`, `maxBlobBytes` | The limits of [S3 object storage](../../hosting/s3.md) |
+
+Without `accessKey` and `secretKey` the Host uses the identity of its workload: the web identity
+token of IAM roles for service accounts (`AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE`), or the
+credential agent of EKS Pod Identity and ECS (`AWS_CONTAINER_CREDENTIALS_FULL_URI`). Temporary
+credentials are renewed five minutes before they expire.
+
+The Host does not start when the bucket cannot be listed, or when the database holds references of a
+component that the options no longer select. The identity needs `s3:ListBucket` on the bucket, and
+object, multipart upload, and, with SSE-KMS, key permissions.
+
+`app.artifacts` in TypeScript and `session.artifacts()` in Rust write, read, pin, and release
+artifacts of the application scope. A write session lives in the Host that started it. Artifact
+formats are `parquet`, `arrow_ipc`, and `snapshot_json`.
+
+Snapshot storage and the S3 archive are not connected: no Host operation writes snapshots yet, and
+the archive needs the business audit and the `retention` module.
+
+### Redis coordination
+
+The `coordination` section keeps data that several Hosts share in Redis 7.0 or later. PostgreSQL
+stays the authority for executions, the journal, flow-control release obligations, and
+circuit-breaker decisions. In TypeScript it needs the `service` runtime profile. In Rust it needs
+the `redis` feature of `flektor-sdk`.
+
+```ts
+const app = await Flektor.create({
+  scope,
+  runtime: { profile: 'service' },
+  durability: { backend: 'postgres', connection: { type: 'secret_ref', ref: 'env:DATABASE_URL' } },
+  coordination: {
+    backend: 'redis',
+    endpoint: 'rediss://redis-payments:6379/0',
+    username: 'flektor',
+    password: { type: 'secret_ref', ref: 'env:REDIS_PASSWORD' },
+    namespace: 'payments',
+  },
+});
+```
+
+`namespace` is required and separates the keys of deployments that share a server. `components`
+selects `flowControl`, `cache`, `circuitBreaker`, and `workflowCircuitBreaker`, and defaults to all
+of them. `poolSize` (1 to 256, default 16), `connectTimeoutMs` (up to 60000, default 3000), and
+`commandTimeoutMs` (up to 30000, default 2000) bound the client.
+
+`redis://` is accepted only for a loopback endpoint. An explicit `durable-production`
+`hostProfile` also requires `rediss://` and a password reference. TLS uses public root
+certificates, so a server with a private certificate authority cannot be used. Authentication is by
+password, not IAM.
+
+- **Standalone only.** Redis Cluster is not supported.
+- **Failover.** Replication is asynchronous, so a failover can lose recent admissions, cache
+  entries, or breaker counters. A lost admission can let a policy exceed its limit until the lease
+  expires, a lost cache entry runs the node again, and a lost counter delays a breaker from opening.
+- **Outage.** Admission fails closed with a retryable error, a cache outage follows the node cache
+  policy, and no other store takes over.
+- **Changing the flow-control store.** Stop admitting work, drain the executions that hold quota,
+  stop every Host of the database, and start them all with the same setting. A Host of a schema with
+  the `cluster` module refuses to start while a live member uses a different store. Rollback follows
+  the same steps.
+
+### Caller identity
+
+A Host that an SDK starts, and that serves callers over the network, verifies the tokens of an OIDC
+provider with the `identity` section. It takes the `issuer`, `jwksUrl`, and optional `caFile` of the
+[server profile](#server-profile), and `callers` with their scope grants:
+
+```ts
+const app = await Flektor.create({
+  scope,
+  listener: { httpBind: '0.0.0.0:8443', grpcBind: '0.0.0.0:8444', allowNonLoopback: true },
+  identity: {
+    issuer: 'https://issuer.example',
+    jwksUrl: 'https://issuer.example/jwks.json',
+    callers: [
+      {
+        subject: 'orders-service',
+        grants: [{ organization: 'acme', role: 'workflow_user' }],
+      },
+    ],
+  },
+});
+```
+
+Rust enables the `identity-oidc` feature of `flektor-sdk` and sets the same section in
+`HostOptions`. A token needs the audience `flektor.control.v1`. The Host reads the keys before it
+listens and does not start without them. A caller that `callers` or
+`security.credentials[].identity` does not name is refused. The token of the Host itself keeps
+working for the application and its workers, and is not added to requests of other callers. The
+section cannot be combined with a verifier that a Rust application provides. In TypeScript the section
+selects the `service` runtime profile. The listeners serve plaintext, so terminate TLS in front of them.
+
 ## Managed TypeScript runtime profiles
 
 The default `runtime` profile provides Graph and Code, component hosting, PostgreSQL, and the local
 secret adapters. The opt-in `service` profile also compiles the HTTP, Redis Cache, Data Validation,
-and Decision Table providers in-process, enables decimal expressions, and includes OTLP. Providers
+and Decision Table providers in-process, enables decimal expressions, includes OTLP, and serves
+Redis coordination. Providers
 use the existing connector profile and egress options. Choose a profile with `runtime.profile` in
 the component project or `bootstrap.profile` at managed creation. If both are supplied, they must
 match. Prepare an offline cache with `flektor runtime prepare --profile service`. Redis uses a

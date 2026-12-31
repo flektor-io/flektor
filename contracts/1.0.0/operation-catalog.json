@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "version": "1.0.0",
   "contractVersion": "1.0.0",
-  "digest": "sha256:c99b4f595e2194e6c3874ecc18745ddfd2fa8e9056a13fcc2ef8077c9a2efe77",
-  "examplesDigest": "sha256:87d6293b28f329573ecd6b52dbbe42d9615d7ad2fa7b8bdd1ec73e4bd1aea1c6",
+  "digest": "sha256:f9006d70a2e656a985e26e728cdae95b847e3d81ede5f85e1580b61cd126fc3e",
+  "examplesDigest": "sha256:519e64214ebc919b626937e86938a69ec1dac3530e6afc85cd421c713591a6ae",
   "operations": [
     {
       "name": "FLEKTOR.ASSET:DECISION_TABLE",
@@ -6016,6 +6016,78 @@
             "operation": "core.lock",
             "input": {
               "key": "example"
+            }
+          }
+        }
+      ],
+      "since": "1.0.0"
+    },
+    {
+      "name": "core.log",
+      "area": "core",
+      "summary": "Log",
+      "description": "Writes a record to the log sink. It has no effect on the workflow result.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "type": "object"
+          },
+          "level": {
+            "type": "string"
+          },
+          "message": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "type": "object"
+          },
+          "level": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "limits": {
+        "effectBytes": 16777216,
+        "inputBytes": 4194304,
+        "outputBytes": 16777216,
+        "stateBytes": 4194304
+      },
+      "capabilities": [
+        "observability"
+      ],
+      "effect": {
+        "class": "pure"
+      },
+      "effectVariants": {},
+      "errors": [
+        "INVALID_INPUT",
+        "OPERATOR_UNAVAILABLE",
+        "NODE_FAILED",
+        "NODE_TIMEOUT"
+      ],
+      "examples": [
+        {
+          "id": "basic",
+          "node": {
+            "id": "example-core-log",
+            "operation": "core.log",
+            "input": {
+              "message": "example"
             }
           }
         }

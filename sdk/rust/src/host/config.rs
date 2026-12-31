@@ -30,8 +30,9 @@ use crate::host::capacity::{
 use crate::host::internal::HostServerOptions;
 use crate::host::{
     CapacityFindingSeverity, HostAdapterSections, HostBusinessAuditOptions,
-    HostCoordinationOptions, HostEventSourceOptions, HostHttpIngressOptions, HostJobQueueOptions,
-    HostObjectStorageOptions, HostProfileSelection, HostSecretsOptions, HostVisibilityOptions,
+    HostCoordinationOptions, HostEventSourceOptions, HostHttpIngressOptions, HostIdentityOptions,
+    HostJobQueueOptions, HostObjectStorageOptions, HostProfileSelection, HostSecretsOptions,
+    HostVisibilityOptions,
 };
 use crate::plugins::api::ConnectorProfile;
 use crate::runtime::{RemoteAuxiliaryPort, RuntimeConfig, WorkflowRegistryLimits};
@@ -571,6 +572,8 @@ host_storage_modules! {
     HumanTasks => "human-tasks",
     /// Quarantined ingress payloads.
     Quarantine => "quarantine",
+    /// Append-only business audit events.
+    Audit => "audit",
 }
 
 impl HostStorageModule {
@@ -592,6 +595,8 @@ impl HostStorageModule {
                 | Self::Locks
                 | Self::HumanTasks
                 | Self::Visibility
+                | Self::Audit
+                | Self::Artifacts
         )
     }
 }
@@ -1112,6 +1117,7 @@ pub struct HostConfigEnvelope {
     http_ingress: Option<HostHttpIngressOptions>,
     business_audit: Option<HostBusinessAuditOptions>,
     visibility: Option<HostVisibilityOptions>,
+    identity: Option<HostIdentityOptions>,
     runtime: Option<RuntimeConfig>,
     workflow_call_poll_interval_ms: Option<u64>,
     worker: Option<HostWorkerOptions>,
@@ -1326,6 +1332,7 @@ impl HostConfigEnvelope {
             http_ingress: options.storage.adapter_sections.http_ingress.clone(),
             business_audit: options.storage.adapter_sections.business_audit.clone(),
             visibility: options.storage.adapter_sections.visibility.clone(),
+            identity: options.storage.adapter_sections.identity.clone(),
             runtime: Some(options.storage.runtime.clone()),
             workflow_call_poll_interval_ms: options.limits.workflow_call_poll_interval_ms,
             worker: Some(options.storage.worker.clone()),
@@ -1366,6 +1373,7 @@ impl HostConfigEnvelope {
             http_ingress: self.http_ingress.take(),
             business_audit: self.business_audit.take(),
             visibility: self.visibility.take(),
+            identity: self.identity.take(),
         }
     }
 
@@ -1939,6 +1947,33 @@ impl FmtDebug for NormalizedHostConfig {
 pub struct HostConfigNormalizer;
 
 impl HostConfigNormalizer {
+    /// An identity section needs callers, and no subject can have grants in two places.
+    fn validate_identity(
+        identity: &HostIdentityOptions,
+        security: &SecurityOptions,
+    ) -> Result<(), HostConfigError> {
+        let invalid = || HostConfigError::invalid("hostConfig.identity");
+        identity.validate().map_err(|_| invalid())?;
+        let mut mapped = security
+            .credentials
+            .iter()
+            .filter_map(|credential| credential.identity.as_ref())
+            .peekable();
+        if identity.callers.is_empty() && mapped.peek().is_none() {
+            return Err(invalid());
+        }
+        if mapped.any(|credential| {
+            credential.issuer == identity.issuer
+                && identity
+                    .callers
+                    .iter()
+                    .any(|caller| caller.subject == credential.subject)
+        }) {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+
     /// Normalizes Host settings while preserving package-scoped connector provider settings.
     pub fn normalize(
         mut envelope: HostConfigEnvelope,
@@ -2029,6 +2064,9 @@ impl HostConfigNormalizer {
             .flatten();
         let host_profile = envelope.host_profile;
         let security = envelope.security.unwrap_or_default();
+        if let Some(identity) = &sections.identity {
+            Self::validate_identity(identity, &security)?;
+        }
         let tenant_quota_defaults = envelope.tenant_quotas.clone();
         let engine_membership_adapter_configured =
             envelope.adapters.contains_key("engineMembership");

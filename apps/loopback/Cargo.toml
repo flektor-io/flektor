@@ -17,18 +17,25 @@ secret-env = ["flektor-host/secret-env"]
 secret-file = ["flektor-host/secret-file"]
 graph = ["flektor-sdk/authoring", "components"]
 graph-code = ["flektor-sdk/code", "components"]
-runtime = ["flektor-sdk/runtime", "graph-code", "flektor-sdk/plugins", "flektor-sdk/postgres", "secret-env", "secret-file", "flektor-sdk/secret-env", "flektor-sdk/secret-file"]
+runtime = ["flektor-sdk/runtime", "graph-code", "flektor-sdk/plugins", "flektor-sdk/postgres", "flektor-sdk/s3", "secret-env", "secret-file", "flektor-sdk/secret-env", "flektor-sdk/secret-file"]
 service = [
     "runtime",
+    "flektor-sdk/audit",
     "alloc-jemalloc",
     "flektor-sdk/decimal",
+    "flektor-sdk/identity-oidc",
+    "flektor-sdk/server",
+    "flektor-sdk/redis",
     "dep:flektor-data-validation",
     "dep:flektor-decision-table",
     "dep:flektor-provider-cache",
     "flektor-provider-cache/cache-redis",
     "dep:flektor-provider-http",
     "telemetry-otlp",
+    "flektor-sdk/vault",
 ]
+# Links librdkafka, OpenSSL, and SASL, so the published artifacts leave it out.
+kafka = ["runtime", "flektor-sdk/kafka"]
 telemetry-otlp = ["dep:flektor-infrastructure-telemetry", "flektor-infrastructure-telemetry/telemetry-otlp", "flektor-sdk/metrics"]
 test-session = ["flektor-sdk/testing"]
 testing = ["runtime", "test-session"]

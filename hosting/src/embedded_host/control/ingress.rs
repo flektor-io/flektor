@@ -95,6 +95,53 @@ impl EmbeddedControlHost {
         })
     }
 
+    pub(super) async fn dispatch_register_source_binding(
+        &self,
+        context: ControlRequestContext,
+        request: pb::RegisterSourceBindingRequest,
+    ) -> Result<pb::RegisterSourceBindingResponse, ControlError> {
+        let scope = control_scope(request.scope)?;
+        self.authorize_control_scope(
+            &context,
+            &scope,
+            AuthorizationPermission::WorkflowStart,
+            "register_source_binding",
+        )
+        .await?;
+        let binding: SourceBinding = serde_json::from_slice(&request.binding_json)
+            .map_err(|_| ControlError::invalid("binding_json must contain a source binding"))?;
+        let entity_outside_scope = matches!(
+            &binding.target,
+            SourceBindingTarget::EntityCommand {
+                organization_id,
+                project_id,
+                environment,
+                ..
+            } if *organization_id != scope.organization
+                || *project_id != scope.namespace
+                || *environment != scope.environment
+        );
+        let binding_outside_scope = binding.scope.organization_id != scope.organization
+            || binding.scope.project_id != scope.namespace
+            || binding.scope.environment != scope.environment;
+        if binding_outside_scope || entity_outside_scope {
+            return Err(ControlError::invalid(
+                "the source binding must stay in the request scope",
+            ));
+        }
+        let registered = self
+            .runtime
+            .read()
+            .await
+            .register_source_binding(binding)
+            .await
+            .map_err(core_error)?;
+        Ok(pb::RegisterSourceBindingResponse {
+            binding_id: registered.binding_id,
+            revision: registered.revision,
+        })
+    }
+
     pub(super) async fn dispatch_publish_event(
         &self,
         context: ControlRequestContext,

@@ -368,3 +368,44 @@ function invocation(
     secretHandles: overrides.secretHandles ?? [],
   };
 }
+
+test('applies the log level and the redaction of the workflow to operator records', async () => {
+  const records: LogRecord[] = [];
+  const operator = definition({
+    run: async (_input, operationContext) => {
+      await operationContext.logger.debug('ignored');
+      await operationContext.logger.warn('charged', {
+        CardNumber: '4111',
+        items: [{ password: 'x', sku: 'a' }],
+        customer: { ssn: '123', name: 'Ana' },
+      });
+      return { ok: true };
+    },
+  });
+  const runtime = createHostOperatorRuntime([operator], undefined, {
+    emit: (_context, record) => {
+      records.push(record);
+    },
+  });
+
+  await runtime?.provider.invoke(
+    { requestId: 'r', attempt: 1, signal: new AbortController().signal },
+    {
+      ...invocation(),
+      secretHandles: [],
+      logPolicy: {
+        minimumLevel: 'INFO',
+        redactedFields: ['cardnumber', 'password'],
+        redactedPaths: ['customer.ssn'],
+      },
+    },
+  );
+
+  expect(records.map((record) => record.fields)).toEqual([
+    {
+      CardNumber: '••••',
+      items: [{ password: '••••', sku: 'a' }],
+      customer: { ssn: '••••', name: 'Ana' },
+    },
+  ]);
+});

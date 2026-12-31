@@ -359,6 +359,7 @@ pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::enti
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::for_each_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::human_task_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::lock_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
+pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::log_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::match_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::object_schema(bool) -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::patch_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
@@ -562,6 +563,20 @@ impl core::marker::Unpin for flektor_core::operators::EntityCall
 impl core::marker::UnsafeUnpin for flektor_core::operators::EntityCall
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::operators::EntityCall
 impl core::panic::unwind_safe::UnwindSafe for flektor_core::operators::EntityCall
+pub struct flektor_core::application::operators::Log
+impl flektor_core::operators::Log
+pub fn flektor_core::operators::Log::new(core::option::Option<flektor_contracts::domain::utils::json_map::JsonMap>) -> Self
+impl flektor_contracts::ports::node::NodeOperator for flektor_core::operators::Log
+pub fn flektor_core::operators::Log::run<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, flektor_contracts::domain::node::input::ResolvedInput, &'life2 flektor_contracts::ports::node::NodeRuntime) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::node::outcome::RunOutcome, flektor_contracts::ports::node::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_core::operators::Log::spec(&self) -> &flektor_contracts::domain::node::definition::NodeDefinition
+pub fn flektor_core::operators::Log::validate(&self) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl core::marker::Freeze for flektor_core::operators::Log
+impl core::marker::Send for flektor_core::operators::Log
+impl core::marker::Sync for flektor_core::operators::Log
+impl core::marker::Unpin for flektor_core::operators::Log
+impl core::marker::UnsafeUnpin for flektor_core::operators::Log
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::operators::Log
+impl core::panic::unwind_safe::UnwindSafe for flektor_core::operators::Log
 pub struct flektor_core::application::operators::Mapping
 impl flektor_core::operators::Mapping
 pub fn flektor_core::operators::Mapping::new(core::option::Option<flektor_contracts::domain::utils::json_map::JsonMap>) -> Self
@@ -620,6 +635,7 @@ pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::enti
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::for_each_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::human_task_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::lock_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
+pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::log_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::match_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::object_schema(bool) -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::patch_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
@@ -7245,6 +7261,7 @@ pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::enti
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::for_each_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::human_task_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::lock_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
+pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::log_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::match_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::object_schema(bool) -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::patch_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
@@ -7448,6 +7465,20 @@ impl core::marker::Unpin for flektor_core::operators::EntityCall
 impl core::marker::UnsafeUnpin for flektor_core::operators::EntityCall
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::operators::EntityCall
 impl core::panic::unwind_safe::UnwindSafe for flektor_core::operators::EntityCall
+pub struct flektor_core::operators::Log
+impl flektor_core::operators::Log
+pub fn flektor_core::operators::Log::new(core::option::Option<flektor_contracts::domain::utils::json_map::JsonMap>) -> Self
+impl flektor_contracts::ports::node::NodeOperator for flektor_core::operators::Log
+pub fn flektor_core::operators::Log::run<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, flektor_contracts::domain::node::input::ResolvedInput, &'life2 flektor_contracts::ports::node::NodeRuntime) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::node::outcome::RunOutcome, flektor_contracts::ports::node::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_core::operators::Log::spec(&self) -> &flektor_contracts::domain::node::definition::NodeDefinition
+pub fn flektor_core::operators::Log::validate(&self) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl core::marker::Freeze for flektor_core::operators::Log
+impl core::marker::Send for flektor_core::operators::Log
+impl core::marker::Sync for flektor_core::operators::Log
+impl core::marker::Unpin for flektor_core::operators::Log
+impl core::marker::UnsafeUnpin for flektor_core::operators::Log
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::operators::Log
+impl core::panic::unwind_safe::UnwindSafe for flektor_core::operators::Log
 pub struct flektor_core::operators::Mapping
 impl flektor_core::operators::Mapping
 pub fn flektor_core::operators::Mapping::new(core::option::Option<flektor_contracts::domain::utils::json_map::JsonMap>) -> Self
@@ -7506,6 +7537,7 @@ pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::enti
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::for_each_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::human_task_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::lock_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
+pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::log_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::match_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::object_schema(bool) -> flektor_contracts::domain::utils::json_map::JsonMap
 pub fn flektor_core::application::operators::schema::OperatorSchemaBuilder::patch_schema() -> flektor_contracts::domain::utils::json_map::JsonMap
