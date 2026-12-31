@@ -13,6 +13,17 @@ fixes increment the patch version, and incompatible changes may increment the mi
 The Plugin SDK may be versioned independently. The contract bundle uses its own `contractVersion`
 because wire and persisted contracts have separate gates.
 
+### Exception for 0.1.3
+
+The owner decided on 2026-12-31 that the capabilities of the [adapter RFCs](../rfc/README.md) ship in
+0.1.3, a patch release. This exception applies to 0.1.3 only, and it overrides two rules of this
+page: compatible additions increment the minor version, and a patch release breaks nothing.
+
+0.1.3 changes some public Rust types in ways that can stop dependent code from compiling. A Cargo
+requirement such as `0.1` or an npm range such as `^0.1.1` takes 0.1.3 automatically, so the
+[0.1.3 release notes](../releasing/notes/0.1.3.md) list each break and how to adapt. The other rules
+of this page still apply.
+
 The implementation-facing contract map is in [feature 24](../features/24-versioning-compatibility-and-contracts.md).
 
 ## Compatibility promise

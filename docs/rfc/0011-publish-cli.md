@@ -1,7 +1,7 @@
 # RFC 0011: Publish the CLI on crates.io and npm
 
 - **Status:** Draft
-- **Target:** 0.2.0
+- **Target:** 0.1.3
 - **Depends on:** None. Parity of `flektor-server` configuration belongs to
   [RFC 0001](0001-adapter-exposure-model.md).
 
