@@ -546,6 +546,10 @@
   "publicSurface": {
     "rustFeatures": [
       {
+        "name": "audit",
+        "ring": "core"
+      },
+      {
         "name": "authoring",
         "ring": "core"
       },
