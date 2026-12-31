@@ -1,0 +1,1814 @@
+{
+  "schemaVersion": 1,
+  "candidate": "0.1.1",
+  "revision": "469c2c9ce1141c30ee5b1564190cb9f9125a4fa3",
+  "artifacts": [
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-darwin-arm64",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:d4cdc00e2c35e7cc97d3f3f8936939e3d6e587cd5e8f6271b116e40a32a1c06d",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"SDK package and bridge smoke (aarch64-apple-darwin)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-linux-arm64-gnu",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:d2fb4738d518a403a1316bb28ca18349737af44c43b303728496391bc02d0a8a",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"SDK package and bridge smoke (aarch64-unknown-linux-gnu)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-linux-arm64-musl",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:b1e6945c5dcb0307f3d9e70ee9933274bc4255365b9877290df77e0a3b31c65b",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"SDK package and bridge smoke (aarch64-unknown-linux-musl)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-win32-x64-msvc",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:95d8069fa00e1cfc72944f5e2021444354bb6c45454aaac4bc25eace856b7829",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"SDK package and bridge smoke (x86_64-pc-windows-msvc)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-linux-x64-gnu",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:e5f50647c90fc722f200ce7fcc18caa25288fdbc978edbbb7e0738d50b018067",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"SDK package and bridge smoke (x86_64-unknown-linux-gnu)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-linux-x64-musl",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:9ee6a0667e4f201260f1c72e01e40821215c70c09c6536813f9c4195c432b842",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"SDK package and bridge smoke (x86_64-unknown-linux-musl)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/sdk",
+      "target": null,
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:7e1e44cd039193b3e28c553543b5648abcc6fa3e946026ab9ecd5a273c166dda",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52816015955, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "2026-12-30, macOS arm64: npm install in an empty project, then workflows with the connectors selected by name"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-contracts",
+      "target": null,
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:c86e43c3e3f710cdc6abcaab4b91fb6a23755085b0d606af0b529e0b53e67edb",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-30, macOS arm64: new Cargo project with flektor-sdk 0.1.1 from crates.io, then a workflow with the Reconcile package"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-plugin-sdk",
+      "target": null,
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:666aabfb8d00845e1cac191c3139ec0fe94f38422fad62ae5881fa05f43d8c7f",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-30, macOS arm64: new Cargo project with flektor-sdk 0.1.1 from crates.io, then a workflow with the Reconcile package"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-core",
+      "target": null,
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:0435d8f58891cf8379a28e1a801f5c5a158cdb75fb832400eabde8db8ed31560",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-30, macOS arm64: new Cargo project with flektor-sdk 0.1.1 from crates.io, then a workflow with the Reconcile package"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-runtime",
+      "target": null,
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:bb9d1b790f44a8fa26647e6d8185b2b508060488836fa1a4b62ce883cdd585de",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-30, macOS arm64: new Cargo project with flektor-sdk 0.1.1 from crates.io, then a workflow with the Reconcile package"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-host",
+      "target": null,
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:773e8426645ad8dcc558e0690f04de14f4bbeae21207d167a5c0a006d1225aa2",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-30, macOS arm64: new Cargo project with flektor-sdk 0.1.1 from crates.io, then a workflow with the Reconcile package"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-sdk",
+      "target": null,
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:c66c398c9b9b9bcad26b1ca311f76ce216a8885b057793c8e6bf2f616aad62d6",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-30, macOS arm64: new Cargo project with flektor-sdk 0.1.1 from crates.io, then a workflow with the Reconcile package"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:2b10a78dd82b5ed449bf1d17c9b85e2c150de139157164f5b6c7983ec3cd1ebf",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1",
+      "consumerCheck": "2026-12-30, macOS arm64: downloaded release archive, then components prepare against the public registry"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:3d38f9461b93232e66aecca3d82152e28ca4181dde18eda4db2b4387c98b744b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:e8e555d1b38f5903441b4440ae4a5eafa2ee34fb4f3e92f354edd73d25a0661f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:de7ce469112720cec26d3d7979084e8eebfb18cbea2c036072ad35878081abb4",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:d6a32b02bbe211698ecfd2c7a0008d913d6e7811776c19d36678b3f2d85abe67",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:6fda76f3e21e087a8a52528e2946f95dee59f45da94dc760034b07a17fa4cb51",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:d3420ec3c8f87066854b7b5586b9f9e7802155baba8093e3f79dc70481853d21",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:dacf6d57ed34e2bd27665d7952a3b32198deef1e921d1317b6136377a8276c68",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:f68369a28948c6c266dba044d6f120becc9486df1d2e5bf0b5c0590a8467b190",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:340b16a3145272c5554db66f57de0ecd53c0ba9b106203c7965b263c49adfc86",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:620ac1347690412f0ab42137b05a4429e44be4872e913c237a55ff8399515b7f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:081f9dd05f8ad283fc06c409401cc85bf6e2b27752c8a4dc89f3fef4a7c90f9c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:8a0df6933b6c504e7b4bae72fc7c940bc9e57e3fd72383703abab1addb62ba66",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:55f0676c18deb0485e4823a353a44e92cfd72a40b7d90f9d4a2ad09546da22e8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:4e9553bff7467aa4781ea28298cc3ff5d65b5a05d445e89eac45e1259af97c3a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:9d01af51dde50921eb9c42b3b8d46cbd51fd859474c096351c51a10d9f530485",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:bdbea31d17fad82ea77cb8e71e4daf0f3db3d129f7bef9afd8f71ff67d62942b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:d6cc54377fb29e7eb05471315200407142d28f837cdc168fc9273b863de0ffc1",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:853ea6e1a61d60886390c002294a92a517e8b7187d9ea4f51764abfa3f6d20db",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:4bd3232af7c7a96a4ea383536355a27f14052d4a729178bf2fee0b125b428c7a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:078fc8a844e8b1a48610d7baee3d61ce1e6b5b4b5c4c50c58782252f292c8fba",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:90208fdb8bc52c13357af0f6bb8a757faa154de0dc0dee6d27587a4f25ba0f3b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:d08e51df92e20b6adcafffdd7e7e97ad38dd6fb77f3e3b561c7429d0adfe006f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:7f9e340573466de3a7f3cf94b96a98693f294331b015f65e80300c6be7d7d05d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:56932391e1709bc723117aac0faa7c63d6ddeaf2c90ab7ef3db3cfa4c4629f55",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:773c0307fd71af196180d9b8a38c852189127623da3e9a919130c08e23175162",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:b93c32b1d104c4b937e55bedbb6c43cedbb5f00cc680fb3fbfb224ec02f8aeb0",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:846d415adc8792b931acbcc5b9a86db77aa13194e116c379bc1747365c799581",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:92ba310b236083683b7de6fe4b5bb02eb3c264963ae35467dd212836edad3f0c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:c9e5ab6a9a2f767f11e2bf5d8d071113b986d1fbadb58a183a5383bf91887eb4",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:f40e84a06fb8601e2eaaeb89218f97f04fb2aceaab8a9baa9dc433ddb5c309f5",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:6f2cf9967d234b362bf96bbfc2cad9bcf7fb5544dc8b2ef391e503caf956a679",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:6178fbd3d09b4e2ada7ed78ec70a2f6b9c6dead2ff9a50eb71b68da7596d5630",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:2e96cecaa44df14060c924987ca201db08c12245e5cd01b5e92d594dd696e110",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:b9e2d20c0d0679d3dce9309ef21a7dca244d9e9bbf61c18b729e840127fe984b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:be3594309bcce86fb0164fa3483020c5094f95d31f27747c5df4c9389ca06558",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:69660a48a3f31db5867ebfe640d0811de7f1ea0ed418c9f14410bdba17005ca7",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:c4fd51efdef5ec55f49b3ebd72900b80dbcd2741996458adf94f368c0ae15904",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:a0f6f43626081b045ce6712a7d8dd2031005fa862eb90b9c3d1e6668f6d702ee",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:b1c864afafc0a104e5d1a4ebcaa28ebf43b5b76bd8a802adff4e93d786727863",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:383e15596ffe797ae4bae304b77dd5d083f1007c9b1c06a514535d47fd9840ac",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:36b398135f933220a3649645740e88cd9d4ae24ceec83b7b4d2637823fbee2ff",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:6b37dde5a6e75710723bf0411b2a03c600b1dd663acef38b03f5fb4a98d77d23",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:c3aac518894dbd826ae71efad862e95071896d4164550c59cab18ef1aca39fa5",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:2e50bbdca319e161507d8cb0da62d6d3b0a7173074e970d235748251a567fac8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:87601eca56f3bc44b5cb0863eefd1023333bea02bc0fd528934c115b1c5b4bd8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:c9dfe0871b34c1ae7562404be31ddc069ec3db2fc3226a626f4eea7ecb332f6c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:e89a4dbdebffe41354aac63ae38b34116fa100ff034fad1ab1402b6205da7f40",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:dbbbc072f659c910579d763300b5bc3b16108e7c761a52a76c9a478cdf4b9182",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:015c21ba09f408c388c05d1ec5a7f0d8302944700917e5d3012cf31920cbab04",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:8ec45e9436bb6d5a0bc92437851a7c0d9c943db160c9c0770decb0ef19f046ef",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:786ff98092b098bacb09a980894faab8ff2384327ce20d6a295f9d46eae3adfe",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:74ce328ea379bdd374d172809374058415b82be4d0e69831230b7c03147d1acb",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:efd77a5540f9bf4f408cc1baaae2bab3d0a4954c669fba4fe63cc0d26b446fed",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:bde384d9b91815ced63cd3735d2ea01dfd9f0e0b74c6b87f48a568073b52c139",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:4b06904c74f2676ccb69713be19490566872e231998fb8db861fe1d47221fa17",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:183ee92d9b58e622173b159d9df5bc2bf5cfb2a4eb33e76684156e6702d060f2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:d00fc7db2a1c2d2b3b1795ad86e2b5699227abadb096056c9fc5218cfe267676",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:d05a31bf7b1c4c514848651907cae156286b17c08c9a4e5f8bef6dd7b84d98c2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:4f5bc3cedf519faf9e6f24b6825bad8da62d286bbd84bf2786b250bb9027f3cd",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:02aadb7aca4f1ca5ab762136f8576b8bba3ec7ca5654ad3610642b2fa652e2a2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:d04a43e65a66aaef26eb5833af70b59345b99a479bb8f37b06e1be0e54f884ac",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:1b42bb3b2f17e3b72606f4d595551b840c8878a210e3e922cc2dabd358323d0a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:a4ac3504624edbdb4c9f1825d9ce673e97cb19b8c7c12e8600b6f40b3e534a86",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:036d44d352d0dd0d86db5008e5b9d92fb239e06f9a50f41a809af2eed8d179a4",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:57bc9f2475ebbe3e516cbdaff25f0c218bcf9d793b5c1556ed97f735dfcc2f23",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:91b5fe0b32ecb6dd6268bca94a62fd75cc91357aec9fb0c0859f15500aa1d953",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:0b88ce8fda213a8d0d1fa130b2f1269acffaf86baf7ef3e8113d0eafc491276f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:f62a05e82cf21e0311a4df674528d729eceb125421b94724a1bbd673b4e5a80b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:d4cc12bf68196006c9206fed4aef1e13f50f82ea77577e3e194c4c0fae334261",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:b83926d56d0b549d07afff81fbafe69325f4b184d35d8f6c11bafd82f447e559",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:206b185e8e8cd87169467571bc4e9e03ed454c125b440be351111f11aca55bb3",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:1241ced390dcd60e3fd8acd522fb1d14c9dea8e984b0003c9e8711067e0ad3aa",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:e5d414a5ef984d71eeadd42b29d4fdf6342f1fe998afed86f1a29ce9947c1d53",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:0448264e5d1bca210cd585cbda37cc2158d9224cfa8d12ed822401c033edbeff",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:ee9a94ff93f72c894432345644f4aa84fdf2a8435bbd15dd3440ec1dc391f85a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:4c4327e7685f0bc08c529547db4a521151aca6512cf4e8ba2b46c6a6c1c8cacc",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:22d2a830b30216bf2a6c8063ad7d5b2dfbe90b4766df5fba9f1fbc15a3209b21",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:df45b6efa4ce605afe1f9bce80cd165bd5d157d2e47f7fb6b2fefb29dd013bc0",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:1611af26180c89faf5ea913df4a1660a414093259f9f9a57f0572754ab5afee9",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:75fa64ff64296c0d58c7956f643a70446078812e3e5a4504fa6b3a73c453e4bc",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:2c80724a97b6fa446a1bb0e655c407cf87852f0ce8eec09c45bbf11acbaa81d3",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:0246837474709895759cd2f04133057a85763698c0c938e16d96038c073f2679",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1",
+      "consumerCheck": "2026-12-30, macOS arm64: package prepared by flektorctl from the public registry, then a workflow in the TypeScript SDK"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:489f9ed1cbf981f0d798527421c0283632be60716037a026420120c9fbe45000",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:835c729b624dd3fafd5739c5fe7b2de83f17e4f03a0d089830effae7755890a0",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:5908c48658efc1e92c2b709847959521989c559b82b7d29c5fecb2dfda350a03",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:f088778030a34afaa318b00a4326a5cd0f2d69cd4020dc1074ee93dd4da9a4c2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:3e8aa8e2bb2dc4a1406240292a30464936b99cfeac5364dbfe7596b8e78582e5",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:f4bd15fbd5d956bb7e4c24f07866d52f1eb5860179d13e67044f0f61889514ed",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:37900b20c7131ddb886fb9762f95bbb6df7d408f8fec06b9c791f44defd3627e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:76fa9b25453d565ef61b6d597920f2f1c78174af2f2947e13006ba0d8fb5b574",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:bcc2dd765d65dc5111a74a75ad827f5cf85f51125bf14d76ba1c723f7eb6fa70",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:3b0dfd335c9aa79abb3dacd1fdcc03f89b0cc096bfca896630168301c3b3eb03",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:72c63ec916cb54a4f32658aaf01191c00a13b2e534906a275798bba61db21717",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:f4872745aa7efb1b35934f1afc6cc14089c8a222322878c8c097c8aa6b98f5be",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:f4016cda893585d4aa1487757a1a9fdaf479cb52fb08c23cb200e8600b03f07a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:2d5a7c26ebf691ee740a4b746657a291c6c75623ee938aecd59a8ec96ca867ec",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:a4b16314b3d40d3439423954ece50e829bcbacee95a78510f16c933315b9e074",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:7f8017fc3cd0c7da96107824c9e589bd97e4b64715ca726d87f02cf6e31471bf",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:4bc8de3a91666a8dd5e813113cb4f54ac34d017ef94018b43740acddd59a0e53",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:5e5fe1221eec76968ac5c9afc77fb1b9b72a3265193f0282ef85ade149e972b9",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:3bad9d9890a556dce68134445ee3ece5b97529fb28fa4522ae742952dd929412",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:05954ab6bffbb600ced2f6e984f57a638f09ecd65125dcd408f971a02a3e8682",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:79d6609d83cab6ae9f5745f95eb6a95987aca46f2f742fc84eb029d0532603af",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:e1ba96d868306863a23054a234783b4f263fd3e0f04b66f39b2c53130a85e3a8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:336a3f388d2476fe30f310fed0c877e3e65be592788b85385d095b62c7ccfdf2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:8405bfdbd888af4febe73d35b03692f38db930ccffafcfa420dec2a4e5d8c6d3",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:6781c906353f9dec303399befcd79d2781ae1a04245aa0ad94a439353407faff",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:d3527f8f084cec8f9fd268e1e535f6ee1b3e20804625acec3514cadffd716bba",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:3e2d50b61b1b119e53ff4bc16903c91053992fc7e8052e06bb61715361ceb309",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:c55be36a8e1c347cb37c92270d107fd580d30cc79dfb7587bdd5de8a01a28363",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:a0bfac29b4426daa1fa92d53829354aa69a02f66e12f4c2eec7dec4cf96d4edf",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:58b6d4ed984095bb0b1ba8f3040ea8786259a165a4a3ef8ad88b321f87476186",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:57ca2de2895228a4a3c5fe897d7b77bc5b7a9c5b10cd342e8d0e5706bb440c81",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:b7ce760f8f21fef792b69bf8e95fcc249688091aa27c71b066a6b72182f3decd",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:e73e71ff4a2cdff489362eeb2aa4663077ceafa6498907d08ddf16db389b94a5",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:7c6c4424d6020ac649f5ea7a0b8a3810ddaacfdc1f46c324c7796b39475bba64",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:d12b2a84f3fc79d61233560ba2430f393386d977121dfce084520cecb3e97ffd",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:119d9b14b43c47bf841fa77d373bb6a323d7ed37174bb65fe73812cbd85830af",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:9661ee1e379433228485d714a6211dfe70d9a7b995ec73e379e49310fab37ea9",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:82393573517ad1dd64e65a547db17b1f03961edec12097ed7a12bc61432845bd",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:c640d6c6ea68c2a108fac2c2041ba9e8b66276caa4e72e28da2a8f8aa0fdae81",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:c3f370c61fba94a8ba611642c436dae989ea1425f7b590c791488ec7c0227a05",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:d3ebf1d3f6fae0cb10f1b7f0d9328b3754228ee7017a6a283e8635642535f3e2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:c6e50c785b22ff70c4f33fcb62a84c74301fd63c69f97ecb6b82acc062e847e2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:fcb66b00bc8498dde346160a49c7c9a18202ba2ebc22aeaf413540d75600a41a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:5b2e2ad0a7b767aabf44fa0a5a612823e07a752964003d145c4f963aa5b9557f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:1c3a5aa18226cd7e1893f6ff304e4f5f22ee314f9fb8813ce7f700b6330ef51f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:b99dbdb39a52a07e07c6d401ddf9f10667c14de3229ac5f5a55f913a9df3a822",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:1ade7997466dd774166fc70402f253307d9904db2eb64d9e411988d90f64f55e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:fc5bacf5d401b24b2e2bb5e714f3632e85e34aa77ec06542ac492118e894f757",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1",
+      "consumerCheck": "2026-12-30, macOS arm64: package prepared by flektorctl from the public registry, then a workflow in the TypeScript SDK"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:3a4c427da67d2209aafbf9296cc5c1f261c094543f08bfdbf58071fc126940ba",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:522f8760104633f63fd8a7761c3bfbb4aac427ae706bdf43fe01e95529bd51d9",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:9805a61a7046a4cb324cc3e4791de96570fd1c911a244776fd84faa56160899d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:a1dcd12b98740b1993d1235040dd37990640faea0fe175e5f2d386410abd7a9e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:9ecbddf4a44c4ded771c0b43df27f066fa611a73c3e44cdd7a6403599bdf96af",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:c541c5711d542d9d2f5032a8e82257d6dd6bb2b4ad019648eaa710fc2a500bac",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:a1ecf54746e5fddf3dce1d53199463e8dd5dac3c68a90073269f1141e88a5bcb",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:fb66ce657f804dec8d44632cea2dd213a579e23dabe589b651fa79dd8831b0d2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:f8eaeaf790ace6e261447f7ad54e0e1e4a4effb991346c5b1fff842bab357aca",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:87eac25d0b8bac811fb664ae137a0b94089c837c4d6070bd81736554d831a55d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:9815c73141bebd3eb0e8e6ada013858e4c126174cc1430c022c975d54165576c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:d15ca493cc3df1277df9747986433301179342870ea26e28dbbd15ba6ffc0463",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:2f796197f5db2f14487d9fe43bae257b9c7cdbaf665bcbc85b4f3b19d323baa1",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:e68b9f5854133120c41addbc395cefb65e86fa7bca0d66c278128175b840c233",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:7a0cf7528fb145c72c914a1cc47ec1050ff3c129f26f5910a8cb4305942ae4b8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:b05179e17d5b4000fe7ea57169d55bdf2fc7dda28f74ed90223e98fd2540cc89",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:60d8ea422b47bd39abda5ed9b8714fa1d6b6fee04255e220a5bfd9dae792519c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:8f428462917a0a8084a42f7eb78f02c026865ec6bb7b3f4cb11b3217ab3c6b6b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:7d823aeb0362d415248015abf38b4595fd8d4bcccd79cf58d0c9e7c5b29e508d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:59f5ce2d0904f8a898569752e7333df1f3a8b4959ef3cf5aa8f30b9303ccfe53",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:2164dddb0745349729d963771a9682236a696e6f5ec06bf6cf1ead0aac00261c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:ea2039afb1266fb59f12031dbd167cb19bb9f6a6bb76c10d2b997e0f861087b1",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:24c2e5ea8070051e4e7f4c204963eb2f23dd4d1458570fb918d756c78f8d4b23",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-shell",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:a22cc162f9d892dd3840e0883345404236dc7b28c9ac7d05419c623f7bbaabf7",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-shell",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:9446f59bc4b45954ef5ff9335991d9146463e969ec5305f257f832f336bd0d2e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-shell",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:f04fcb09f69244ceb74aee788f2185ff8fbf459e41910e60f4cd1549bb1a1f99",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-shell",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:e6118a2bed6f3b5285aa5efc3ea31493f0bf92c8da5706064e3fe67c7b3df85d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-shell",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:90d3fddc77c7b5fa9dbdeb2f400f284a81449f92be8a00c1ffc95d3224ac855c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-shell",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:42325240b2941873607cf750315fae110d1a3c21aa96b7b120c4b322b0f4e156",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-shell",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:23304617bdda5b7a69063dc79234ea1510a40222d8655fe2514df1ce7d332e17",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-shell",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:27887c2fb650ab4a573341dfb2a6e623b1f914693e8b2f06e1eda31fc96c0aa4",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:4f78a4f849c716f5395999bdfec868c782901802c02632bb4038d70169e8b75c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:25843066008f2fba90c16530bd4b03e35a85bc402863b184f326f12a4acf1fdb",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:4c5fe16f48ee34dc18469f2c4cebaad3930ae596e76218ee091114c47b7a0530",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:1e8e57597a1ecf0d6826a32d300e46319ba85bbf48817efdacbb312b58e272dc",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:d479201c741002795f2ff4cd4e5f20aea1765492c4bbc5a37b88f1d26cd9ba1e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:ba42a2a76ac90cba72f527d39b759adfcab989845f00c1d1118d91c90ea89b1a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:770d12c15a84002c1cff26dc42ae2d3404c7d95de8d63e228c522ec4ab81702a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:29b6e447df64d1ac79604ebe2606e5d9c4d7395d0005a30a599c2a7ebacaadee",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:aea411fbca0c7f87ebfed6f071a13a77700b702686a097f2e524e059f0a5c7c7",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:f2a0d8a1598d5cb1af3bed3ace7bee1a10690ed1e1da24cdcd0644d27a378661",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:6924ead486f4416867467a5ee0587616142ea220349303e9abb0f0a0eab2fac8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:e9683e9d24fed464fc7541360872b40d82676436612c2e08deb50f85caa56ae1",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:7a970f774dc538cb49e926a7b2169ed3129735de189946a2248190188682f0bb",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:b49601ea4bdebcdd384b8fa3c07d7e86ea6036b48041a7473ddf93f622a9fe0d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:c1b094f0c08ed1af26ccedaa6dbe020f7b4a72c1a3ebf37be47fe44fa92797a3",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:1a2f413cb26b8de9c260ef885181c9371415b3bf0ee3319905cf81affad40fc7",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:43be632ed89ceaaf427acde4d99ba69e63ff2a3f03a8ffdb8e9c10dd618455ad",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:c6efd9ef90858b465578d159e52da65e5ab44ef55290282936765dcb3f6d5d65",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:1f091a87b4475614578ec00ba4ded986428edaef1cdd4195a945626a76d21423",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:789bffcaf04d89be593b23b294369de0d8f5471bd6d80000a7e8b1e85d83a5e8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:da167562cd8851c8a21294124fd3065e0849a32c937cbb1eda8f2e33bdb5f378",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:1bb39963e19284ae2623240c2a0f2b4d09335eb82f61cd0cd7436ebe89aef63c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "validated",
+      "digest": "sha256:e79ac126a765f709dc223311983203488f92ac4acf728ecff4390ad9636048ed",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1; no clean consumer check of this package on this target"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.1",
+      "state": "published",
+      "digest": "sha256:d374baa5fec5ff2dc744a3b3ec654768bdb3db460b81283068bd2cbc59f97cff",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.1"
+    }
+  ]
+}
