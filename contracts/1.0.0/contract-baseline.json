@@ -1428,6 +1428,17 @@
       ]
     },
     {
+      "name": "host.ingress.quarantine.list",
+      "permission": "ingress.reprocess",
+      "stability": "experimental",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
       "name": "host.ingress.quarantine.reprocess",
       "permission": "ingress.reprocess",
       "stability": "experimental",
@@ -13166,6 +13177,7 @@
                 },
                 "right": {},
                 "rules": {
+                  "description": "Each rule names a column and either equals or tolerance.",
                   "type": "array"
                 }
               },
@@ -15755,7 +15767,7 @@
           }
         }
       },
-      "x-flektor-catalog-digest": "sha256:cde3ecf11614ae1a26256249280a2c6ba74d75a1d269ccbd9e8d5e4c2a8d4baa",
+      "x-flektor-catalog-digest": "sha256:c99b4f595e2194e6c3874ecc18745ddfd2fa8e9056a13fcc2ef8077c9a2efe77",
       "x-flektor-missing-input-schema-count": 0
     },
     "contracts/1.0.0/schemas/authoring-profile.schema.json": {
@@ -25891,6 +25903,30 @@
             "hostProfile": {
               "$ref": "#/$defs/hostProfileSelection"
             },
+            "secrets": {
+              "$ref": "#/$defs/hostSecrets"
+            },
+            "coordination": {
+              "$ref": "#/$defs/hostCoordination"
+            },
+            "jobQueue": {
+              "$ref": "#/$defs/hostJobQueue"
+            },
+            "eventSources": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/hostEventSource"
+              }
+            },
+            "objectStorage": {
+              "$ref": "#/$defs/hostObjectStorage"
+            },
+            "httpIngress": {
+              "$ref": "#/$defs/hostHttpIngress"
+            },
+            "businessAudit": {
+              "$ref": "#/$defs/hostBusinessAudit"
+            },
             "durability": {
               "$ref": "#/$defs/hostDurability"
             },
@@ -26190,6 +26226,102 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 4294967295
+            }
+          }
+        },
+        "hostSecrets": {
+          "description": "Source of vault: secret references.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend"
+          ],
+          "properties": {
+            "backend": {
+              "enum": [
+                "vault"
+              ]
+            }
+          }
+        },
+        "hostCoordination": {
+          "description": "Flow control, cache, and circuit breakers that Hosts share. Every section except secrets needs durable storage.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend"
+          ],
+          "properties": {
+            "backend": {
+              "enum": [
+                "redis"
+              ]
+            }
+          }
+        },
+        "hostJobQueue": {
+          "description": "Job queue that replaces the queue of the storage.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend"
+          ],
+          "properties": {
+            "backend": {
+              "enum": [
+                "kafka"
+              ]
+            }
+          }
+        },
+        "hostEventSource": {
+          "description": "Broker whose messages start or resume workflows.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend"
+          ],
+          "properties": {
+            "backend": {
+              "enum": [
+                "kafka"
+              ]
+            }
+          }
+        },
+        "hostObjectStorage": {
+          "description": "Storage of blobs, artifacts, catalogs, and archives.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend"
+          ],
+          "properties": {
+            "backend": {
+              "enum": [
+                "s3"
+              ]
+            }
+          }
+        },
+        "hostHttpIngress": {
+          "description": "HTTP listener that receives events.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "hostBusinessAudit": {
+          "description": "Append-only business audit store.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend"
+          ],
+          "properties": {
+            "backend": {
+              "enum": [
+                "postgres"
+              ]
             }
           }
         },
@@ -32614,6 +32746,34 @@
         "command": 2,
         "quarantine_ids": 3,
         "expected_state": 4
+      },
+      "flektor.admin.v1.ListQuarantinedRequest": {
+        "scope": 1,
+        "state": 2,
+        "page_size": 3,
+        "page_token": 4
+      },
+      "flektor.admin.v1.QuarantinedRecord": {
+        "quarantine_id": 1,
+        "organization_id": 2,
+        "project_id": 3,
+        "environment": 4,
+        "binding_id": 5,
+        "binding_revision": 6,
+        "topic": 7,
+        "partition": 8,
+        "offset": 9,
+        "poison_code": 10,
+        "payload_size": 11,
+        "payload_available": 12,
+        "state": 13,
+        "revision": 14,
+        "failure_code": 15,
+        "quarantined_at_unix_ms": 16
+      },
+      "flektor.admin.v1.ListQuarantinedResponse": {
+        "items": 1,
+        "next_page_token": 2
       },
       "flektor.admin.v1.AdminConfigRejection": {
         "code": 1,
