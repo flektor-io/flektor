@@ -63,7 +63,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "MIT"
 rust-version = "1.95"
@@ -73,12 +73,12 @@ homepage = "https://github.com/flektor-io/flektor"
 [workspace.dependencies]
 bytes = "1.12.1"
 libloading = "0.9.0"
-flektor-sdk = { path = "sdk/rust", version = "0.1.1", default-features = false }
-flektor-contracts = { path = "engine/host-api", version = "0.1.1", default-features = false }
-flektor-core = { path = "engine/core", version = "0.1.1", default-features = false }
-flektor-runtime = { path = "engine/runtime", version = "0.1.1", default-features = false }
-flektor-plugin-sdk = { path = "plugins/api", version = "0.1.1", default-features = false }
-flektor-host = { path = "hosting", version = "0.1.1", default-features = false }
+flektor-sdk = { path = "sdk/rust", version = "0.1.2", default-features = false }
+flektor-contracts = { path = "engine/host-api", version = "0.1.2", default-features = false }
+flektor-core = { path = "engine/core", version = "0.1.2", default-features = false }
+flektor-runtime = { path = "engine/runtime", version = "0.1.2", default-features = false }
+flektor-plugin-sdk = { path = "plugins/api", version = "0.1.2", default-features = false }
+flektor-host = { path = "hosting", version = "0.1.2", default-features = false }
 flektor-hosting-testkit = { path = "hosting/testkit", version = "0.1.0", default-features = false }
 flektor-secret-vault = { package = "flektor-infrastructure-secrets-vault", path = "infrastructure/secrets/vault", version = "0.1.0", default-features = false }
 flektor-identity-oidc = { package = "flektor-infrastructure-identity-oidc", path = "infrastructure/identity/oidc", version = "0.1.0", default-features = false }
