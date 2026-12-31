@@ -180,7 +180,10 @@ packages. The architecture check enforces the current boundary.
   crates; their private `provider/` packages only build the generic sidecar wrappers declared in the
   release catalog.
   Providers depend directly on `flektor-plugin-sdk`; HTTP/S3 may also use `flektor-contracts` for
-  shared egress contracts and sidecars may use the `flektor-host` plugin-host feature. The Shell
+  shared egress contracts and sidecars may use the `flektor-host` plugin-host feature. A sidecar may
+  also serve the capabilities its own package requires, with the `flektor-host` protocol feature, as
+  HTTP does. The Host still authorizes and pins each destination, prefers a provider of the
+  application, and does not use the provider of an isolated sidecar. The Shell
   provider uses the Plugin SDK's private `sandbox-linux` feature for shared Linux cgroup-v2 process
   limits.
   The system connector packages are `flektor-shell`, `flektor-docker`, `flektor-kubernetes`,

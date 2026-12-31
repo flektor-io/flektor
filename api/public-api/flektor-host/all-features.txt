@@ -10287,6 +10287,7 @@ impl core::marker::UnsafeUnpin for flektor_host::plugin_host::activation::Compon
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_host::activation::ComponentActivationError
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_host::activation::ComponentActivationError
 pub enum flektor_host::plugin_host::activation::PluginActivationError
+pub flektor_host::plugin_host::activation::PluginActivationError::CapabilityProvider
 pub flektor_host::plugin_host::activation::PluginActivationError::DeadlineExceeded
 pub flektor_host::plugin_host::activation::PluginActivationError::DescriptorEncoding(serde_json::error::Error)
 pub flektor_host::plugin_host::activation::PluginActivationError::Endpoint(core::io::error::Error)
@@ -10324,6 +10325,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_host::act
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_host::activation::PluginActivationError
 pub struct flektor_host::plugin_host::activation::ActivatedPluginSet
 impl flektor_host::plugin_host::activation::ActivatedPluginSet
+pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::capability_providers(&self) -> &[alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::capability::CapabilityProvider>]
 pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::into_parts(self) -> (alloc::vec::Vec<(VerifiedInstalledPlugin, flektor_plugin_sdk::api::neutral::StaticConnectorPackage)>, alloc::sync::Arc<flektor_host::plugin_host::supervisor::PluginProcessSupervisor>)
 pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::packages(&self) -> impl core::iter::traits::iterator::Iterator<Item = &flektor_plugin_sdk::api::neutral::package::ConnectorPackageManifest>
 pub async fn flektor_host::plugin_host::activation::ActivatedPluginSet::start_components(&flektor_host::plugin_manager::ComponentBootstrapOptions, tokio::time::instant::Instant) -> core::result::Result<core::option::Option<Self>, flektor_host::plugin_host::activation::ComponentActivationError>
@@ -10410,6 +10412,7 @@ pub async fn flektor_host::plugin_host::host_client::invoke_capability(&str, cra
 pub async fn flektor_host::plugin_host::host_client::resolve_secret(&str, &str, &str, &str, &str, &str) -> core::result::Result<alloc::vec::Vec<u8>, tonic::status::Status>
 pub mod flektor_host::plugin_host::server
 pub enum flektor_host::plugin_host::server::SidecarLaunchError
+pub flektor_host::plugin_host::server::SidecarLaunchError::CapabilityProvider(alloc::string::String)
 pub flektor_host::plugin_host::server::SidecarLaunchError::DescriptorEncoding(serde_json::error::Error)
 pub flektor_host::plugin_host::server::SidecarLaunchError::Endpoint(core::net::parser::AddrParseError)
 pub flektor_host::plugin_host::server::SidecarLaunchError::Environment(std::env::VarError)
@@ -10487,6 +10490,7 @@ pub fn flektor_host::plugin_host::server::SidecarLauncher::package_manifest<P>(&
 pub fn flektor_host::plugin_host::server::SidecarLauncher::package_release_metadata<P>(&P) -> core::result::Result<flektor_host::plugin_host::server::SidecarReleaseMetadata, flektor_host::plugin_host::server::SidecarLaunchError> where P: flektor_plugin_sdk::api::neutral::package::ConnectorPackage
 pub fn flektor_host::plugin_host::server::SidecarLauncher::package_release_metadata_json<P>(&P) -> core::result::Result<alloc::string::String, flektor_host::plugin_host::server::SidecarLaunchError> where P: flektor_plugin_sdk::api::neutral::package::ConnectorPackage
 pub async fn flektor_host::plugin_host::server::SidecarLauncher::run_package_sidecar<P>(P) -> core::result::Result<(), flektor_host::plugin_host::server::SidecarLaunchError> where P: flektor_plugin_sdk::api::neutral::package::ConnectorPackage
+pub async fn flektor_host::plugin_host::server::SidecarLauncher::run_package_sidecar_with_provider<P>(P, alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::capability::CapabilityProvider>) -> core::result::Result<(), flektor_host::plugin_host::server::SidecarLaunchError> where P: flektor_plugin_sdk::api::neutral::package::ConnectorPackage
 pub async fn flektor_host::plugin_host::server::SidecarLauncher::run_wasm_component_from_env() -> core::result::Result<(), flektor_host::plugin_host::server::SidecarLaunchError>
 impl core::marker::Freeze for flektor_host::plugin_host::server::SidecarLauncher
 impl core::marker::Send for flektor_host::plugin_host::server::SidecarLauncher
@@ -11430,6 +11434,7 @@ impl core::marker::UnsafeUnpin for flektor_host::plugin_host::supervisor::Platfo
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_host::supervisor::PlatformTier
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_host::supervisor::PlatformTier
 pub enum flektor_host::plugin_host::PluginActivationError
+pub flektor_host::plugin_host::PluginActivationError::CapabilityProvider
 pub flektor_host::plugin_host::PluginActivationError::DeadlineExceeded
 pub flektor_host::plugin_host::PluginActivationError::DescriptorEncoding(serde_json::error::Error)
 pub flektor_host::plugin_host::PluginActivationError::Endpoint(core::io::error::Error)
@@ -11550,6 +11555,7 @@ impl core::marker::UnsafeUnpin for flektor_host::plugin_host::ProtocolError
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_host::ProtocolError
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_host::ProtocolError
 pub enum flektor_host::plugin_host::SidecarLaunchError
+pub flektor_host::plugin_host::SidecarLaunchError::CapabilityProvider(alloc::string::String)
 pub flektor_host::plugin_host::SidecarLaunchError::DescriptorEncoding(serde_json::error::Error)
 pub flektor_host::plugin_host::SidecarLaunchError::Endpoint(core::net::parser::AddrParseError)
 pub flektor_host::plugin_host::SidecarLaunchError::Environment(std::env::VarError)
@@ -11708,6 +11714,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_host::wasm
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_host::wasm::WasmComponentError
 pub struct flektor_host::plugin_host::ActivatedPluginSet
 impl flektor_host::plugin_host::activation::ActivatedPluginSet
+pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::capability_providers(&self) -> &[alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::capability::CapabilityProvider>]
 pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::into_parts(self) -> (alloc::vec::Vec<(VerifiedInstalledPlugin, flektor_plugin_sdk::api::neutral::StaticConnectorPackage)>, alloc::sync::Arc<flektor_host::plugin_host::supervisor::PluginProcessSupervisor>)
 pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::packages(&self) -> impl core::iter::traits::iterator::Iterator<Item = &flektor_plugin_sdk::api::neutral::package::ConnectorPackageManifest>
 pub async fn flektor_host::plugin_host::activation::ActivatedPluginSet::start_components(&flektor_host::plugin_manager::ComponentBootstrapOptions, tokio::time::instant::Instant) -> core::result::Result<core::option::Option<Self>, flektor_host::plugin_host::activation::ComponentActivationError>
@@ -12375,6 +12382,7 @@ pub fn flektor_host::plugin_host::server::SidecarLauncher::package_manifest<P>(&
 pub fn flektor_host::plugin_host::server::SidecarLauncher::package_release_metadata<P>(&P) -> core::result::Result<flektor_host::plugin_host::server::SidecarReleaseMetadata, flektor_host::plugin_host::server::SidecarLaunchError> where P: flektor_plugin_sdk::api::neutral::package::ConnectorPackage
 pub fn flektor_host::plugin_host::server::SidecarLauncher::package_release_metadata_json<P>(&P) -> core::result::Result<alloc::string::String, flektor_host::plugin_host::server::SidecarLaunchError> where P: flektor_plugin_sdk::api::neutral::package::ConnectorPackage
 pub async fn flektor_host::plugin_host::server::SidecarLauncher::run_package_sidecar<P>(P) -> core::result::Result<(), flektor_host::plugin_host::server::SidecarLaunchError> where P: flektor_plugin_sdk::api::neutral::package::ConnectorPackage
+pub async fn flektor_host::plugin_host::server::SidecarLauncher::run_package_sidecar_with_provider<P>(P, alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::capability::CapabilityProvider>) -> core::result::Result<(), flektor_host::plugin_host::server::SidecarLaunchError> where P: flektor_plugin_sdk::api::neutral::package::ConnectorPackage
 pub async fn flektor_host::plugin_host::server::SidecarLauncher::run_wasm_component_from_env() -> core::result::Result<(), flektor_host::plugin_host::server::SidecarLaunchError>
 impl core::marker::Freeze for flektor_host::plugin_host::server::SidecarLauncher
 impl core::marker::Send for flektor_host::plugin_host::server::SidecarLauncher

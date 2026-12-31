@@ -313,7 +313,9 @@ egress policy and whose `provider_settings(package_id)` returns the profile's pa
 applies them, for example with `HttpProvider::configured`. A factory error stops the build with the
 connector-profile error classification. Settings that no factory reads stop the build with
 `HostCompositionError::UnconsumedProviderSettings` (`INVALID_HOST_COMPOSITION`), so a profile
-setting is never silently ignored. Providers without a connector profile are rejected with
+setting is never silently ignored. The registered providers also
+serve the packages of a component project, which needs no connector profile. Providers without a
+profile or a project with packages are rejected with
 `HostCompositionError::ConnectorProvidersWithoutProfile`. The Connect+JSON boundary preserves
 control-error classification; for example,
 a missing execution remains `not_found`/HTTP 404. `ExecutionHandle.result` consumes an associated

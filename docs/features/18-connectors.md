@@ -123,6 +123,21 @@ does not enable external I/O. The first-party catalog records whether each conne
 in-process, through a Host capability, or as a sidecar; published sidecar artifacts are listed
 separately in the provider publication catalog.
 
+### What a prepared package needs from the Host
+
+A package that `flektorctl components prepare` installs runs in its own process. The packages differ
+in what the Host must supply:
+
+| Packages | Requirement |
+| --- | --- |
+| `flektor-data-validation`, `flektor-decision-table`, `flektor-reconcile` | None |
+| `flektor-http` | None for requests without secrets: the package serves its own provider. See the [guide](18-05-http.md) |
+| `flektor-s3`, `flektor-ssh`, `flektor-kubernetes`, `flektor-data-plane` | A provider. Without it, the Host does not start and names the package and the capability |
+| `flektor-cache`, `flektor-sql`, `flektor-messaging`, `flektor-dataframe`, `flektor-docker`, `flektor-shell`, `flektor-python` | A provider. Without it, the Host starts and the operation fails when it runs |
+
+The Host of the TypeScript SDK supplies the HTTP provider only. A Rust application registers any
+provider with `HostComposition::register_connector_provider`.
+
 Connector tests and promotion checks live beside the owning package. Contract behavior belongs in
 `connectors/<id>/tests/`; external-I/O behavior belongs in
 `connectors/<id>/provider/tests/`. The workspace gates are defined by

@@ -15,11 +15,15 @@ use crate::plugin_manager::{
     ComponentOperatingSystem, PluginArtifactLane, PluginError, PluginPackageManifest,
     PreparedComponent, VerifiedInstalledPlugin,
 };
+#[cfg(feature = "protocol")]
+use crate::transport_impl::RemoteCapabilityInvoker;
 use async_trait::async_trait;
+#[cfg(feature = "protocol")]
+use flektor_plugin_sdk::CapabilityInvokerProvider;
 use flektor_plugin_sdk::{
     BackendDescriptor, CAPABILITY_INVALID, CAPABILITY_MISSING, CAPABILITY_PROVIDER_FAILED,
     CAPABILITY_SCHEMA_INCOMPATIBLE, CAPABILITY_UNAUTHORIZED, CapabilityInvocationContext,
-    CapabilityInvocationRequest, CapabilityInvoker, CapabilityRequirement,
+    CapabilityInvocationRequest, CapabilityInvoker, CapabilityProvider, CapabilityRequirement,
     ComponentExecutionPolicy, ConnectorError, ConnectorErrorKind, ConnectorOperatorDefinition,
     ConnectorPackage, ConnectorPackageManifest, ConnectorServices, EGRESS_DENIED,
     EGRESS_UNAVAILABLE, ExecutionMode, Invocation, OperatorDescriptor, OperatorError,
@@ -31,6 +35,8 @@ use thiserror::Error;
 use tokio::time::timeout;
 
 use crate::plugin_host::grpc::{CapabilityError, CapabilityInvocation, CapabilityResult};
+#[cfg(feature = "protocol")]
+use crate::plugin_host::protocol::CAPABILITY_PROVIDER_FEATURE;
 use crate::plugin_host::protocol::UNIX_TRANSPORT_V1;
 use crate::plugin_host::{
     DescribeRequest, ExecuteNodeRequest, ExecuteNodeResponse, ExtensionExecutionMode,
@@ -72,6 +78,8 @@ pub enum PluginActivationError {
     DescriptorEncoding(#[from] serde_json::Error),
     #[error("external connector endpoint could not be allocated")]
     Endpoint(#[from] IoError),
+    #[error("external connector capability provider is invalid")]
+    CapabilityProvider,
 }
 
 /// Describes a verified connector selected for one Host startup.
@@ -218,6 +226,13 @@ impl PluginActivationSpec {
 pub struct ActivatedPluginSet {
     supervisor: Arc<PluginProcessSupervisor>,
     packages: Vec<(VerifiedInstalledPlugin, StaticConnectorPackage)>,
+    providers: Vec<Arc<dyn CapabilityProvider>>,
+}
+
+#[derive(Default)]
+struct StagedPlugins {
+    packages: Vec<(VerifiedInstalledPlugin, StaticConnectorPackage)>,
+    providers: Vec<Arc<dyn CapabilityProvider>>,
 }
 
 /// Failure to start the components of a project.
@@ -302,6 +317,11 @@ impl ActivatedPluginSet {
         self.packages.iter().map(|(_, package)| package.manifest())
     }
 
+    /// The capability providers that the started packages serve themselves.
+    pub fn capability_providers(&self) -> &[Arc<dyn CapabilityProvider>] {
+        &self.providers
+    }
+
     /// The owner of the started processes.
     pub fn supervisor(&self) -> &Arc<PluginProcessSupervisor> {
         &self.supervisor
@@ -369,9 +389,10 @@ impl PluginActivation {
         )
         .await
         {
-            Ok(Ok(packages)) => Ok(ActivatedPluginSet {
+            Ok(Ok(staged)) => Ok(ActivatedPluginSet {
                 supervisor,
-                packages,
+                packages: staged.packages,
+                providers: staged.providers,
             }),
             Ok(Err(error)) => {
                 let _ = supervisor.stop(Duration::ZERO).await;
@@ -389,9 +410,9 @@ impl PluginActivation {
         contexts: Arc<InvocationContextRegistry>,
         specs: Vec<PluginActivationSpec>,
         deadline: TimeInstant,
-    ) -> Result<Vec<(VerifiedInstalledPlugin, StaticConnectorPackage)>, PluginActivationError> {
+    ) -> Result<StagedPlugins, PluginActivationError> {
         supervisor.start().await?;
-        let mut staged = Vec::with_capacity(specs.len());
+        let mut staged = StagedPlugins::default();
         for spec in specs {
             let identity = supervisor.instance_identity(&spec.config.id)?;
             let selector = identity.instance_id().to_owned();
@@ -405,8 +426,14 @@ impl PluginActivation {
                 .await
                 .ok_or(PluginActivationError::InvalidConfiguration)?;
             let transport = Arc::new(
-                Self::connect_until_ready(supervisor, &selector, &endpoint, token, deadline)
-                    .await?,
+                Self::connect_until_ready(
+                    supervisor,
+                    &selector,
+                    &endpoint,
+                    token.clone(),
+                    deadline,
+                )
+                .await?,
             );
             let nonce = uuid::Uuid::new_v4().to_string();
             let handshake = supervisor
@@ -471,10 +498,50 @@ impl PluginActivation {
                 supervisor,
                 &contexts,
             )?;
-            staged.push((spec.installed, package));
+            #[cfg(feature = "protocol")]
+            if handshake
+                .capabilities
+                .iter()
+                .any(|capability| capability == CAPABILITY_PROVIDER_FEATURE)
+                && !endpoint.starts_with("unix:")
+            {
+                staged
+                    .providers
+                    .push(Self::sidecar_provider(&endpoint, &token, package.manifest()).await?);
+            }
+            staged.packages.push((spec.installed, package));
         }
-        Self::validate_staged(&staged)?;
+        Self::validate_staged(&staged.packages)?;
         Ok(staged)
+    }
+
+    /// Connects to the provider of a sidecar that may only serve what its own package requires.
+    ///
+    /// An isolated sidecar has no network, so the Host does not use its provider.
+    #[cfg(feature = "protocol")]
+    async fn sidecar_provider(
+        endpoint: &str,
+        token: &str,
+        manifest: &ConnectorPackageManifest,
+    ) -> Result<Arc<dyn CapabilityProvider>, PluginActivationError> {
+        let invoker =
+            RemoteCapabilityInvoker::connect(format!("http://{endpoint}"), Some(token), "")
+                .await
+                .map_err(|_| PluginActivationError::CapabilityProvider)?;
+        let catalog = invoker.catalog().clone();
+        let owns_every_capability = catalog.capabilities.iter().all(|descriptor| {
+            manifest
+                .capability_requirements
+                .iter()
+                .any(|requirement| requirement.name == descriptor.name)
+        });
+        if !owns_every_capability {
+            return Err(PluginActivationError::CapabilityProvider);
+        }
+        Ok(Arc::new(CapabilityInvokerProvider::new(
+            catalog,
+            Arc::new(invoker),
+        )?))
     }
 
     async fn connect_until_ready(

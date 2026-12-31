@@ -13,6 +13,7 @@ use tonic::metadata::MetadataValue;
 use tonic::transport::{Channel, Endpoint};
 use tonic::{Request, Status};
 
+use crate::transport_impl::ServerTransportLimits;
 use crate::transport_impl::capability_service::flektor_capability_v1;
 
 const MAX_METADATA_BYTES: usize = 64 * 1024;
@@ -166,7 +167,10 @@ impl RemoteCapabilityInvoker {
             rpc.set_timeout(Duration::from_millis(deadline.saturating_sub(now)));
         }
         attach_authorization(&mut rpc, self.authorization.as_ref());
-        let mut client = flektor_capability_v1::capability_provider_service_client::CapabilityProviderServiceClient::new(self.channel.clone());
+        let limits = ServerTransportLimits::default();
+        let mut client = flektor_capability_v1::capability_provider_service_client::CapabilityProviderServiceClient::new(self.channel.clone())
+            .max_decoding_message_size(limits.max_message_bytes)
+            .max_encoding_message_size(limits.max_message_bytes);
         let response = client
             .invoke(rpc)
             .await
