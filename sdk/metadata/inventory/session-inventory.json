@@ -41128,6 +41128,15 @@
         "sdk/typescript/packages/core/src/host-operators.ts",
         "integration.root.HostOperatorLogger.error",
         "surface.typescript.root.HostOperatorLogger.error"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.RuntimeEventType",
+        "sdk/typescript/packages/contracts/src/observability.ts",
+        "integration.runtime.RuntimeEventType",
+        "surface.typescript.runtime.RuntimeEventType"
       ]
     ],
     "scope": {
