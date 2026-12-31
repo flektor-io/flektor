@@ -16,6 +16,7 @@ import {
   EMPTY_FEATURE_DECISION_SNAPSHOT,
   type RuntimeConfigSnapshot,
 } from '@flektor-io/client';
+import type { LogRecord } from '@flektor-io/contracts';
 import { defineHostOperator, Flektor, Workflow } from '../index.js';
 
 setDefaultTimeout(30_000);
@@ -199,6 +200,64 @@ describe('managed Host lifecycle', () => {
     } finally {
       await host.close();
     }
+  });
+
+  it('delivers the logs of a host operator to a local log sink', async () => {
+    const records: LogRecord[] = [];
+    const hostOperator = defineHostOperator({
+      kind: 'APP.TEST:LOG',
+      run: async (_input, context) => {
+        await Promise.all([
+          context.logger.info('received', { total: 2 }),
+          context.logger.warn('delayed'),
+        ]);
+        return { ok: true };
+      },
+    });
+    const host = await Flektor.create({
+      scope: {
+        organization: `test-org-${randomUUID()}`,
+        project: 'host-operator-logs',
+        environment: 'test',
+      },
+      hostOperators: [hostOperator],
+      adapters: {
+        observability: {
+          logSink: {
+            emit: async (_context, record) => {
+              records.push(record);
+            },
+          },
+        },
+      },
+    });
+    const workflow = Workflow.fromJSON({
+      apiVersion: '1.0.0',
+      workflow: { id: `host-operator-logs-${randomUUID()}`, entry: ['log'] },
+      nodes: [
+        { id: 'log', operation: 'APP.TEST:LOG', input: {} },
+        { id: 'finish', operation: 'core.end', input: { ok: true } },
+      ],
+      edges: [{ from: 'log', to: 'finish' }],
+    } as never);
+
+    let status: string;
+    try {
+      const registration = await host.register(workflow);
+      status = (await host.run(registration, {})).status;
+    } finally {
+      await host.close();
+    }
+
+    expect(status).toBe('succeeded');
+    expect(records.map(({ message }) => message).sort()).toEqual([
+      'delayed',
+      'received',
+    ]);
+    expect(records.map(({ origin }) => origin)).toEqual([
+      'APP.TEST:LOG',
+      'APP.TEST:LOG',
+    ]);
   });
 
   it('runs a stateless host operator again after a Host restart', async () => {
@@ -885,38 +944,6 @@ describe('managed Host lifecycle', () => {
         },
         startupTimeoutMs: 20_000,
         adapters: {
-          capabilities: [
-            'executionStore.atomic_commit.v1',
-            'executionStore.idempotent_commit.v1',
-            'executionStore.replay.v1',
-            'executionStore.leases.v1',
-            'executionStore.outbox.v1',
-            'jobQueue.durable_delivery.v1',
-            'jobConsumer.redelivery.v1',
-            'jobConsumer.fenced_acknowledgement.v1',
-            'executionStore.control_receipts.scoped.v1',
-            'executionStore.control_receipts.fingerprint.v1',
-            'executionStore.control_receipts.fencing.v1',
-            'executionStore.control_receipts.lease_renewal.v1',
-            'executionStore.control_receipts.atomic_journal_commit.v1',
-            'durableActivation',
-            'durableActivation.enqueue.v1',
-            'durableActivation.claimBatch.v1',
-            'durableActivation.reconcile.v1',
-            'durableActivation.accept.v1',
-            'durableActivation.renew.v1',
-            'durableActivation.complete.v1',
-            'durableActivation.cancel.v1',
-            'durableActivation.release.v1',
-            'durableActivation.recoverExpired.v1',
-            'durableActivation.markSemanticCommitted.v1',
-            'durableActivation.purgeTerminal.v1',
-            'durableActivation.idempotentIntent.v1',
-            'durableActivation.fencedLease.v1',
-            'durableActivation.recovery.v1',
-            'durableActivation.semanticCommitRetention.v1',
-            'durableActivation.durableReopen.v1',
-          ],
           observability: {
             runtimeEventSink: {
               emit: (_context, event) => {

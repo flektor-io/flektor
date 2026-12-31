@@ -9,13 +9,10 @@ use flektor_sdk::plugins::api::{
     CapabilityProvider, ConnectorPackage, ConnectorProfile, StreamingArtifactStore,
 };
 
-#[cfg(feature = "protocol")]
-use tokio::time::timeout;
-
 use crate::RemoteOperatorPort;
 use crate::adapters::plugin::{CapabilityConnectorKey, EgressAuthorizerConnectorKey};
 #[cfg(feature = "protocol")]
-use crate::adapters::remote::{RemoteAssetResolver, RemoteExpressionFunctionPort};
+use crate::adapters::remote::RemoteExpressionFunctionPort;
 use crate::authoring::WorkflowFunction;
 use crate::expressions::{FunctionFailure, FunctionRegistry};
 use crate::host::connector_limits::ConnectorLimitPolicy;
@@ -72,7 +69,14 @@ use flektor_runtime::local::volatile::VolatileCache;
 
 use flektor_host::host::{FlektorRuntime, RemotePortBridgeConfig, RuntimeConfig};
 
+#[cfg(feature = "protocol")]
+mod auxiliary_ports;
 mod capability_registry;
+
+#[cfg(feature = "protocol")]
+use self::auxiliary_ports::AuxiliaryPortBridge;
+#[cfg(feature = "protocol")]
+pub use self::auxiliary_ports::RemoteAuxiliaryPort;
 
 type ExpressionFunctionHandler =
     Box<dyn Fn(&[serde_json::Value]) -> Result<serde_json::Value, FunctionFailure> + Send + Sync>;
@@ -139,56 +143,14 @@ use flektor_runtime::execution::SystemClock;
     not(target_arch = "wasm32")
 ))]
 const HOST_OWNED_SERVICES: [&str; 4] = ["secrets", "artifacts", "telemetry", "state_store"];
-#[cfg(feature = "protocol")]
-struct RemoteAssetBridgeLifecycle {
-    transport: Arc<dyn PortBridgeTransport>,
-}
-
-#[cfg(feature = "protocol")]
-#[async_trait::async_trait]
-impl ResourceLifecycle for RemoteAssetBridgeLifecycle {
-    fn name(&self) -> &str {
-        "asset_port_bridge"
-    }
-
-    fn quiesce(&self) {}
-
-    async fn health(&self) -> Result<(), CoreError> {
-        timeout(Duration::from_secs(5), async {
-            let health = self.transport.health().await?;
-            let capabilities = self.transport.capabilities_detailed().await?;
-            if !health.ok
-                || !capabilities
-                    .iter()
-                    .any(|capability| capability == "assetResolverPort")
-            {
-                return Err(CoreError::Store {
-                    reason: "asset port bridge is not ready".into(),
-                });
-            }
-            Ok(())
-        })
-        .await
-        .map_err(|_| CoreError::Store {
-            reason: "asset port bridge health check exceeded its deadline".into(),
-        })?
-    }
-
-    async fn shutdown(&self, deadline: Duration) -> Result<(), CoreError> {
-        timeout(deadline, self.transport.close())
-            .await
-            .map_err(|_| CoreError::Store {
-                reason: "asset port bridge close exceeded its deadline".into(),
-            })?
-    }
-}
-
 #[non_exhaustive]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 /// Builder for composing a Rust Host runtime with adapters and connector capabilities.
 pub struct RuntimeBuilder {
     config: RuntimeConfig,
     remote_port_bridge: Option<RemotePortBridgeConfig>,
+    #[cfg(feature = "protocol")]
+    auxiliary_port_bridge: Option<AuxiliaryPortBridge>,
     in_process_adapters: Option<AdapterBundle>,
     stateless_extensions: Option<AdapterBundle>,
     remote_engine_membership: bool,
@@ -267,6 +229,8 @@ impl RuntimeBuilder {
         Self {
             config: RuntimeConfig::development(),
             remote_port_bridge: None,
+            #[cfg(feature = "protocol")]
+            auxiliary_port_bridge: None,
             in_process_adapters: None,
             stateless_extensions: None,
             remote_engine_membership: true,
@@ -537,7 +501,7 @@ impl RuntimeBuilder {
                 if !missing.is_empty() {
                     return Err(CoreError::CapabilityUnavailable {
                         capability: format!(
-                            "{} for package {}: this Host has no provider for them",
+                            "{} (needed by package {} and not provided by this Host)",
                             missing.join(", "),
                             manifest.package_id
                         ),
@@ -770,10 +734,22 @@ impl RuntimeBuilder {
     /// Installs a remote asset resolver and manages its bridge health and shutdown.
     #[cfg(feature = "protocol")]
     #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
-    pub fn with_remote_asset_registry(mut self, transport: Arc<dyn PortBridgeTransport>) -> Self {
-        self.asset_registry = Some(Arc::new(RemoteAssetResolver::new(Arc::clone(&transport))));
-        self.resources
-            .push(Arc::new(RemoteAssetBridgeLifecycle { transport }));
+    pub fn with_remote_asset_registry(self, transport: Arc<dyn PortBridgeTransport>) -> Self {
+        self.with_remote_auxiliary_ports(transport, vec![RemoteAuxiliaryPort::AssetResolver])
+    }
+
+    /// Uses only these ports of a remote bridge and manages its health and shutdown.
+    ///
+    /// The Host keeps the persistence and queues that it already has, in memory or durable. A
+    /// second call replaces the first one.
+    #[cfg(feature = "protocol")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
+    pub fn with_remote_auxiliary_ports(
+        mut self,
+        transport: Arc<dyn PortBridgeTransport>,
+        ports: Vec<RemoteAuxiliaryPort>,
+    ) -> Self {
+        self.auxiliary_port_bridge = Some(AuxiliaryPortBridge::new(transport, ports));
         self
     }
 
@@ -913,6 +889,10 @@ impl RuntimeBuilder {
             if require_durable_activation && let Some(config) = self.remote_port_bridge.as_mut() {
                 config.durable_activation_required = true;
             }
+        }
+        #[cfg(feature = "protocol")]
+        if let Some(bridge) = self.auxiliary_port_bridge.as_ref() {
+            bridge.health().await?;
         }
         self.build_composition(runtime_config)
     }
@@ -1061,6 +1041,10 @@ impl RuntimeBuilder {
         }
         if let Some(authorization) = self.authorization.take() {
             host = host.authorization(authorization);
+        }
+        #[cfg(feature = "protocol")]
+        if let Some(bridge) = self.auxiliary_port_bridge.take() {
+            host = bridge.install(host)?;
         }
         #[cfg(all(
             feature = "protocol",

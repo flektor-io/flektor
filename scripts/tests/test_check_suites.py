@@ -66,8 +66,17 @@ class CheckSuiteTests(unittest.TestCase):
         )[0]
 
         fetch = affected_case.index("cargo fetch --locked")
-        self.assertLess(fetch, affected_case.index("fuzz module is unavailable to normal consumers"))
         self.assertLess(fetch, affected_case.index("run_docs"))
+
+    def test_fuzz_visibility_check_fetches_dependencies_before_running_offline(self) -> None:
+        source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+
+        body = source.split("run_fuzz_visibility_check() {", 1)[1].split("\n}", 1)[0]
+
+        self.assertEqual(source.count("check_fuzz_module_visibility.py"), 1)
+        self.assertLess(
+            body.index("cargo fetch --locked"), body.index("check_fuzz_module_visibility.py")
+        )
 
     def affected_cargo_commands(self, *packages: str) -> list[str]:
         with tempfile.TemporaryDirectory(prefix="flektor-affected-suite-") as temporary:

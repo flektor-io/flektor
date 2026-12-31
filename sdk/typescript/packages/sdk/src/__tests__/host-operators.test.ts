@@ -1,4 +1,6 @@
+import type { LogRecord } from '@flektor-io/contracts';
 import { expect, test } from 'bun:test';
+import { createConnectPortBridgeTransport } from '@flektor-io/client';
 import {
   type DefinedHostOperator,
   defineHostOperator,
@@ -224,6 +226,84 @@ test('enforces per-operator concurrency and propagates cancellation', async () =
     },
   });
   expect(observedSignal?.aborted).toBe(true);
+});
+
+test('delivers operator log records to the configured log sink through the port bridge', async () => {
+  const records: LogRecord[] = [];
+  const operator = definition({
+    run: async (_input, operationContext) => {
+      await operationContext.logger.info('price computed', { total: 2 });
+      return { ok: true };
+    },
+  });
+  const bridge = await startPortBridge(
+    new Map([
+      [
+        'logSink',
+        {
+          emit: (_context: unknown, record: LogRecord) => {
+            records.push(record);
+          },
+        },
+      ],
+    ]),
+    token,
+    undefined,
+    [],
+    [operator],
+  );
+  const transport = createConnectPortBridgeTransport({
+    baseUrl: bridge.endpoint,
+    signer: () => token,
+  });
+  try {
+    await transport.invoke({
+      version: '1',
+      callId: 'log-call',
+      port: 'hostOperator',
+      operation: 'invoke',
+      args: [{ ...invocation(), secretHandles: [] }],
+      context: context(),
+    });
+  } finally {
+    await transport.close();
+    await bridge.close();
+  }
+
+  expect(records).toEqual([
+    {
+      level: 'info',
+      message: 'price computed',
+      fields: { total: 2 },
+      timestamp: expect.any(Number),
+      origin: 'APP.TEST:RUN',
+      attributes: {
+        executionId: expect.any(String),
+        invocationId: expect.any(String),
+        nodeId: expect.any(String),
+        attempt: 1,
+      },
+    },
+  ]);
+});
+
+test('keeps the operator result when the log sink fails', async () => {
+  const operator = definition({
+    run: async (_input, operationContext) => {
+      await operationContext.logger.error('sink is down');
+      return { ok: true };
+    },
+  });
+  const runtime = createHostOperatorRuntime([operator], undefined, {
+    emit: async () => {
+      throw new Error('log backend unavailable');
+    },
+  });
+  if (runtime === undefined) throw new Error('host operator runtime missing');
+
+  const response = await runtime.provider.invoke(context(), invocation());
+
+  expect(response).toEqual({ ok: true, output: { ok: true } });
 });
 
 test('accepts a typed operator that only declares its kind and handler', async () => {

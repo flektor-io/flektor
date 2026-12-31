@@ -55,6 +55,10 @@ export class ActivationCommandRecorder {
     return this.cursor;
   }
 
+  isReplaying(): boolean {
+    return this.cursor < this.options.replayCommands.length;
+  }
+
   async record(
     key: string,
     value: JsonValue,

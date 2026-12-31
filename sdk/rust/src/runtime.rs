@@ -17,3 +17,6 @@ mod builder;
 
 /// Builder for assembling the SDK runtime used by embedded Host applications.
 pub use builder::RuntimeBuilder;
+
+#[cfg(feature = "protocol")]
+pub use builder::RemoteAuxiliaryPort;

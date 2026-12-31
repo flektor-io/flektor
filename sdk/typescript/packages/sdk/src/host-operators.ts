@@ -9,6 +9,7 @@ export {
 export type {
   DefinedHostOperator,
   HostOperatorContext,
+  HostOperatorLogger,
   HostOperatorDefinition,
   HostOperatorDescriptor,
   HostOperatorEffect,

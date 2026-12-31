@@ -21,6 +21,18 @@ All RFCs target 0.2.0.
 | [0008](0008-postgres-modules.md) | PostgreSQL modules that only create tables | 0001 |
 | [0009](0009-oidc-identity.md) | OIDC caller identity | 0001 |
 
+## Observability
+
+| RFC | Subject | Depends on |
+| --- | --- | --- |
+| [0010](0010-workflow-observability.md) | Operator logs, runtime events, and node inputs and outputs | None |
+
+## Distribution
+
+| RFC | Subject | Depends on |
+| --- | --- | --- |
+| [0011](0011-publish-cli.md) | Install `flektorctl` from crates.io or npm | None |
+
 ## Owner decisions
 
 Taken on 2026-12-30:

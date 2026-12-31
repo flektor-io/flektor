@@ -1,4 +1,8 @@
-import { CodeContext, CodeVersionUnsupportedError } from '@flektor-io/code';
+import {
+  CodeContext,
+  CodeVersionUnsupportedError,
+  type CodeLogRecord,
+} from '@flektor-io/code';
 import {
   rustSchemaDiagnostics,
   type JsonObject,
@@ -28,7 +32,14 @@ export type CodeWorkflowCallback = (
   input: JsonValue,
 ) => JsonValue | Promise<JsonValue>;
 
+export type CodeLogWriter = (
+  record: CodeLogRecord,
+  invocation: CodeInvocationRequest,
+) => void | Promise<void>;
+
 export class CodeActivationExecutor {
+  constructor(private readonly writeLog?: CodeLogWriter) {}
+
   async execute(
     task: JsonObject,
     signal: AbortSignal,
@@ -110,8 +121,8 @@ export class CodeActivationExecutor {
     };
     const context = new CodeContext({
       adapter: {
-        phase: () =>
-          request.replayCommands.length === 0 ? 'executing' : 'replaying',
+        phase: () => (recorder.isReplaying() ? 'replaying' : 'executing'),
+        log: (record) => this.writeLog?.(record, request),
         invocationId: () => request.identity.invocationId,
         now: () => request.now,
         version,

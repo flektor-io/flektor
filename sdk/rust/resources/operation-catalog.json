@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "version": "1.0.0",
   "contractVersion": "1.0.0",
-  "digest": "sha256:cde3ecf11614ae1a26256249280a2c6ba74d75a1d269ccbd9e8d5e4c2a8d4baa",
+  "digest": "sha256:c99b4f595e2194e6c3874ecc18745ddfd2fa8e9056a13fcc2ef8077c9a2efe77",
   "examplesDigest": "sha256:87d6293b28f329573ecd6b52dbbe42d9615d7ad2fa7b8bdd1ec73e4bd1aea1c6",
   "operations": [
     {
@@ -3059,6 +3059,7 @@
           },
           "right": {},
           "rules": {
+            "description": "Each rule names a column and either equals or tolerance.",
             "type": "array"
           }
         },

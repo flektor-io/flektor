@@ -15160,19 +15160,6 @@
       "owner": "apps/loopback/src/lib.rs"
     },
     {
-      "id": "apps/loopback/src/lib.rs::inline:Duration::from_secs:1",
-      "path": "apps/loopback/src/lib.rs",
-      "name": "Duration::from_secs",
-      "value": "10",
-      "class": "B",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Timing policy for apps/loopback/lib: secs duration is 10 to bound waits, retries, leases, or retention.",
-      "status": "reviewed",
-      "owner": "apps/loopback/src/lib.rs"
-    },
-    {
       "id": "apps/loopback/src/process_host.rs::constant:MAX_PROCESS_FRAME_BYTES:0",
       "path": "apps/loopback/src/process_host.rs",
       "name": "MAX_PROCESS_FRAME_BYTES",
@@ -17487,17 +17474,17 @@
       "owner": "sdk/rust/src/runtime/builder.rs"
     },
     {
-      "id": "sdk/rust/src/runtime/builder.rs::inline:Duration::from_secs:0",
-      "path": "sdk/rust/src/runtime/builder.rs",
+      "id": "sdk/rust/src/runtime/builder/auxiliary_ports.rs::inline:Duration::from_secs:0",
+      "path": "sdk/rust/src/runtime/builder/auxiliary_ports.rs",
       "name": "Duration::from_secs",
       "value": "5",
       "class": "B",
       "perfType": "T3",
       "level": "L0",
       "key": null,
-      "reason": "Timing policy for sdk/rust/builder: secs duration is 5 to bound waits, retries, leases, or retention.",
+      "reason": "Timing policy for sdk/rust/builder/auxiliary_ports: secs duration is 5 to bound waits, retries, leases, or retention.",
       "status": "reviewed",
-      "owner": "sdk/rust/src/runtime/builder.rs"
+      "owner": "sdk/rust/src/runtime/builder/auxiliary_ports.rs"
     },
     {
       "id": "runtime-config-key::allowNodeTerminate",
@@ -19916,6 +19903,19 @@
       "reason": "Current behavior: gives each server thread an 8 MiB stack because workflow documents are traversed deeply; same size as flektorctl.",
       "status": "reviewed",
       "owner": "apps/cli/src/bin/flektor-server.rs"
+    },
+    {
+      "id": "apps/cli/src/bin/flektorctl.rs::constant:COMMAND_STACK_BYTES:0",
+      "path": "apps/cli/src/bin/flektorctl.rs",
+      "name": "COMMAND_STACK_BYTES",
+      "value": "8 * 1024 * 1024",
+      "class": "D",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: gives the command thread and each local Host runtime thread an 8 MiB stack because debug builds overflow the 1 MiB Windows main thread; same size as flektor-server.",
+      "status": "reviewed",
+      "owner": "apps/cli/src/bin/flektorctl.rs"
     },
     {
       "id": "apps/cli/src/client.rs::inline:Duration::from_secs:0",

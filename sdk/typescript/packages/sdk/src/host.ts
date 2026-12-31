@@ -16,6 +16,8 @@ import {
 import {
   FlektorPortError,
   type JsonValue,
+  type LogLevel,
+  type LogSink,
   type PortCallContext,
   type PortWireError,
   type PortWireReply,
@@ -44,6 +46,7 @@ import {
   thrownHostOperatorFailure,
   type DefinedHostOperator,
   type HostOperatorContext,
+  type HostOperatorLogger,
   type HostOperatorInvocation,
   type HostOperatorMetric,
   type HostOperatorReply,
@@ -83,6 +86,7 @@ export interface LoopbackHost {
 
 export interface ManagedPortBridge {
   readonly endpoint: string;
+  readonly logSink?: LogSink;
   hostOperatorMetrics?(): readonly HostOperatorMetric[];
   close(): Promise<void>;
 }
@@ -166,6 +170,22 @@ class LocalPortBridgeServerHandler implements PortBridgeServerHandler {
   }
 }
 
+class PortBridgeLogSink implements LogSink {
+  constructor(private readonly bridge: () => PortBridge) {}
+
+  async emit(...[context, record]: Parameters<LogSink['emit']>): Promise<void> {
+    const reply = await this.bridge().invoke({
+      version: '1',
+      callId: randomUUID(),
+      port: 'logSink',
+      operation: 'emit',
+      args: [record],
+      context,
+    });
+    if (!reply.ok) throw reply.error;
+  }
+}
+
 function perf11Trace(stage: string): void {
   if (process.env.FLEKTOR_BENCH_ATTRIBUTION !== '1') return;
   const timestampNanos = Math.round(
@@ -215,9 +235,14 @@ export async function startPortBridge(
       providers.set(name, value);
     }
   }
+  const logSink =
+    providers.has('logSink') || fallback?.ports?.includes('logSink')
+      ? new PortBridgeLogSink(() => bridge)
+      : undefined;
   const operatorRuntime = createHostOperatorRuntime(
     hostOperators,
     secretResolver,
+    logSink,
   );
   if (operatorRuntime !== undefined) {
     if (providers.has('hostOperator'))
@@ -294,6 +319,7 @@ export async function startPortBridge(
   let closePromise: Promise<void> | undefined;
   return {
     endpoint: `http://127.0.0.1:${address.port}`,
+    ...(logSink === undefined ? {} : { logSink }),
     ...(operatorRuntime === undefined
       ? {}
       : { hostOperatorMetrics: operatorRuntime.metrics }),
@@ -317,9 +343,49 @@ type HostOperatorMetricState = {
   maxMs: number;
 };
 
+function hostOperatorLogger(
+  sink: LogSink | undefined,
+  context: PortCallContext,
+  { kind, ...attributes }: HostOperatorLogOrigin,
+): HostOperatorLogger {
+  const write = async (
+    level: LogLevel,
+    message: string,
+    fields?: JsonObject,
+  ) => {
+    try {
+      await sink?.emit(context, {
+        level,
+        message,
+        ...(fields === undefined ? {} : { fields }),
+        timestamp: Date.now(),
+        origin: kind,
+        attributes,
+      });
+    } catch {
+      return;
+    }
+  };
+  return {
+    debug: (message, fields) => write('debug', message, fields),
+    info: (message, fields) => write('info', message, fields),
+    warn: (message, fields) => write('warn', message, fields),
+    error: (message, fields) => write('error', message, fields),
+  };
+}
+
+type HostOperatorLogOrigin = {
+  readonly kind: string;
+  readonly executionId: string;
+  readonly invocationId: string;
+  readonly nodeId: string;
+  readonly attempt: number;
+};
+
 export function createHostOperatorRuntime(
   operators: readonly DefinedHostOperator[],
   secretResolver?: HostOperatorSecretResolver,
+  logSink?: LogSink,
 ):
   | {
       provider: {
@@ -409,6 +475,13 @@ export function createHostOperatorRuntime(
               : { deadlineAt: portContext.deadlineAt }),
             signal,
             secretHandles: [...invocation.secretHandles],
+            logger: hostOperatorLogger(logSink, portContext, {
+              kind: definition.kind,
+              executionId: invocation.executionId,
+              invocationId: invocation.invocationId,
+              nodeId: invocation.nodeId,
+              attempt: invocation.attempt,
+            }),
             async resolveSecret(handle) {
               if (!invocation.secretHandles.includes(handle))
                 throw new HostOperatorError(

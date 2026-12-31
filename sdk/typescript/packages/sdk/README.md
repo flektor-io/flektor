@@ -403,6 +403,33 @@ TypeScript port interface, re-exported from `@flektor-io/sdk` along with its req
 types. The SDK flattens those groups to the existing port names when it builds the managed runtime
 configuration; `ports` accepts the public `PortAdapter` and `PortStreamAdapter` contracts for
 custom or low-level ports. Configuring one port in two groups is rejected.
+
+Observability adapters, and any other adapter that does not store workflow state, work on their own:
+pass only the ones that you need and the Host keeps its default persistence and queues.
+
+```ts
+import { Flektor } from '@flektor-io/sdk';
+
+const app = await Flektor.create({
+  scope: { organization: 'acme', project: 'billing', environment: 'test' },
+  adapters: {
+    observability: {
+      runtimeEventSink: {
+        emit: (_context, event) => console.log(event),
+      },
+    },
+  },
+});
+await app.close();
+```
+
+The `persistence` and `queue` adapters commit together, so configuring one of them requires all
+four and their guarantees in `capabilities`. `logSink` receives what a Code workflow writes with
+`context.log('info', 'Order received', { orderId })`, and what a host operator writes with
+`context.logger.info('Price computed', { total })`; built-in operations write nothing to it. Use
+`runtimeEventSink` to follow an execution. Its events arrive in the background, sometimes after the
+result, and `close()` waits for them.
+
 Simulation helpers are non-normative test tools and are not a production persistence, replay, or
 scheduling profile. Graph documents reference operators by stable identity and do not embed
 provider SDKs, credentials, or connector implementation packages.

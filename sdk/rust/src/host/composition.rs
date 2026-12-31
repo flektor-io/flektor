@@ -112,17 +112,10 @@ pub(crate) enum StorageMode {
 impl StorageMode {
     pub(crate) fn validate_port_bridge(
         &self,
-        has_remote_bridge: bool,
-        has_project_adapters: bool,
+        has_durable_bridge: bool,
     ) -> Result<(), FlektorError> {
-        if matches!(self, Self::Durable(_)) && (has_remote_bridge || has_project_adapters) {
+        if matches!(self, Self::Durable(_)) && has_durable_bridge {
             return Err(HostCompositionError::DurableWithRemotePortBridge.into());
-        }
-        if has_remote_bridge && has_project_adapters {
-            return Err(FlektorError::Host(
-                "HostOptions and component project cannot both configure a remote PortBridge"
-                    .into(),
-            ));
         }
         Ok(())
     }

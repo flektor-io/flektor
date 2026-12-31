@@ -19,8 +19,6 @@ use crate::code::{
     CodeCommand, CodeCommandBatch, CodeInvocationRequest, CodePayload, CodeProgress,
 };
 use crate::runtime::RemotePortBridgeConfig;
-#[cfg(feature = "protocol")]
-use crate::runtime::builder::RemoteAssetBridgeLifecycle;
 use crate::runtime::builder::RuntimeBuilder;
 use flektor_contracts::domain::context::ProductScope;
 use flektor_contracts::domain::error::CoreError;
@@ -46,8 +44,6 @@ use flektor_contracts::port_bridge::{
     PORT_BRIDGE_CAPABILITY_QUEUE_REDELIVERY_V1, PORT_BRIDGE_CAPABILITY_REPLAY_V1, PortBridgeHealth,
     PortBridgeRequest, PortBridgeTransport,
 };
-#[cfg(feature = "protocol")]
-use flektor_contracts::ports::ResourceLifecycle;
 use flektor_contracts::ports::{AUDIT_APPEND_CAPABILITY, AUDIT_QUERY_CAPABILITY};
 #[cfg(all(feature = "code", feature = "protocol"))]
 use flektor_contracts::ports::{
@@ -66,8 +62,6 @@ use flektor_runtime::composition::internal::EngineRuntimeConfig;
 use flektor_runtime::internal::StartOptions;
 #[cfg(all(feature = "code", feature = "protocol"))]
 use flektor_runtime::local::settle::Settle;
-#[cfg(feature = "protocol")]
-use std::time::Duration;
 struct CapabilityProvider;
 
 #[async_trait]
@@ -104,54 +98,6 @@ impl PortBridgeTransport for TestPortBridge {
             reason: None,
         })
     }
-}
-
-#[cfg(feature = "protocol")]
-struct AssetLifecycleBridge {
-    healthy: AtomicBool,
-    closed: AtomicBool,
-}
-
-#[cfg(feature = "protocol")]
-#[async_trait]
-impl PortBridgeTransport for AssetLifecycleBridge {
-    async fn invoke(&self, _request: PortBridgeRequest) -> Result<Value, CoreError> {
-        Ok(json!(null))
-    }
-
-    async fn capabilities(&self) -> Result<Vec<String>, CoreError> {
-        Ok(vec!["assetResolverPort".into()])
-    }
-
-    async fn health(&self) -> Result<PortBridgeHealth, CoreError> {
-        Ok(PortBridgeHealth {
-            ok: self.healthy.load(Ordering::Acquire),
-            status: "test".into(),
-            reason: None,
-        })
-    }
-
-    async fn close(&self) -> Result<(), CoreError> {
-        self.closed.store(true, Ordering::Release);
-        Ok(())
-    }
-}
-
-#[cfg(feature = "protocol")]
-#[tokio::test]
-async fn remote_asset_bridge_reports_health_and_closes() {
-    let transport = Arc::new(AssetLifecycleBridge {
-        healthy: AtomicBool::new(true),
-        closed: AtomicBool::new(false),
-    });
-    let lifecycle = RemoteAssetBridgeLifecycle {
-        transport: transport.clone(),
-    };
-    assert!(lifecycle.health().await.is_ok());
-    transport.healthy.store(false, Ordering::Release);
-    assert!(lifecycle.health().await.is_err());
-    assert!(lifecycle.shutdown(Duration::from_secs(1)).await.is_ok());
-    assert!(transport.closed.load(Ordering::Acquire));
 }
 
 fn complete_bridge_capabilities() -> Vec<String> {

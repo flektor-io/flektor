@@ -385,6 +385,37 @@ fn durability_rejects_sqlite_invalid_schemas_and_port_bridge_combinations() {
 }
 
 #[test]
+fn durable_persistence_accepts_only_auxiliary_adapters() {
+    // Arrange
+    let normalize = |adapter: &str| {
+        let envelope = HostConfigEnvelope::parse(&json!({
+            "durability": {
+                "backend": "postgres",
+                "connection": { "type": "secret_ref", "ref": "env:FLEKTOR_DATABASE_URL" }
+            },
+            "adapters": { adapter: { "local": true } }
+        }))
+        .expect("PostgreSQL durability with an adapter");
+        HostConfigNormalizer::normalize(
+            envelope,
+            HostConfigInputs {
+                port_bridge_endpoint: Some("http://127.0.0.1:4318".into()),
+                port_bridge_token: Some("t".repeat(64)),
+                ..HostConfigInputs::default()
+            },
+        )
+    };
+
+    // Act
+    let sink = normalize("logSink");
+    let store = normalize("executionStore");
+
+    // Assert
+    assert!(sink.expect("auxiliary adapter").port_bridge.is_some());
+    assert!(matches!(store, Err(HostConfigError::PolicyRejected { .. })));
+}
+
+#[test]
 fn durability_selects_a_base_and_modules_and_rejects_unknown_names() {
     // Arrange
     let durability = |base: &str, module: &str| {

@@ -13,6 +13,7 @@ import {
 import { CODE_WORKER_CAPABILITY } from '@flektor-io/client/code';
 import {
   CodeActivationExecutor,
+  type CodeLogWriter,
   type CodeWorkflowCallback,
 } from '../../client/src/code-activation-executor.js';
 import type { CodeWorkflowDefinition } from '@flektor-io/code';
@@ -56,10 +57,15 @@ export class CodeActivationReservation {
 
 export class CodeActivationWorkerManager {
   private readonly entries = new Map<string, CodeWorkerEntry>();
-  private readonly executor = new CodeActivationExecutor();
+  private readonly executor: CodeActivationExecutor;
   private closed = false;
 
-  constructor(private readonly engine: FlektorEngineClient) {}
+  constructor(
+    private readonly engine: FlektorEngineClient,
+    writeLog?: CodeLogWriter,
+  ) {
+    this.executor = new CodeActivationExecutor(writeLog);
+  }
 
   reserve(definition: CodeWorkflowDefinition): CodeActivationReservation {
     if (this.closed)

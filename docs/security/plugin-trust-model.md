@@ -38,6 +38,10 @@ macOS and Windows, `flektorctl components prepare` therefore asks for confirmati
 when the target is the local platform. Without a terminal it stops with
 `COMPONENT_CONSENT_REQUIRED`. The answer is stored for later runs on that machine.
 
+The `permissions` of a component project must cover what every selected package declares. When one is
+missing, `components prepare` stops with `COMPONENT_PERMISSIONS_MISSING` and prints the exact values to
+add.
+
 Selecting a bundled connector by name grants the permissions that the connector declares. It does
 not grant network access: the Host still denies every origin outside `egressOrigins`.
 

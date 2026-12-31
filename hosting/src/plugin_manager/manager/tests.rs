@@ -32,6 +32,8 @@ use std::io::{Cursor, Error as IoError};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf as PathPathBuf;
 use std::process::id as ProcessId;
+use std::sync::Barrier;
+use std::thread::scope;
 use zstd::stream::encode_all as StreamEncodeAll;
 
 fn test_provenance() -> PluginProvenance {
@@ -2608,6 +2610,93 @@ fn a_root_cannot_revoke_itself_in_the_index_it_signs() {
         result,
         Err(PluginError::Invalid(message)) if message.contains("cannot revoke its own")
     ));
+}
+
+#[test]
+fn simultaneous_ledger_writes_keep_every_accepted_sequence() {
+    // Arrange
+    let directory = tempfile::tempdir().expect("ledger directory");
+    let ledger_path = directory.path().join("trust-ledger.json");
+    let start = Barrier::new(8);
+
+    // Act
+    let results = scope(|threads| {
+        (0..8_u64)
+            .map(|writer| {
+                let (start, ledger_path) = (&start, &ledger_path);
+                threads.spawn(move || {
+                    let mut ledger = TrustLedger::default();
+                    ledger.sequences.insert("shared".into(), writer);
+                    ledger.sequences.insert(format!("own-{writer}"), 1);
+                    start.wait();
+                    ledger.persist(ledger_path)
+                })
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|writer| writer.join().expect("ledger writer"))
+            .collect::<Vec<_>>()
+    });
+    let stored = TrustLedger::load(&ledger_path).expect("stored ledger");
+
+    // Assert
+    assert!(results.iter().all(Result::is_ok), "{results:?}");
+    assert_eq!(stored.sequences["shared"], 7);
+    assert_eq!(stored.sequences.len(), 9);
+}
+
+#[test]
+fn ledger_rejects_different_bytes_that_another_host_did_not_accept() {
+    // Arrange
+    let directory = tempfile::tempdir().expect("ledger directory");
+    let ledger_path = directory.path().join("trust-ledger.json");
+    let ledger = |digest: &str| {
+        let mut ledger = TrustLedger::default();
+        ledger.sequences.insert("stable".into(), 4);
+        ledger
+            .sequence_digests
+            .insert("stable".into(), digest.into());
+        ledger
+    };
+    ledger("first").persist(&ledger_path).expect("first ledger");
+
+    // Act
+    let result = ledger("second").persist(&ledger_path);
+    let stored = TrustLedger::load(&ledger_path).expect("stored ledger");
+
+    // Assert
+    assert!(matches!(
+        result,
+        Err(PluginError::SequenceConflict { sequence: 4 })
+    ));
+    assert_eq!(stored.sequence_digests["stable"], "first");
+}
+
+#[test]
+fn simultaneous_installs_of_one_package_all_succeed() {
+    // Arrange
+    let directory = tempfile::tempdir().expect("install root");
+    let files = BTreeMap::from([("bin/operator".into(), b"operator".to_vec())]);
+    let package = manifest("demo", &files);
+    let start = Barrier::new(8);
+
+    // Act
+    let results = scope(|threads| {
+        (0..8)
+            .map(|_| {
+                threads.spawn(|| {
+                    start.wait();
+                    PluginInstaller::new(directory.path()).install_manifest(&package, &files)
+                })
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|install| install.join().expect("installer"))
+            .collect::<Vec<_>>()
+    });
+
+    // Assert
+    assert!(results.iter().all(Result::is_ok), "{results:?}");
 }
 
 #[test]

@@ -1,6 +1,7 @@
 import type {
   DefinedHostOperator,
   HostOperatorContext,
+  HostOperatorLogger,
   HostOperatorDescriptor,
 } from '@flektor-io/core';
 import {
@@ -18,6 +19,14 @@ import type {
   KernelRunOptions,
   StandaloneEnvironment,
 } from './types.js';
+
+const discard = async (): Promise<void> => {};
+const discardingLogger: HostOperatorLogger = {
+  debug: discard,
+  info: discard,
+  warn: discard,
+  error: discard,
+};
 
 export function standaloneEnvironmentValue(
   environment: StandaloneEnvironment,
@@ -109,6 +118,7 @@ export async function invokeOperator(
       deadlineAt: currentTime.getTime() + operator.timeoutMs,
       signal: operationSignal,
       secretHandles,
+      logger: discardingLogger,
       async resolveSecret(handle) {
         if (!secretHandles.includes(handle))
           throw new HostOperatorError(
