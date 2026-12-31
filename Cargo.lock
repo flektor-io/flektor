@@ -2263,7 +2263,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-app-benchmarks"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "axum",
@@ -2307,7 +2307,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-app-benchmarks-cluster-tests"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2327,14 +2327,14 @@ dependencies = [
 
 [[package]]
 name = "flektor-app-benchmarks-runtime-loom-tests"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "loom",
 ]
 
 [[package]]
 name = "flektor-app-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anstream",
  "async-trait",
@@ -2376,7 +2376,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-app-component-runner"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-host",
  "tokio",
@@ -2384,7 +2384,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-app-loopback"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "axum",
@@ -2419,7 +2419,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-app-playground"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "axum",
@@ -2466,7 +2466,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-app-process-launcher"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-app-loopback",
  "libloading",
@@ -2475,7 +2475,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-cache"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-plugin-sdk",
  "hex",
@@ -2486,7 +2486,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-cache-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2512,7 +2512,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-data-plane"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-plugin-sdk",
  "serde",
@@ -2521,7 +2521,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-data-plane-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2546,7 +2546,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-data-validation"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-plugin-sdk",
@@ -2557,7 +2557,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-data-validation-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-connector-data-validation",
  "flektor-host",
@@ -2566,7 +2566,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-dataframe"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-plugin-sdk",
@@ -2577,7 +2577,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-dataframe-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-connector-dataframe",
@@ -2596,7 +2596,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-decision-table"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-plugin-sdk",
@@ -2608,7 +2608,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-decision-table-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-connector-decision-table",
  "flektor-host",
@@ -2617,7 +2617,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-docker"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-plugin-sdk",
  "serde",
@@ -2626,7 +2626,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-docker-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "bytes",
@@ -2647,7 +2647,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-http"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-plugin-sdk",
@@ -2657,7 +2657,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-http-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2681,7 +2681,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-kubernetes"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-plugin-sdk",
  "serde",
@@ -2690,7 +2690,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-kubernetes-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2711,7 +2711,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-messaging"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-plugin-sdk",
  "serde",
@@ -2720,7 +2720,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-messaging-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2751,7 +2751,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-python"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-plugin-sdk",
@@ -2761,7 +2761,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-python-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-connector-python",
@@ -2778,7 +2778,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-reconcile"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-plugin-sdk",
@@ -2790,7 +2790,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-reconcile-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-connector-reconcile",
  "flektor-host",
@@ -2799,7 +2799,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-s3"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2810,7 +2810,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-s3-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2828,7 +2828,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-shell"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-plugin-sdk",
  "serde",
@@ -2837,7 +2837,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-shell-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-connector-shell",
@@ -2854,7 +2854,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-sql"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-plugin-sdk",
@@ -2864,7 +2864,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-sql-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2886,7 +2886,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-ssh"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-plugin-sdk",
  "serde",
@@ -2895,7 +2895,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-ssh-provider"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-connector-ssh",
@@ -2917,7 +2917,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-contracts"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2949,7 +2949,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2991,7 +2991,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-host"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "axum",
@@ -3050,7 +3050,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-hosting-testkit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-plugin-sdk",
  "hex",
@@ -3064,7 +3064,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-infrastructure-audit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "flektor-contracts",
@@ -3080,7 +3080,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-infrastructure-control-redis"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3100,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-infrastructure-queue-kafka"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3124,7 +3124,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-infrastructure-secrets-vault"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "axum",
@@ -3141,7 +3141,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-infrastructure-telemetry"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3157,7 +3157,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-operation-catalog-exporter"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-connector-cache",
  "flektor-connector-data-plane",
@@ -3180,7 +3180,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-plugin-sdk"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "futures",
@@ -3202,7 +3202,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-runtime"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3231,7 +3231,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-sdk"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "axum",
@@ -3277,7 +3277,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-sdk-wasm-authoring"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flektor-connector-decision-table",
  "flektor-contracts",
