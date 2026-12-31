@@ -5151,28 +5151,10 @@
         "rust",
         "method",
         "",
-        "pub fn flektor_sdk::host::HostAuditProducerOptions::clone(&self) -> Self",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.2324a0ca3c83781f"
-      ],
-      [
-        "rust",
-        "method",
-        "",
         "pub fn flektor_sdk::host::HostAuditProducerOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.host",
         "surface.rust.api.ae64be4b2a3c154e"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostAuditProducerOptions::eq(&self, &Self) -> bool",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.4802b2ecd6659ae4"
       ],
       [
         "rust",
@@ -5196,37 +5178,10 @@
         "rust",
         "method",
         "",
-        "pub fn flektor_sdk::host::HostAuditQueryOptions::clone(&self) -> Self",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.1c2566a8f5f50857"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostAuditQueryOptions::default() -> Self",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.ad9878ccaacf4acc"
-      ],
-      [
-        "rust",
-        "method",
-        "",
         "pub fn flektor_sdk::host::HostAuditQueryOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.host",
         "surface.rust.api.3991874265d04f2c"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostAuditQueryOptions::eq(&self, &Self) -> bool",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.d82cbf5a1b2954b0"
       ],
       [
         "rust",
@@ -26881,6 +26836,51 @@
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.host",
         "surface.rust.api.9f5a9c5bff069406"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditProducerOptions::clone(&self) -> flektor_sdk::host::HostAuditProducerOptions",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.7607828ec28671e2"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditProducerOptions::eq(&self, &flektor_sdk::host::HostAuditProducerOptions) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.a386a45178b2bca5"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditQueryOptions::clone(&self) -> flektor_sdk::host::HostAuditQueryOptions",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.8247ad68ce55b417"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditQueryOptions::default() -> flektor_sdk::host::HostAuditQueryOptions",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.b9a2622ca0ee86aa"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditQueryOptions::eq(&self, &flektor_sdk::host::HostAuditQueryOptions) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.48ca1c4703a788b2"
       ],
       [
         "typescript",

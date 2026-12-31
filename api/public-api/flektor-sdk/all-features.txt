@@ -5911,10 +5911,10 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostAuditOption
 pub flektor_sdk::host::HostAuditProducerOptions::attributes_schema: serde_json::value::Value
 pub flektor_sdk::host::HostAuditProducerOptions::producer_id: alloc::string::String
 impl core::clone::Clone for flektor_sdk::host::HostAuditProducerOptions
-pub fn flektor_sdk::host::HostAuditProducerOptions::clone(&self) -> Self
+pub fn flektor_sdk::host::HostAuditProducerOptions::clone(&self) -> flektor_sdk::host::HostAuditProducerOptions
 impl core::cmp::Eq for flektor_sdk::host::HostAuditProducerOptions
 impl core::cmp::PartialEq for flektor_sdk::host::HostAuditProducerOptions
-pub fn flektor_sdk::host::HostAuditProducerOptions::eq(&self, &Self) -> bool
+pub fn flektor_sdk::host::HostAuditProducerOptions::eq(&self, &flektor_sdk::host::HostAuditProducerOptions) -> bool
 impl core::fmt::Debug for flektor_sdk::host::HostAuditProducerOptions
 pub fn flektor_sdk::host::HostAuditProducerOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::host::HostAuditProducerOptions
@@ -5932,12 +5932,12 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostAuditProduc
 #[non_exhaustive] pub struct flektor_sdk::host::HostAuditQueryOptions
 pub flektor_sdk::host::HostAuditQueryOptions::enabled: bool
 impl core::clone::Clone for flektor_sdk::host::HostAuditQueryOptions
-pub fn flektor_sdk::host::HostAuditQueryOptions::clone(&self) -> Self
+pub fn flektor_sdk::host::HostAuditQueryOptions::clone(&self) -> flektor_sdk::host::HostAuditQueryOptions
 impl core::cmp::Eq for flektor_sdk::host::HostAuditQueryOptions
 impl core::cmp::PartialEq for flektor_sdk::host::HostAuditQueryOptions
-pub fn flektor_sdk::host::HostAuditQueryOptions::eq(&self, &Self) -> bool
+pub fn flektor_sdk::host::HostAuditQueryOptions::eq(&self, &flektor_sdk::host::HostAuditQueryOptions) -> bool
 impl core::default::Default for flektor_sdk::host::HostAuditQueryOptions
-pub fn flektor_sdk::host::HostAuditQueryOptions::default() -> Self
+pub fn flektor_sdk::host::HostAuditQueryOptions::default() -> flektor_sdk::host::HostAuditQueryOptions
 impl core::fmt::Debug for flektor_sdk::host::HostAuditQueryOptions
 pub fn flektor_sdk::host::HostAuditQueryOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::host::HostAuditQueryOptions
