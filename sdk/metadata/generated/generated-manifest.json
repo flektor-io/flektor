@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "contractVersion": "1.0.0",
-  "protoDigest": "sha256:74deeb7ccb81caec15cddc3dadec95673359eb99e8f3b2d5f64ce0e8f3e28180",
-  "publicSurfaceDigest": "sha256:77881651bb080e0167f18c17c00d6e5ef0e30056edfda2b8395279eb7a81d16d",
+  "protoDigest": "sha256:8396f13a94fe49b40af71145f1adbc62ed470b686e0133efa96477f14a197c33",
+  "publicSurfaceDigest": "sha256:5a383433cf9bd3d432a97a896c4967be8f07ae3ea2684b28dc3d8e78242a718c",
   "authoringSchemaDigest": "sha256:e7e3b102758ccd178bb61786982ae19dab538a353ee397a6a530aee5d6d767ce",
   "authoringSource": "contracts/1.0.0/schemas/authoring.schema.json",
   "contractDigests": {
@@ -11,14 +11,14 @@
     "operationsSchema": "sha256:b56268ea68f8f9e75372655ae9cf4a417d9ef2ab3a8cc73df3d87680e3274d1f",
     "errorsSchema": "sha256:c1a91cdd92f6fd138cca2008fe683273584080aaa773d52e204b2afe9777342b",
     "sdkAbi": "sha256:bf5a94c091821b23ec877a8438a380c668117a97a71641e7a8e672f448b6156e",
-    "operations": "sha256:165fd0bbc012cb8a719b92dcfc798f7d11b7f5e2131340331d6ecd2b6df828ac",
+    "operations": "sha256:15b76d7ac45abd3f3cb7ff63688c864c0ecd9553b86114cbf7cb699eab0eb4bb",
     "errors": "sha256:d6d0502abb29769b0e36a284c0d42532005687d9cd39a49e88655091dafe8fbf",
-    "retryCatalog": "sha256:a6def7d39f3a11870bee02aa21fcf39370b919f97869a60607da617d59f8724c",
-    "proto": "sha256:74deeb7ccb81caec15cddc3dadec95673359eb99e8f3b2d5f64ce0e8f3e28180",
-    "bundle": "sha256:a1a3457aab5390a694d72622231361f43bbda56c1605865ee9abc3fdbeb97439",
+    "retryCatalog": "sha256:5d88029a284a080c1395b7902134131e631c0421077cddae42aa179879d461f0",
+    "proto": "sha256:8396f13a94fe49b40af71145f1adbc62ed470b686e0133efa96477f14a197c33",
+    "bundle": "sha256:f9d1da958da20f8d238a231f8f6f6a68f8ea62c086b290e46ee591bc8c468945",
     "bundleSchema": "sha256:ac6a0505fa8b80cceb17682da5e37b07b04ff311d8444628a3b9ba21a6dce7ac",
-    "bundleBaseline": "sha256:93c68d77c47256f557e875a390c68924d1b65163c31488721d5deff901994444",
-    "neutralFixture": "sha256:df29fefe2a1fa9b0317e441a5350921a1c31c581e4c101198b0f2901c8778a93",
+    "bundleBaseline": "sha256:e35d81f39dd91bde4d3901e4b9721369a7fc0464e6a0a53b7451aca14c4abd19",
+    "neutralFixture": "sha256:ee92b725ff450a7cc9566f24017f28c48abddf87d1045b2c0b6c84d4ed4a7fac",
     "fixtureSchema": "sha256:42b28f6df8a3a13a868d59fb3c8d97dcda105cd8c7743f9ac693e2624257dc13",
     "featureDecisionSnapshotSchema": "sha256:d529694f72469582c99f3909191cc2427c499620c31de3f18567b6f9bee8e577",
     "capabilityDescriptors": "sha256:be0fa0c46625f9cfcd9d3082712060b25e43c5e51236bc6988d3f779203cea48",
@@ -50,13 +50,13 @@
   ],
   "artifacts": {
     "sdk/rust/src/authoring_semantic.rs": "sha256:6e5447660c992987beec74b6e18bbf990fe5b6b16094f73e8039ec5d582f7945",
-    "hosting/src/transport_impl/contract_bundle.rs": "sha256:9a58b61cca61c1c0257cd0949993436adf126a2cfc2fccd14556dfd34e7f8c63"
+    "hosting/src/transport_impl/contract_bundle.rs": "sha256:632e8302fe22dd6c380fd22afa0f58c4f9245a91d98f344865da883c3728b96c"
   },
-  "contractDigest": "sha256:a1a3457aab5390a694d72622231361f43bbda56c1605865ee9abc3fdbeb97439",
+  "contractDigest": "sha256:f9d1da958da20f8d238a231f8f6f6a68f8ea62c086b290e46ee591bc8c468945",
   "contractBundleSource": "contracts/1.0.0/contract.json",
   "contractRelease": {
     "contractVersion": "1.0.0",
-    "contractDigest": "sha256:a1a3457aab5390a694d72622231361f43bbda56c1605865ee9abc3fdbeb97439",
+    "contractDigest": "sha256:f9d1da958da20f8d238a231f8f6f6a68f8ea62c086b290e46ee591bc8c468945",
     "generator": "flektor-contract-bundle/1",
     "sdkArtifact": "published-sdk",
     "source": "contracts/1.0.0/contract.json",

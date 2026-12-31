@@ -8,10 +8,12 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::host_status::deserialize_u64;
+use super::protobuf_integer;
 use super::{
     BatchOperations, ExecutionHandle, ExecutionRef, Executions, FlektorError, MigrationBlocker,
     Scope, Worker, from_value,
 };
+use flektor_contracts::domain::state::HumanTaskView;
 use flektor_contracts::domain::utils::CanonicalJson;
 use flektor_host::protocol_impl::flektor_control_v1 as pb;
 
@@ -21,6 +23,7 @@ const UPDATE_METHOD: &str = "/flektor.control.v1.ControlService/SubmitUpdate";
 const UPDATE_RESULT_METHOD: &str = "/flektor.control.v1.ControlService/GetUpdateResult";
 const SETTLE_PROMISE_METHOD: &str = "/flektor.control.v1.ControlService/SettlePromise";
 const GET_PROMISE_METHOD: &str = "/flektor.control.v1.ControlService/GetPromise";
+const LIST_HUMAN_TASKS_METHOD: &str = "/flektor.control.v1.ControlService/ListHumanTasks";
 const JSON_CONTENT_TYPE: &str = "application/json";
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -103,9 +106,17 @@ pub struct BatchTimeRange {
 pub struct BatchSelector {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workflow_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        alias = "pinnedWorkflowVersion",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub pinned_workflow_version: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        alias = "pinnedBuildId",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub pinned_build_id: Option<String>,
     #[serde(default)]
     pub statuses: Vec<String>,
@@ -142,6 +153,7 @@ pub struct PreviewBatchRequest {
 #[allow(missing_docs)]
 pub struct BatchItem {
     pub execution: ExecutionRef,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_i64")]
     pub observed_revision: i64,
     pub eligible: bool,
     pub reason: String,
@@ -178,8 +190,11 @@ pub struct BatchPreview {
     pub preview_id: String,
     pub preview_digest: String,
     pub expires_at: String,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub total: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub eligible: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub ineligible: u64,
     #[serde(default)]
     pub items: Vec<BatchItem>,
@@ -187,7 +202,7 @@ pub struct BatchPreview {
     pub next_cursor: String,
     #[serde(default)]
     pub visibility_lag_exceeded: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64_map")]
     pub by_plan_class: BTreeMap<String, u64>,
 }
 
@@ -246,14 +261,23 @@ pub struct BatchReceipt {
     pub preview_digest: String,
     pub action: BatchAction,
     pub state: BatchState,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub total: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub eligible: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub restarted: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub skipped: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub conflicts: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub ineligible: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub failed: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub consecutive_failures: u64,
+    #[serde(default, deserialize_with = "protobuf_integer::deserialize_u64")]
     pub revision: u64,
     pub created_at: String,
     pub updated_at: String,
@@ -747,6 +771,24 @@ impl Worker {
             )
             .await?;
         Self::promise_view(&response, promise)
+    }
+
+    pub(super) async fn list_human_tasks(
+        &self,
+        execution: ExecutionRef,
+    ) -> Result<Vec<HumanTaskView>, FlektorError> {
+        let response = self
+            .call(
+                LIST_HUMAN_TASKS_METHOD,
+                json!({"scope": self.scope, "execution": execution}),
+            )
+            .await?;
+        let bytes = response
+            .get("tasksJson")
+            .and_then(Value::as_str)
+            .and_then(|encoded| STANDARD.decode(encoded).ok())
+            .ok_or(FlektorError::MissingResponse("human task list"))?;
+        Ok(serde_json::from_slice(&bytes)?)
     }
 
     fn promise_digest(kind: &str, outcome: &Value) -> Result<String, FlektorError> {

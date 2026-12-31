@@ -595,6 +595,7 @@ impl HostStorageModule {
                 | Self::Locks
                 | Self::HumanTasks
                 | Self::Visibility
+                | Self::Batch
                 | Self::Audit
                 | Self::Artifacts
         )

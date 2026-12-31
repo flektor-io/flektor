@@ -363,6 +363,16 @@
       "session.remote-register-run"
     ],
     [
+      "rust.method.executions.human_tasks",
+      "rust",
+      "method",
+      "Executions",
+      "human_tasks",
+      "sdk/rust/src/client/families.rs",
+      "executions.humanTasks",
+      "session.remote-register-run"
+    ],
+    [
       "rust.method.executions.hold_pending_gate",
       "rust",
       "method",
@@ -880,6 +890,16 @@
       "pendingStatus",
       "sdk/typescript/packages/sdk/src/runtime-api.ts",
       "executions.pendingStatus",
+      "session.remote-register-run"
+    ],
+    [
+      "typescript.method.worker.human-tasks",
+      "typescript",
+      "method",
+      "Worker",
+      "humanTasks",
+      "sdk/typescript/packages/sdk/src/runtime-api.ts",
+      "executions.humanTasks",
       "session.remote-register-run"
     ],
     [
@@ -6739,6 +6759,15 @@
         "sdk/rust/src/client/families.rs",
         "executions.pendingStatus",
         "surface.rust.Executions.pending_status"
+      ],
+      [
+        "rust",
+        "method",
+        "Executions",
+        "human_tasks",
+        "sdk/rust/src/client/families.rs",
+        "executions.humanTasks",
+        "surface.rust.Executions.human_tasks"
       ],
       [
         "rust",
@@ -28198,6 +28227,24 @@
       ],
       [
         "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::Executions<'a>::human_tasks(&self, flektor_sdk::client::ExecutionRef) -> core::result::Result<alloc::vec::Vec<flektor_contracts::domain::state::human_task::durable::HumanTaskView>, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.Executions",
+        "surface.rust.api.6a0105c6fc448605"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub use flektor_sdk::client::HumanTaskView",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.37e24c2879afc992"
+      ],
+      [
+        "rust",
         "type",
         "",
         "pub enum flektor_sdk::host::HostKafkaSaslMechanism",
@@ -43450,6 +43497,51 @@
         "sdk/typescript/packages/sdk/src/adapter-sections.ts",
         "integration.runtime.HostAdapterSections",
         "surface.typescript.runtime.HostAdapterSections"
+      ],
+      [
+        "typescript",
+        "method",
+        "Executions",
+        "humanTasks",
+        "sdk/typescript/packages/sdk/src/families.ts",
+        "integration.Executions.humanTasks",
+        "surface.typescript.Executions.humanTasks"
+      ],
+      [
+        "typescript",
+        "method",
+        "nestjs.FlektorControlClient",
+        "listHumanTasks",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.nestjs.FlektorControlClient.listHumanTasks",
+        "surface.typescript.nestjs.FlektorControlClient.listHumanTasks"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.HumanTaskView",
+        "sdk/typescript/packages/client/src/contracts.ts",
+        "integration.runtime.HumanTaskView",
+        "surface.typescript.runtime.HumanTaskView"
+      ],
+      [
+        "typescript",
+        "method",
+        "runtime.Executions",
+        "humanTasks",
+        "sdk/typescript/packages/sdk/src/families.ts",
+        "integration.runtime.Executions.humanTasks",
+        "surface.typescript.runtime.Executions.humanTasks"
+      ],
+      [
+        "typescript",
+        "method",
+        "connect.FlektorControlClient",
+        "listHumanTasks",
+        "sdk/typescript/packages/client/src/clients.ts",
+        "integration.connect.FlektorControlClient.listHumanTasks",
+        "surface.typescript.connect.FlektorControlClient.listHumanTasks"
       ],
       [
         "typescript",

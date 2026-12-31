@@ -99,6 +99,8 @@ use waits::{ResultKind, TerminalResultTask, WaitRegistry};
 
 #[cfg(feature = "protocol")]
 mod protobuf_integer {
+    use std::collections::BTreeMap;
+
     use serde::Deserialize;
     use serde::de::{self, Deserializer};
 
@@ -134,6 +136,23 @@ mod protobuf_integer {
                     .map_err(|_| "integer string is outside the u64 range".into()),
             }
         }
+    }
+
+    pub(super) fn deserialize_u64_map<'de, D>(
+        deserializer: D,
+    ) -> Result<BTreeMap<String, u64>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        BTreeMap::<String, JsonInteger>::deserialize(deserializer)?
+            .into_iter()
+            .map(|(key, value)| {
+                value
+                    .into_u64()
+                    .map(|value| (key, value))
+                    .map_err(de::Error::custom)
+            })
+            .collect()
     }
 
     pub(super) fn deserialize_i64<'de, D>(deserializer: D) -> Result<i64, D::Error>
@@ -187,6 +206,8 @@ mod session;
 mod types;
 #[cfg(feature = "protocol")]
 mod visibility_wire;
+
+pub use flektor_contracts::domain::state::HumanTaskView;
 #[cfg(feature = "protocol")]
 mod waits;
 #[cfg(feature = "protocol")]
