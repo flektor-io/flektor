@@ -14,6 +14,9 @@ mod postgres_archive;
 mod postgres_backlog_alerts;
 #[path = "postgres/postgres_blob_refs.rs"]
 mod postgres_blob_refs;
+#[cfg(feature = "audit")]
+#[path = "postgres/postgres_business_audit.rs"]
+mod postgres_business_audit;
 #[path = "postgres/postgres_command_receipts.rs"]
 mod postgres_command_receipts;
 #[path = "postgres/postgres_commit_round_trips.rs"]

@@ -60,6 +60,7 @@ export const PROFILE_CAPABILITIES = {
     'decision-table',
     'decimal',
     'telemetry-otlp',
+    'adapter-audit',
   ],
 } as const;
 export const NATIVE_BRIDGE_ARTIFACT_CAPABILITIES = [
@@ -70,6 +71,7 @@ export const NATIVE_BRIDGE_ARTIFACT_CAPABILITIES = [
   'decision-table',
   'decimal',
   'telemetry-otlp',
+  'adapter-audit',
   'testing-session',
 ] as const;
 

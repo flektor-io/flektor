@@ -33,8 +33,30 @@ impl NormalizedHostConfig {
             Some(secrets),
         )
         .await?
-        .map(|adapters| self.sections.compose(adapters))
+        .map(|adapters| {
+            let adapters = self.sections.compose(adapters, secrets)?;
+            self.grant_audit_readers(&adapters);
+            Ok(adapters)
+        })
         .transpose()
+    }
+
+    /// The identities of the Host options can read the audit with the grants that they have.
+    fn grant_audit_readers(&self, adapters: &AdapterBundle) {
+        #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
+        if let Some(audit) = adapters.configured_business_audit() {
+            for credential in &self.security.credentials {
+                if let Some(identity) = &credential.identity {
+                    audit.authorization().grant(
+                        &identity.issuer,
+                        &identity.subject,
+                        &credential.grants,
+                    );
+                }
+            }
+        }
+        #[cfg(not(all(feature = "audit", not(target_arch = "wasm32"))))]
+        let _ = adapters;
     }
 
     /// Creates the resolver of every secret reference of the Host, with `file:` secrets in the
@@ -101,6 +123,7 @@ impl SecretSources {
             storage.extend(promise_escrow_key.iter().map(|key| key.reference.clone()));
         }
         let mut references = storage.clone();
+        references.extend(config.sections.secret_references().map(ToOwned::to_owned));
         if let Some(otlp) = &config.otlp {
             references.extend(otlp.headers.values().map(|secret| secret.reference.clone()));
         }

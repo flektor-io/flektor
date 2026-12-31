@@ -203,6 +203,18 @@ impl ServerProfile {
             HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])
                 .map_err(|_| ServerProfileError::HttpClient)?,
         );
+        // The callers of the server are the ones that can read the audit.
+        let business_audit = adapters
+            .as_ref()
+            .and_then(|adapters| adapters.configured_business_audit())
+            .cloned();
+        if let Some(audit) = &business_audit {
+            for caller in &self.callers {
+                audit
+                    .authorization()
+                    .grant(&self.identity.issuer, &caller.subject, &caller.grants);
+            }
+        }
         let mut builder = RuntimeBuilder::new()
             .with_config(normalized.runtime)
             .with_tenant_quota_defaults(normalized.tenant_quota_defaults)
@@ -259,6 +271,9 @@ impl ServerProfile {
             .with_options(normalized.listener)
             .with_transport_limits(normalized.transport_limits)
             .with_caller_identities();
+        if let Some(audit) = business_audit {
+            server = server.with_business_audit(audit);
+        }
         if self.workflow_api {
             server = server.with_workflow_api();
         }

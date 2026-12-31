@@ -20,6 +20,8 @@ pub mod plugin_manager;
 #[cfg(feature = "plugin-host")]
 pub mod plugin_runtime;
 
+#[cfg(all(flektor_host_composition, feature = "audit"))]
+pub mod business_audit;
 #[cfg(flektor_host_composition)]
 pub mod host;
 

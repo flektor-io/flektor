@@ -20,6 +20,7 @@ graph-code = ["flektor-sdk/code", "components"]
 runtime = ["flektor-sdk/runtime", "graph-code", "flektor-sdk/plugins", "flektor-sdk/postgres", "secret-env", "secret-file", "flektor-sdk/secret-env", "flektor-sdk/secret-file"]
 service = [
     "runtime",
+    "flektor-sdk/audit",
     "alloc-jemalloc",
     "flektor-sdk/decimal",
     "dep:flektor-data-validation",

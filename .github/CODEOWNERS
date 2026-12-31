@@ -117,8 +117,6 @@
 /infrastructure/queue/kafka/ @flektor-io/maintainers
 # infrastructure_telemetry
 /infrastructure/telemetry/ @flektor-io/maintainers
-# infrastructure_audit
-/infrastructure/audit/ @flektor-io/maintainers
 # transport
 # hosting
 /hosting/testkit/ @flektor-io/maintainers

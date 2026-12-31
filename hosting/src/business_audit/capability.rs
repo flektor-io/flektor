@@ -1,5 +1,6 @@
 //! Explicit append and query capability adapters for business audit records.
 
+use crate::CapabilityBinding;
 use async_trait::async_trait;
 use flektor_contracts::ports::{
     AUDIT_APPEND_CAPABILITY, AUDIT_QUERY_CAPABILITY, AUDIT_TRUSTED_CONTEXT_METADATA_KEY,
@@ -10,7 +11,6 @@ use flektor_contracts::ports::{
 pub use flektor_contracts::ports::{
     AuditExternalPrincipal, AuditExternalQueryAuthenticatorPort, AuditExternalQueryError,
 };
-use flektor_host::CapabilityBinding;
 use flektor_plugin_sdk::{
     CapabilityInvocationRequest, CapabilityInvoker, CapabilityRequirement, ConnectorErrorKind,
     OperatorError,
@@ -19,6 +19,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
+
+/// Concurrent audit calls that one Host admits for each capability.
+const AUDIT_MAX_IN_FLIGHT: usize = 16;
 
 /// Service shared by an external audit HTTP endpoint and a consumer-owned authenticator.
 /// Tenant identity always comes from the authenticated principal, never from query input.
@@ -143,15 +146,17 @@ impl AuditAppendCapability {
             ));
         }
         let mut schema: Value = serde_json::from_str(include_str!(
-            "../../../contracts/1.0.0/schemas/flektor.audit.append.v1-request.schema.json"
+            "../../resources/contracts/schemas/flektor.audit.append.v1-request.schema.json"
         ))
         .map_err(|_| AuditError::StorageUnavailable)?;
         schema["properties"]["attributes"] = attributes_schema.schema().clone();
+        // Two producers with the same attributes keep different schema identities.
+        schema["x-flektor-producer"] = Value::String(producer_id.clone());
         let request_schema = serde_json::to_vec(&schema)
             .map_err(|_| AuditError::Invalid("append schema could not be canonicalized"))?;
         let request_schema_digest = digest(&request_schema);
         let response_schema_digest = schema_digest(include_str!(
-            "../../../contracts/1.0.0/schemas/flektor.audit.append.v1-response.schema.json"
+            "../../resources/contracts/schemas/flektor.audit.append.v1-response.schema.json"
         ));
         Ok(Self {
             store,
@@ -184,6 +189,10 @@ impl AuditAppendCapability {
 
 #[async_trait]
 impl CapabilityInvoker for AuditAppendCapability {
+    fn max_in_flight(&self, _capability: &str) -> Option<usize> {
+        Some(AUDIT_MAX_IN_FLIGHT)
+    }
+
     async fn invoke(&self, capability: &str, _input: Value) -> Result<Value, OperatorError> {
         if capability != AUDIT_APPEND_CAPABILITY {
             return Err(OperatorError::capability_missing(capability));
@@ -276,10 +285,10 @@ impl AuditQueryCapability {
             store,
             authorization,
             request_schema_digest: schema_digest(include_str!(
-                "../../../contracts/1.0.0/schemas/flektor.audit.query.v1-request.schema.json"
+                "../../resources/contracts/schemas/flektor.audit.query.v1-request.schema.json"
             )),
             response_schema_digest: schema_digest(include_str!(
-                "../../../contracts/1.0.0/schemas/flektor.audit.query.v1-response.schema.json"
+                "../../resources/contracts/schemas/flektor.audit.query.v1-response.schema.json"
             )),
         }
     }
@@ -306,6 +315,10 @@ impl AuditQueryCapability {
 
 #[async_trait]
 impl CapabilityInvoker for AuditQueryCapability {
+    fn max_in_flight(&self, _capability: &str) -> Option<usize> {
+        Some(AUDIT_MAX_IN_FLIGHT)
+    }
+
     async fn invoke(&self, capability: &str, _input: Value) -> Result<Value, OperatorError> {
         if capability != AUDIT_QUERY_CAPABILITY {
             return Err(OperatorError::capability_missing(capability));

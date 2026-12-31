@@ -72,7 +72,16 @@
     ],
     "businessAudit": [
       "businessAudit",
-      "businessAudit.backend"
+      "businessAudit.backend",
+      "businessAudit.cursorKey",
+      "businessAudit.cursorKey.type",
+      "businessAudit.cursorKey.ref",
+      "businessAudit.producers",
+      "businessAudit.producers[]",
+      "businessAudit.producers[].producerId",
+      "businessAudit.producers[].attributesSchema",
+      "businessAudit.query",
+      "businessAudit.query.enabled"
     ],
     "runtime": [
       "runtime",
@@ -474,6 +483,7 @@
     ]
   },
   "registryKeys": [
+    "businessAudit.cursorKey.ref",
     "durability.connection.ref",
     "durability.promiseEscrowKey.ref",
     "runtime.host.lanes[].limits.maxTimerMs",
@@ -596,7 +606,16 @@
       ],
       "businessAudit": [
         "businessAudit",
-        "businessAudit.backend"
+        "businessAudit.backend",
+        "businessAudit.cursorKey",
+        "businessAudit.cursorKey.type",
+        "businessAudit.cursorKey.ref",
+        "businessAudit.producers",
+        "businessAudit.producers[]",
+        "businessAudit.producers[].producerId",
+        "businessAudit.producers[].attributesSchema",
+        "businessAudit.query",
+        "businessAudit.query.enabled"
       ],
       "runtime": [
         "runtime",

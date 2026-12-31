@@ -122,7 +122,8 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     .port("scheduler", scheduler)
                     .port("timer", timer)
                     .resource(Arc::new(storage.readiness_resource()))
-                    .resource(schedule_dispatcher);
+                    .resource(schedule_dispatcher)
+                    .postgres_storage(storage.clone());
                 if modules.contains(PostgresModule::Cluster) {
                     let membership: Arc<dyn EngineMembershipPort> = Arc::new(
                         PostgresMembership::new(storage.clone(), EngineMembershipConfig::default())

@@ -172,10 +172,6 @@ name = "flektor-host"
 path = "hosting/testkit"
 name = "flektor-hosting-testkit"
 
-[packages."infrastructure/audit/Cargo.toml"]
-path = "infrastructure/audit"
-name = "flektor-infrastructure-audit"
-
 [packages."infrastructure/control/redis/Cargo.toml"]
 path = "infrastructure/control/redis"
 name = "flektor-infrastructure-control-redis"

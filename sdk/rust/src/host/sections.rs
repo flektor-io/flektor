@@ -12,7 +12,9 @@ mod job_queue;
 mod object_storage;
 mod secrets;
 
-pub use business_audit::HostBusinessAuditOptions;
+pub use business_audit::{
+    HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
+};
 pub use coordination::HostCoordinationOptions;
 pub use event_sources::HostEventSourceOptions;
 pub use http_ingress::HostHttpIngressOptions;
@@ -23,6 +25,8 @@ pub use secrets::HostSecretsOptions;
 use flektor_contracts::domain::error::CoreError;
 use flektor_host::host::AdapterBundle;
 use serde::{Deserialize, Serialize};
+
+use crate::plugins::api::SecretHandleResolver;
 
 /// The optional adapter sections. They have the same names in every SDK and in `flektor-server`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
@@ -67,11 +71,22 @@ impl HostAdapterSections {
         .find_map(|(selected, name)| selected.then_some(name))
     }
 
+    /// Returns the secret references that the selected sections read before the Host serves.
+    pub(crate) fn secret_references(&self) -> impl Iterator<Item = &str> {
+        self.business_audit
+            .iter()
+            .map(HostBusinessAuditOptions::cursor_key_reference)
+    }
+
     /// Adds the adapters of the selected sections to the storage adapters.
     ///
     /// Sections that other components write to come first. Ingress listeners and event sources come
     /// last, so that shutdown, which uses the reverse order, stops the intake before them.
-    pub(crate) fn compose(&self, mut adapters: AdapterBundle) -> Result<AdapterBundle, CoreError> {
+    pub(crate) fn compose(
+        &self,
+        mut adapters: AdapterBundle,
+        secrets: &dyn SecretHandleResolver,
+    ) -> Result<AdapterBundle, CoreError> {
         if let Some(coordination) = &self.coordination {
             adapters = coordination.compose(adapters)?;
         }
@@ -82,7 +97,7 @@ impl HostAdapterSections {
             adapters = object_storage.compose(adapters)?;
         }
         if let Some(business_audit) = &self.business_audit {
-            adapters = business_audit.compose(adapters)?;
+            adapters = business_audit.compose(adapters, secrets)?;
         }
         if let Some(http_ingress) = &self.http_ingress {
             adapters = http_ingress.compose(adapters)?;
@@ -100,7 +115,17 @@ mod tests {
     use flektor_host::host::AdapterBundle;
     use serde_json::json;
 
+    use crate::plugins::api::{OperatorError, SecretHandleResolver};
+
     use super::HostAdapterSections;
+
+    struct NoSecrets;
+
+    impl SecretHandleResolver for NoSecrets {
+        fn resolve(&self, _handle: &str) -> Result<Vec<u8>, OperatorError> {
+            Err(OperatorError::capability_unauthorized("secret handle"))
+        }
+    }
 
     #[test]
     fn a_section_that_the_binary_cannot_serve_names_its_capability() {
@@ -110,7 +135,7 @@ mod tests {
                 .expect("sections");
 
         // Act
-        let result = sections.compose(AdapterBundle::new());
+        let result = sections.compose(AdapterBundle::new(), &NoSecrets);
 
         // Assert
         assert!(matches!(

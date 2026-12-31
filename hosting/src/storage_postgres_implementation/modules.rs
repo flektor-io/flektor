@@ -287,6 +287,17 @@ postgres_modules! {
         ],
         migrations: [1 reads_from 1 => "../migrations/quarantine/0001_baseline.sql"],
     }
+    /// Append-only business audit.
+    Audit {
+        name: "audit",
+        requires: [Core],
+        tables: [
+            "flektor_audit_events",
+            "flektor_audit_keys",
+            "flektor_audit_sequences",
+        ],
+        migrations: [1 reads_from 1 => "../migrations/audit/0001_baseline.sql"],
+    }
 }
 
 impl PostgresModule {
@@ -489,7 +500,7 @@ mod tests {
 
         // Assert
         assert!(mismatches.is_empty(), "{mismatches:?}");
-        assert_eq!(assigned.len(), 75);
+        assert_eq!(assigned.len(), 78);
     }
 
     #[test]
@@ -497,7 +508,12 @@ mod tests {
         // Arrange
         // The fencing counter is one row that the store updates and never creates.
         let seed = "INSERT INTO flektor_engine_membership_epoch ";
-        let baselines = PostgresModule::ALL.iter().copied().flat_map(statements);
+        // The audit module also installs the triggers that keep its records append-only.
+        let baselines = PostgresModule::ALL
+            .iter()
+            .copied()
+            .filter(|module| *module != PostgresModule::Audit)
+            .flat_map(statements);
 
         // Act
         let rejected = baselines
@@ -559,7 +575,7 @@ mod tests {
         // Assert
         assert_eq!(table_count(minimal), 19);
         assert_eq!(table_count(PostgresBase::default().modules()), 29);
-        assert_eq!(table_count(PostgresModuleSet::all()), 75);
+        assert_eq!(table_count(PostgresModuleSet::all()), 78);
         assert!(batch.contains(PostgresModule::Visibility));
         assert!(batch.contains(PostgresModule::Retention));
         assert!(!batch.contains(PostgresModule::Cluster));
