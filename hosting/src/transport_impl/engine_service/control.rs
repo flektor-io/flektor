@@ -1085,6 +1085,17 @@ pub trait ControlHost: Send + Sync + 'static {
         ))
     }
 
+    async fn list_human_tasks(
+        &self,
+        _context: ControlRequestContext,
+        _request: pb::ListHumanTasksRequest,
+    ) -> Result<pb::ListHumanTasksResponse, ControlError> {
+        Err(ControlError::new(
+            ControlErrorCode::Unavailable,
+            "human task reads are not configured on this control host",
+        ))
+    }
+
     async fn create_schedule(
         &self,
         _context: ControlRequestContext,
@@ -2060,6 +2071,19 @@ impl pb::control_service_server::ControlService for ControlGrpcService {
         Ok(GrpcResponse::new(
             self.host
                 .invoke_artifact(context, request.into_inner())
+                .await
+                .map_err(Status::from)?,
+        ))
+    }
+
+    async fn list_human_tasks(
+        &self,
+        request: Request<pb::ListHumanTasksRequest>,
+    ) -> Result<GrpcResponse<pb::ListHumanTasksResponse>, Status> {
+        let context = grpc_context(&request);
+        Ok(GrpcResponse::new(
+            self.host
+                .list_human_tasks(context, request.into_inner())
                 .await
                 .map_err(Status::from)?,
         ))

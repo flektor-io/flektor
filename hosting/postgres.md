@@ -69,7 +69,7 @@ Data that only a newer binary understands makes the file breaking too.
 | `artifacts` | Blob references, object catalog, and S3 records | None |
 | `visibility` | Search index. **Connected** | None |
 | `retention` | Policies, archives, and holds. **Connected** | None |
-| `batch` | Batch recovery previews and ledger | `visibility`, `retention` |
+| `batch` | Batch recovery previews and ledger. **Connected** | `visibility`, `retention` |
 | `deployments` | Worker builds, placement, and rollouts | `cluster` |
 | `schedules` | Recurring workflows and the audit of their changes. **Connected** | None |
 | `locks` | Resource locks and waiters. **Connected** | None |
@@ -95,6 +95,10 @@ Data that only a newer binary understands makes the file breaking too.
   and count operations then work for those scopes. Only executions that change after a scope is
   enabled are indexed, and removing a scope from the configuration does not disable it in the
   database. Custom search attributes cannot be set yet.
+- `batch` composes the preview and ledger ports and the dispatcher that applies batches. The SDK
+  operations under `executions().batch()` and `flektorctl execution batch` then work. A preview
+  selects executions through the search index, so it also needs the `visibility` section for the
+  scope. Without the module they return `BATCH_PREVIEW_UNAVAILABLE` or the matching batch error.
 - `promises` requires `promiseEscrowKey`, a secret reference to a key of 64 hexadecimal characters.
   Create one with `openssl rand -hex 32`. Every Host of the database must use the same key, and a
   new key cannot read the tokens of the waiting workflows.

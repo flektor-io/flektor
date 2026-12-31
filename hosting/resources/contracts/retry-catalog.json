@@ -161,6 +161,10 @@
         "idempotency_key"
       ]
     },
+    "flektor.control.v1.ControlService.ListHumanTasks": {
+      "idempotent": true,
+      "receipt": false
+    },
     "flektor.control.v1.ControlService.GetPromise": {
       "idempotent": true,
       "receipt": false

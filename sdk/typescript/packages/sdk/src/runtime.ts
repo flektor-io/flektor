@@ -36,6 +36,7 @@ export type {
   FeatureDecisionSnapshot,
   FeatureDecisionType,
   ResolvedFeatureDecision,
+  HumanTaskView,
 } from '@flektor-io/client';
 export {
   ADMIN_PERMISSIONS,

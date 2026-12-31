@@ -967,6 +967,14 @@ impl ControlHost for EmbeddedControlHost {
         self.handle_invoke_artifact(context, request).await
     }
 
+    async fn list_human_tasks(
+        &self,
+        context: ControlRequestContext,
+        request: pb::ListHumanTasksRequest,
+    ) -> Result<pb::ListHumanTasksResponse, ControlError> {
+        self.handle_list_human_tasks(context, request).await
+    }
+
     async fn create_schedule(
         &self,
         context: ControlRequestContext,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "contractVersion": "1.0.0",
-  "contractDigest": "sha256:9660b784c1210f9e307132fcfa00c74d6aa740e8b0af9c87eeea45a4967e967a",
+  "contractDigest": "sha256:bf30e0378731d26c82b869dc97a45fb8ac2bb2ce4f21ff47a5f4e4b20e9fe50c",
   "featureDecisionCatalogDigest": "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055",
   "featureDecisionCatalog": [],
   "featureDecisionLimits": {
