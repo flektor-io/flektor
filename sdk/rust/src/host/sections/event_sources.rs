@@ -152,7 +152,7 @@ mod kafka_source {
                 kafka,
                 context.jobs_topic,
                 binding,
-                context.secrets,
+                context.secrets.as_ref(),
             )
             .await?;
             Ok(adapters.event_consumer(Arc::new(ingress)))

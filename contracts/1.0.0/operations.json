@@ -629,6 +629,13 @@
   ],
   "controlOperations": [
     {
+      "name": "flektor.control.v1.ControlService.InvokeArtifact",
+      "stability": "experimental",
+      "idempotent": false,
+      "receipt": false,
+      "keyFields": []
+    },
+    {
       "name": "flektor.control.v1.ControlService.SettlePromise",
       "stability": "experimental",
       "idempotent": true,

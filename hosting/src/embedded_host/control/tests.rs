@@ -510,6 +510,7 @@ mod control_authentication_inventory_tests {
         "send_signal",
         "settle_promise",
         "get_promise",
+        "invoke_artifact",
         "create_schedule",
         "get_schedule",
         "get_schedule_receipt",
@@ -1222,6 +1223,20 @@ mod control_authentication_inventory_tests {
                     }),
                     name: "inventory-promise".into(),
                     ..pb::GetPromiseRequest::default()
+                }
+            )
+        );
+        assert_authentication_rejection!(
+            host,
+            tested,
+            "invoke_artifact",
+            context,
+            host.invoke_artifact(
+                context,
+                pb::ArtifactRequest {
+                    scope: proto_scope(),
+                    operation: "describe".into(),
+                    ..pb::ArtifactRequest::default()
                 }
             )
         );

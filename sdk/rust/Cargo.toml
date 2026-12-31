@@ -50,6 +50,7 @@ metrics = ["dep:metrics", "flektor-core/metrics", "flektor-contracts/metrics", "
 campaign-metrics = ["flektor-contracts/campaign-metrics", "flektor-runtime?/campaign-metrics"]
 vault = ["runtime", "flektor-host/secret-vault"]
 postgres = ["runtime", "flektor-host/postgres", "flektor-host/postgres-promises"]
+s3 = ["postgres", "flektor-host/archive-s3"]
 memory-diagnostics = ["runtime", "flektor-host/memory-diagnostics"]
 kafka = ["postgres", "flektor-host/queue-kafka"]
 audit = ["postgres", "flektor-host/audit", "flektor-host/host-support"]

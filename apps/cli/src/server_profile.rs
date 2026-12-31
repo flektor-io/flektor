@@ -194,7 +194,7 @@ impl ServerProfile {
             .await
             .map_err(|_| ServerProfileError::Storage)?;
         let adapters = normalized
-            .configured_host_adapters(secrets.as_ref())
+            .configured_host_adapters(secrets.clone())
             .await
             .map_err(|_| ServerProfileError::Storage)?;
         // Workflow authors choose HTTP requests, so this provider can read no secret of the server.

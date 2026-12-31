@@ -596,6 +596,7 @@ impl HostStorageModule {
                 | Self::HumanTasks
                 | Self::Visibility
                 | Self::Audit
+                | Self::Artifacts
         )
     }
 }

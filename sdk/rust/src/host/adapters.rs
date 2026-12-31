@@ -80,13 +80,13 @@ impl NormalizedHostConfig {
     /// Returns `None` for a stateless Host, which has no adapter sections.
     pub async fn configured_host_adapters(
         &self,
-        secrets: &dyn SecretHandleResolver,
+        secrets: Arc<dyn SecretHandleResolver>,
     ) -> Result<Option<AdapterBundle>, CoreError> {
         let Some(durability) = DurabilityComposer::compose(
             &self.durability,
             self.sections.visibility.as_ref(),
             &self.engine_runtime.promises,
-            Some(secrets),
+            Some(secrets.as_ref()),
             None,
         )
         .await?
@@ -98,7 +98,7 @@ impl NormalizedHostConfig {
             production: self
                 .host_profile
                 .is_some_and(|selection| selection.id == HostProfile::DurableProduction),
-            #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
+            #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
             storage: Some(durability.storage),
             quarantine: durability.quarantine,
             jobs_topic: self
@@ -228,6 +228,11 @@ impl SecretSources {
             && let Ok(profile) = serde_json::to_value(profile)
         {
             Self::collect(&profile, &mut references);
+        }
+        if let Some(object_storage) = &config.sections.object_storage
+            && let Ok(object_storage) = serde_json::to_value(object_storage)
+        {
+            Self::collect(&object_storage, &mut references);
         }
         Self {
             storage,

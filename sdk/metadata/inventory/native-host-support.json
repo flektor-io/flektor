@@ -38,7 +38,8 @@
       "telemetry-otlp",
       "adapter-audit",
       "adapter-vault",
-      "adapter-oidc"
+      "adapter-oidc",
+      "adapter-s3"
     ]
   },
   "artifact": {
@@ -59,6 +60,7 @@
       "adapter-audit",
       "adapter-vault",
       "adapter-oidc",
+      "adapter-s3",
       "testing-session"
     ]
   },

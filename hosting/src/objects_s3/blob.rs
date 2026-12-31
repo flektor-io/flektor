@@ -46,6 +46,11 @@ impl BlobUploadRelay {
         })
     }
 
+    /// Creates a relay whose leases no other Host shares.
+    pub fn with_unique_consumer(store: S3BlobStore, batch_size: usize) -> Result<Self, CoreError> {
+        Self::new(store, Uuid::new_v4().to_string(), batch_size)
+    }
+
     pub async fn run_once(&self, context: &NodeContext) -> Result<usize, CoreError> {
         self.store
             .reconcile_uploads(context, &self.consumer_id, self.batch_size)

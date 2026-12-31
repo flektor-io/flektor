@@ -403,7 +403,7 @@ class PackageNativeHostsTests(unittest.TestCase):
         )
         self.assertEqual(
             service_capabilities,
-            {"http", "cache-redis", "data-validation", "decision-table", "decimal", "telemetry-otlp", "adapter-audit", "adapter-vault", "adapter-oidc"},
+            {"http", "cache-redis", "data-validation", "decision-table", "decimal", "telemetry-otlp", "adapter-audit", "adapter-vault", "adapter-oidc", "adapter-s3"},
         )
         self.assertEqual(service_features, expected_service_features)
         self.assertEqual(universal_features, {"service", "test-session"})

@@ -9596,6 +9596,19 @@
       "owner": "hosting/src/code/shared_core/core_vm.rs"
     },
     {
+      "id": "hosting/src/embedded_host/message_control/artifact.rs::constant:MAX_READ_BYTES:0",
+      "path": "hosting/src/embedded_host/message_control/artifact.rs",
+      "name": "MAX_READ_BYTES",
+      "value": "8 * 1024 * 1024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps one artifact read so that a response fits in one message.",
+      "status": "reviewed",
+      "owner": "hosting/src/embedded_host/message_control/artifact.rs"
+    },
+    {
       "id": "hosting/src/ingress_http.rs::constant:DEFAULT_DEADLINE:0",
       "path": "hosting/src/ingress_http.rs",
       "name": "DEFAULT_DEADLINE",
@@ -10361,6 +10374,84 @@
       "reason": "Reviewed as the millisecond value for the read-only host status snapshot deadline.",
       "status": "reviewed",
       "owner": "hosting/src/host/status.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/credentials.rs::constant:ENDPOINT_TIMEOUT:0",
+      "path": "hosting/src/objects_s3/credentials.rs",
+      "name": "ENDPOINT_TIMEOUT",
+      "value": "Duration::from_secs(10)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds each request to the token service or the credential agent.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/credentials.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/credentials.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/objects_s3/credentials.rs",
+      "name": "Duration::from_secs",
+      "value": "10",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes the credential request timeout unit at seconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/credentials.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/credentials.rs::constant:MAX_RESPONSE_BYTES:0",
+      "path": "hosting/src/objects_s3/credentials.rs",
+      "name": "MAX_RESPONSE_BYTES",
+      "value": "64 * 1024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps the credential response that the Host keeps in memory.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/credentials.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/credentials.rs::constant:MAX_TOKEN_BYTES:0",
+      "path": "hosting/src/objects_s3/credentials.rs",
+      "name": "MAX_TOKEN_BYTES",
+      "value": "32 * 1024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps the identity token file that the Host reads.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/credentials.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/maintenance.rs::constant:PERIOD:0",
+      "path": "hosting/src/objects_s3/maintenance.rs",
+      "name": "PERIOD",
+      "value": "Duration::from_secs(30)",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes how often the Host relays blob uploads and artifact cleanup.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/maintenance.rs"
+    },
+    {
+      "id": "hosting/src/objects_s3/maintenance.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/objects_s3/maintenance.rs",
+      "name": "Duration::from_secs",
+      "value": "30",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes the object storage maintenance period unit at seconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/objects_s3/maintenance.rs"
     },
     {
       "id": "hosting/src/remote_definition.rs::constant:DEFAULT_MAX_BYTES:0",
@@ -14419,6 +14510,19 @@
       "owner": "plugins/api/src/sandbox_linux.rs"
     },
     {
+      "id": "sdk/rust/src/client/artifacts.rs::constant:CHUNK_BYTES:0",
+      "path": "sdk/rust/src/client/artifacts.rs",
+      "name": "CHUNK_BYTES",
+      "value": "1024 * 1024",
+      "class": "C",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: splits artifact writes and reads into 1 MiB requests.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/client/artifacts.rs"
+    },
+    {
       "id": "sdk/rust/src/client/builder.rs::inline:Duration::from_secs:3",
       "path": "sdk/rust/src/client/builder.rs",
       "name": "Duration::from_secs",
@@ -14716,6 +14820,45 @@
       "reason": "A40 heuristic contract, identity, or wire classification; review before changing.",
       "status": "heuristic",
       "owner": "sdk/rust/src/host/connector_profile.rs"
+    },
+    {
+      "id": "sdk/rust/src/host/sections/object_storage/s3.rs::constant:RELAY_BATCH:0",
+      "path": "sdk/rust/src/host/sections/object_storage/s3.rs",
+      "name": "RELAY_BATCH",
+      "value": "64",
+      "class": "C",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds the objects that one maintenance pass handles.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/host/sections/object_storage/s3.rs"
+    },
+    {
+      "id": "sdk/rust/src/host/sections/object_storage/s3.rs::constant:STALE_UPLOAD_AGE:0",
+      "path": "sdk/rust/src/host/sections/object_storage/s3.rs",
+      "name": "STALE_UPLOAD_AGE",
+      "value": "Duration::from_secs(60 * 60)",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: treats a multipart upload without a part for one hour as abandoned.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/host/sections/object_storage/s3.rs"
+    },
+    {
+      "id": "sdk/rust/src/host/sections/object_storage/s3.rs::inline:Duration::from_secs:0",
+      "path": "sdk/rust/src/host/sections/object_storage/s3.rs",
+      "name": "Duration::from_secs",
+      "value": "60 * 60",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: fixes the abandoned upload age unit at seconds.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/host/sections/object_storage/s3.rs"
     },
     {
       "id": "sdk/rust/src/testing_adapters/activation.rs::constant:MAX_REFERENCE_ACTIVATION_BATCH:0",

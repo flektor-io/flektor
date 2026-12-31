@@ -387,7 +387,8 @@ optional sections. Each one selects a shipped provider by its `backend`.
 
 `jobQueue` and `eventSources` have a provider in builds with the `kafka` feature. `visibility` is served
 by every Host with PostgreSQL storage that lists the `visibility` module. `secrets` has a provider in
-builds with the `vault` feature. [`identity`](#caller-identity) has a provider. A Host that cannot serve a section does not start: the native Host returns
+builds with the `vault` feature. [`identity`](#caller-identity) has a provider, and so does
+`objectStorage`, described in [Object storage](#object-storage). A Host that cannot serve a section does not start: the native Host returns
 `CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before it
 starts the runtime. Every section except `secrets` and `identity` requires
 `durability.backend = postgres`.
@@ -449,61 +450,56 @@ eventSources: [{
 The `secrets` section needs the `vault` feature in a Rust Host. The `service` native profile and
 `flektor-server` include it.
 
+### Object storage
+
+`objectStorage` keeps blobs, artifacts, and catalog payloads in S3-compatible storage. It requires
+`durability.modules` to include `artifacts`.
+
 ```ts
 const app = await Flektor.create({
   scope,
-  secrets: {
-    backend: 'vault',
-    address: 'https://vault.internal:8200',
-    authentication: {
-      method: 'kubernetes',
-      role: 'flektor-payments',
-      jwt: secretRef('file:sa-token'),
-    },
-  },
   durability: {
     backend: 'postgres',
-    connection: secretRef('vault:payments/postgres#dsn'),
+    connection: secretRef('env:DATABASE_URL'),
+    modules: ['artifacts'],
+  },
+  objectStorage: {
+    backend: 's3',
+    endpoint: 'https://s3.us-east-1.amazonaws.com',
+    region: 'us-east-1',
+    bucket: 'flektor-payments',
+    addressing: 'virtualHosted',
+    serverSideEncryption: 'aws:kms',
+    kmsKeyId: 'alias/flektor',
   },
 });
 ```
 
-`method` is `token` (`token`), `appRole` (`roleId`, `secretId`, `mount`), or `kubernetes` (`role`,
-`jwt`, `mount`). Credentials accept only `env:` and `file:` references. `mount` defaults to
-`secret`. The optional limits are `requestTimeoutMs` (at most 30000), `refreshBeforeExpiryMs` (at
-most 300000), and `maxRetries` (at most 3). References use `vault:path#field`, optionally with
-`?version=N`. See [Security](23-security.md) for rotation and for the paths that workflows can read.
+| Field | Meaning |
+| --- | --- |
+| `accessKey`, `secretKey`, `sessionToken` | Secret references. `sessionToken` belongs to a temporary access key |
+| `stsEndpoint` | Token service of the workload identity. Default: the regional AWS STS endpoint |
+| `prefix` | Prefix of every object key. Default: `flektor/v1` |
+| `addressing` | `path` (default) or `virtualHosted` |
+| `serverSideEncryption`, `kmsKeyId` | `AES256` or `aws:kms`. A key identifier requires `aws:kms` |
+| `components` | `blobs`, `artifacts`, and `catalogs`. Default: all |
+| `timeoutMs`, `maxRetries`, `partSizeBytes`, `maxBlobBytes` | The limits of [S3 object storage](../../hosting/s3.md) |
 
-### Caller identity
+Without `accessKey` and `secretKey` the Host uses the identity of its workload: the web identity
+token of IAM roles for service accounts (`AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE`), or the
+credential agent of EKS Pod Identity and ECS (`AWS_CONTAINER_CREDENTIALS_FULL_URI`). Temporary
+credentials are renewed five minutes before they expire.
 
-A Host that an SDK starts, and that serves callers over the network, verifies the tokens of an OIDC
-provider with the `identity` section. It takes the `issuer`, `jwksUrl`, and optional `caFile` of the
-[server profile](#server-profile), and `callers` with their scope grants:
+The Host does not start when the bucket cannot be listed, or when the database holds references of a
+component that the options no longer select. The identity needs `s3:ListBucket` on the bucket, and
+object, multipart upload, and, with SSE-KMS, key permissions.
 
-```ts
-const app = await Flektor.create({
-  scope,
-  listener: { httpBind: '0.0.0.0:8443', grpcBind: '0.0.0.0:8444', allowNonLoopback: true },
-  identity: {
-    issuer: 'https://issuer.example',
-    jwksUrl: 'https://issuer.example/jwks.json',
-    callers: [
-      {
-        subject: 'orders-service',
-        grants: [{ organization: 'acme', role: 'workflow_user' }],
-      },
-    ],
-  },
-});
-```
+`app.artifacts` in TypeScript and `session.artifacts()` in Rust write, read, pin, and release
+artifacts of the application scope. A write session lives in the Host that started it. Artifact
+formats are `parquet`, `arrow_ipc`, and `snapshot_json`.
 
-Rust enables the `identity-oidc` feature of `flektor-sdk` and sets the same section in
-`HostOptions`. A token needs the audience `flektor.control.v1`. The Host reads the keys before it
-listens and does not start without them. A caller that `callers` or
-`security.credentials[].identity` does not name is refused. The token of the Host itself keeps
-working for the application and its workers, and is not added to requests of other callers. The
-section cannot be combined with a verifier that a Rust application provides. In TypeScript the section
-selects the `service` runtime profile. The listeners serve plaintext, so terminate TLS in front of them.
+Snapshot storage and the S3 archive are not connected: no Host operation writes snapshots yet, and
+the archive needs the business audit and the `retention` module.
 
 ## Managed TypeScript runtime profiles
 

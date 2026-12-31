@@ -941,6 +941,14 @@ impl ControlHost for EmbeddedControlHost {
         self.handle_get_promise(context, request).await
     }
 
+    async fn invoke_artifact(
+        &self,
+        context: ControlRequestContext,
+        request: pb::ArtifactRequest,
+    ) -> Result<pb::ArtifactResponse, ControlError> {
+        self.handle_invoke_artifact(context, request).await
+    }
+
     async fn create_schedule(
         &self,
         context: ControlRequestContext,

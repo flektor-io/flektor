@@ -88,6 +88,7 @@ fn universal_bridge_reports_artifact_capabilities_and_runtime_profile_selection_
         "adapter-audit",
         "adapter-vault",
         "adapter-oidc",
+        "adapter-s3",
     ]);
     if cfg!(feature = "kafka") {
         expected.push("adapter-kafka");

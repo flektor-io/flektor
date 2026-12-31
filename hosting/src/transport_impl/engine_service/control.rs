@@ -1046,6 +1046,17 @@ pub trait ControlHost: Send + Sync + 'static {
         ))
     }
 
+    async fn invoke_artifact(
+        &self,
+        _context: ControlRequestContext,
+        _request: pb::ArtifactRequest,
+    ) -> Result<pb::ArtifactResponse, ControlError> {
+        Err(ControlError::new(
+            ControlErrorCode::Unavailable,
+            "artifact operations are not configured on this control host",
+        ))
+    }
+
     async fn create_schedule(
         &self,
         _context: ControlRequestContext,
@@ -1982,6 +1993,19 @@ impl pb::control_service_server::ControlService for ControlGrpcService {
         Ok(GrpcResponse::new(
             self.host
                 .get_promise(context, request.into_inner())
+                .await
+                .map_err(Status::from)?,
+        ))
+    }
+
+    async fn invoke_artifact(
+        &self,
+        request: Request<pb::ArtifactRequest>,
+    ) -> Result<GrpcResponse<pb::ArtifactResponse>, Status> {
+        let context = grpc_context(&request);
+        Ok(GrpcResponse::new(
+            self.host
+                .invoke_artifact(context, request.into_inner())
                 .await
                 .map_err(Status::from)?,
         ))

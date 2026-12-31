@@ -121,7 +121,8 @@ mod kafka_queue {
             let outbox = PostgresJobOutbox::new(context.storage()?.clone());
             // The relay leases outbox rows under a name that is unique to this engine instance.
             let owner = format!("kafka-relay-{}", Uuid::new_v4());
-            let bundle = KafkaQueueBundle::connect(kafka, outbox, context.secrets, owner).await?;
+            let bundle =
+                KafkaQueueBundle::connect(kafka, outbox, context.secrets.as_ref(), owner).await?;
             let observation: Arc<dyn QueueObservationPort> = bundle.observation;
             Ok(adapters
                 .queue(QueueBundle::new(bundle.job_queue, bundle.job_consumer))

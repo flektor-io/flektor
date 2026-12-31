@@ -188,6 +188,7 @@ export function createPackage(
                         'adapter-audit',
                         'adapter-vault',
                         'adapter-oidc',
+                        'adapter-s3',
                       ]
                     : [
                         'graph',

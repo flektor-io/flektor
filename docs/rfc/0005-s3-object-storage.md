@@ -66,6 +66,12 @@ PostgreSQL until uploaded.
 Removing `objectStorage` after data exists leaves references that cannot be read. The Host must
 refuse to start in that case.
 
+## Delivered scope
+
+The `blobs`, `artifacts`, and `catalogs` components ship. `snapshots` does not: a Host has no port or
+operation that writes snapshots, so the section rejects it. The archive remains pending, as described
+below.
+
 ## Archive
 
 `S3ArchiveExporter` also needs the `retention` module, an `AuthorizationPort`, and an

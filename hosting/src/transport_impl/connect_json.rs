@@ -285,6 +285,9 @@ define_gateway_routes! {
     GetPromise => ("/flektor.control.v1.ControlService/GetPromise", control::GetPromiseRequest, control::GetPromiseResponse, {
                 get_promise(&state, authorization.as_deref(), value).await
             }),
+    InvokeArtifact => ("/flektor.control.v1.ControlService/InvokeArtifact", control::ArtifactRequest, control::ArtifactResponse, {
+                invoke_artifact(&state, authorization.as_deref(), value).await
+            }),
     CreateSchedule => ("/flektor.control.v1.ControlService/CreateSchedule", control::CreateScheduleRequest, control::ScheduleWriteReceipt, {
                 create_schedule(&state, authorization.as_deref(), value).await
             }),

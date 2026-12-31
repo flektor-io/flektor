@@ -25,29 +25,33 @@ pub use job_queue::HostJobQueueOptions;
 pub use kafka::{
     HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology,
 };
-pub use object_storage::HostObjectStorageOptions;
+pub use object_storage::{
+    HostObjectStorageComponent, HostObjectStorageOptions, HostS3Addressing, HostS3Encryption,
+    HostS3ObjectStorageOptions,
+};
 pub use secrets::{HostSecretsOptions, HostVaultAuthentication};
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use crate::host::HostVisibilityOptions;
 use flektor_contracts::domain::error::CoreError;
 use flektor_host::host::AdapterBundle;
-#[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::PostgresStorage;
 use serde::{Deserialize, Serialize};
 
 use crate::plugins::api::SecretHandleResolver;
 
 /// What the composition of a section reads from the rest of the Host.
-#[cfg_attr(not(feature = "kafka"), allow(dead_code))]
+#[cfg_attr(not(any(feature = "kafka", feature = "s3")), allow(dead_code))]
 pub(crate) struct SectionContext<'a> {
     /// The only resolver that adapters receive.
-    pub(crate) secrets: &'a dyn SecretHandleResolver,
+    pub(crate) secrets: Arc<dyn SecretHandleResolver>,
     /// Whether the options select the `durable-production` profile.
     pub(crate) production: bool,
     /// The durable storage of the Host.
-    #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
     pub(crate) storage: Option<PostgresStorage>,
     /// Whether the storage has the `quarantine` module.
     pub(crate) quarantine: bool,
@@ -134,10 +138,15 @@ impl HostAdapterSections {
             adapters = job_queue.compose(adapters, context).await?;
         }
         if let Some(object_storage) = &self.object_storage {
-            adapters = object_storage.compose(adapters)?;
+            adapters = object_storage.compose(adapters, context).await?;
         }
+        HostObjectStorageOptions::require_stored_references_are_readable(
+            self.object_storage.as_ref(),
+            context,
+        )
+        .await?;
         if let Some(business_audit) = &self.business_audit {
-            adapters = business_audit.compose(adapters, context.secrets)?;
+            adapters = business_audit.compose(adapters, context.secrets.as_ref())?;
         }
         if let Some(http_ingress) = &self.http_ingress {
             adapters = http_ingress.compose(adapters)?;
@@ -161,6 +170,8 @@ mod tests {
     use flektor_host::host::AdapterBundle;
     use serde_json::json;
 
+    use std::sync::Arc;
+
     use super::{HostAdapterSections, SectionContext};
     use crate::plugins::api::{OperatorError, SecretHandleResolver};
 
@@ -172,6 +183,17 @@ mod tests {
         }
     }
 
+    fn context() -> SectionContext<'static> {
+        SectionContext {
+            secrets: Arc::new(NoSecrets),
+            production: false,
+            #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+            storage: None,
+            quarantine: false,
+            jobs_topic: None,
+        }
+    }
+
     #[tokio::test]
     async fn a_section_that_the_binary_cannot_serve_names_its_capability() {
         // Arrange
@@ -179,17 +201,8 @@ mod tests {
             serde_json::from_value(json!({ "coordination": { "backend": "redis" } }))
                 .expect("sections");
 
-        let context = SectionContext {
-            secrets: &NoSecrets,
-            production: false,
-            #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
-            storage: None,
-            quarantine: false,
-            jobs_topic: None,
-        };
-
         // Act
-        let result = sections.compose(AdapterBundle::new(), &context).await;
+        let result = sections.compose(AdapterBundle::new(), &context()).await;
 
         // Assert
         assert!(matches!(

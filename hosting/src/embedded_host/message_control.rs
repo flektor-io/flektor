@@ -1,5 +1,6 @@
 use super::EmbeddedControlHost;
 
+mod artifact;
 mod common;
 mod promise;
 mod query;

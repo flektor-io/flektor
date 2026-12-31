@@ -115,6 +115,7 @@ define_control_routes! {
     publish_event => (control::PublishEventRequest, control::PublishEventResponse, decode_request::<control::PublishEventRequest>, publish_event);
     send_signal => (control::SendSignalRequest, control::SignalReceipt, |value| decode_request_with_defaults::<control::SendSignalRequest>(value, &["execution"], &[("contentType", "application/json")]), send_signal);
     get_promise => (control::GetPromiseRequest, control::GetPromiseResponse, |value| decode_request_with_empty_message_fields::<control::GetPromiseRequest>(value, &["execution"]), get_promise);
+    invoke_artifact => (control::ArtifactRequest, control::ArtifactResponse, decode_request::<control::ArtifactRequest>, invoke_artifact);
     query_execution => (control::QueryExecutionRequest, control::QueryResponse, |value| decode_request_with_defaults::<control::QueryExecutionRequest>(value, &["execution"], &[("contentType", "application/json")]), query_execution);
     submit_update => (control::SubmitUpdateRequest, control::UpdateReceipt, |value| decode_request_with_defaults::<control::SubmitUpdateRequest>(value, &["execution"], &[("contentType", "application/json")]), submit_update);
     get_update_result => (control::GetUpdateResultRequest, control::UpdateResultResponse, |value| decode_request_with_empty_message_fields::<control::GetUpdateResultRequest>(value, &["execution"]), get_update_result);

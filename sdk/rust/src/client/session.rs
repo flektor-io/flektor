@@ -17,7 +17,7 @@ use flektor_runtime::internal::CloseTimeout;
 #[cfg(feature = "runtime")]
 use super::FlektorBuilder;
 use super::{
-    ExecutionHandle, ExecutionResult, FlektorError, ResponseLimits, Scope, StartOptions,
+    Artifacts, ExecutionHandle, ExecutionResult, FlektorError, ResponseLimits, Scope, StartOptions,
     StartRequest, Worker, WorkflowRegistration, WorkflowRegistrationSource, WorkflowTarget,
     families::{Activations, Diagnostics, Events, Executions, Plugins, Workflows},
 };
@@ -209,6 +209,11 @@ impl Flektor {
     /// Returns event operations pinned to this scope.
     pub fn events(&self) -> Events<'_> {
         Events::new(self.inner.worker())
+    }
+
+    /// Returns the artifact operations of this session.
+    pub fn artifacts(&self) -> Artifacts<'_> {
+        Artifacts::new(self.inner.worker())
     }
 
     /// Returns activation connection operations pinned to this scope.
@@ -446,6 +451,11 @@ impl ScopedFlektor<'_> {
     /// Returns event operations pinned to this scope.
     pub fn events(&self) -> Events<'_> {
         Events::new(&self.worker)
+    }
+
+    /// Returns the artifact operations of this session.
+    pub fn artifacts(&self) -> Artifacts<'_> {
+        Artifacts::new(&self.worker)
     }
 
     /// Returns activation connection operations pinned to this scope.

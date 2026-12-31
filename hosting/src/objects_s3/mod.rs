@@ -4,6 +4,8 @@ mod artifact;
 mod blob;
 mod catalog;
 mod client;
+mod credentials;
+mod maintenance;
 mod snapshot;
 
 pub use artifact::{S3ArtifactCleanupRelay, S3ArtifactStore};
@@ -19,4 +21,8 @@ pub use client::{
     S3AddressingStyle, S3Client, S3CredentialHandles, S3ObjectPage, S3Options,
     S3ServerSideEncryption, S3UploadedPart,
 };
+pub use credentials::{
+    S3CredentialProvider, S3Credentials, S3SecretHandleCredentials, S3WorkloadIdentityCredentials,
+};
+pub use maintenance::S3MaintenanceResource;
 pub use snapshot::S3SnapshotStore;

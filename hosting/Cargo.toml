@@ -17,6 +17,9 @@ egress = [
 ]
 archive-s3 = [
     "postgres",
+    "dep:serde",
+    "dep:serde_json",
+    "tokio/fs",
     "dep:bytes",
     "dep:reqwest",
     "dep:url",

@@ -1230,6 +1230,13 @@
       ],
       "controlOperations": [
         {
+          "name": "flektor.control.v1.ControlService.InvokeArtifact",
+          "stability": "experimental",
+          "idempotent": false,
+          "receipt": false,
+          "keyFields": []
+        },
+        {
           "name": "flektor.control.v1.ControlService.SettlePromise",
           "stability": "experimental",
           "idempotent": true,
@@ -7438,6 +7445,10 @@
         "flektor.control.v1.ControlService.GetPromise": {
           "idempotent": true,
           "receipt": false
+        },
+        "flektor.control.v1.ControlService.InvokeArtifact": {
+          "idempotent": false,
+          "receipt": false
         }
       }
     },
@@ -8841,6 +8852,10 @@
           {
             "name": "runtime",
             "ring": "core"
+          },
+          {
+            "name": "s3",
+            "ring": "extended"
           },
           {
             "name": "schedules-tz",

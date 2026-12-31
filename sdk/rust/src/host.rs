@@ -101,7 +101,8 @@ pub use sections::{
     HostAdapterSections, HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
     HostCallerOptions, HostCoordinationOptions, HostEventSourceOptions, HostEventSourceScope,
     HostHttpIngressOptions, HostIdentityOptions, HostJobQueueOptions, HostKafkaFlowControl,
-    HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology, HostObjectStorageOptions,
+    HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology, HostObjectStorageComponent,
+    HostObjectStorageOptions, HostS3Addressing, HostS3Encryption, HostS3ObjectStorageOptions,
     HostSecretsOptions, HostVaultAuthentication,
 };
 #[cfg(feature = "protocol")]

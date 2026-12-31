@@ -71,7 +71,7 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
 /// The storage adapters, and what the adapter sections reuse from them.
 pub(crate) struct ComposedDurability {
     pub(crate) adapters: AdapterBundle,
-    #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
     pub(crate) storage: PostgresStorage,
     /// Whether the storage has the `quarantine` module.
     pub(crate) quarantine: bool,
@@ -237,7 +237,7 @@ impl DurabilityComposer {
                     Ok(Some(ComposedDurability {
                         adapters,
                         quarantine: modules.contains(PostgresModule::Quarantine),
-                        #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
+                        #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
                         storage,
                     }))
                 }

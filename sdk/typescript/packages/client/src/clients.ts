@@ -35,6 +35,8 @@ import {
   type ExplainReadinessRequest,
   type ExplainReadinessResponse,
   type GetUpdateResultRequest,
+  type ArtifactCommandRequest,
+  type ArtifactCommandResponse,
   type GetPromiseRequest,
   type GetPromiseResponse,
   type QueryExecutionRequest,
@@ -624,6 +626,12 @@ export class FlektorControlClient extends ServiceClient {
     options?: CallOptions,
   ): Promise<SettlePromiseResponse> {
     return this.unary('SettlePromise', request as unknown as Request, options);
+  }
+  invokeArtifact(
+    request: ArtifactCommandRequest,
+    options?: CallOptions,
+  ): Promise<ArtifactCommandResponse> {
+    return this.unary('InvokeArtifact', request as unknown as Request, options);
   }
   getPromise(
     request: GetPromiseRequest,
