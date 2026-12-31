@@ -1127,10 +1127,11 @@ export type ArtifactCommandRequest = {
   readonly inputJson: string;
   readonly data?: Uint8Array;
   readonly deadlineMs?: number;
-} & JsonObject;
+};
 export type ArtifactCommandResponse = {
   readonly outputJson?: string;
-  readonly data?: Uint8Array;
+  /** Base64, the JSON form of a protobuf bytes field. */
+  readonly data?: string;
 } & JsonObject;
 export type GetPromiseRequest = {
   readonly scope: Scope;

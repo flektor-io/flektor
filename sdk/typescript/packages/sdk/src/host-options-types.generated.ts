@@ -55,9 +55,31 @@ export type HostSchemaSchemaHostEventSourceBackend = "kafka";
 
 export interface HostObjectStorageOptions {
   readonly backend: HostSchemaSchemaHostObjectStorageBackend;
+  readonly endpoint: string;
+  readonly region: string;
+  readonly bucket: string;
+  readonly prefix?: string;
+  readonly addressing?: HostSchemaSchemaHostObjectStorageAddressing;
+  readonly accessKey?: HostSchemaSecretRef;
+  readonly secretKey?: HostSchemaSecretRef;
+  readonly sessionToken?: HostSchemaSecretRef;
+  readonly stsEndpoint?: string;
+  readonly serverSideEncryption?: HostSchemaSchemaHostObjectStorageServerSideEncryption;
+  readonly kmsKeyId?: string;
+  readonly components?: readonly HostSchemaSchemaHostObjectStorageComponentsItem[];
+  readonly timeoutMs?: number;
+  readonly maxRetries?: number;
+  readonly partSizeBytes?: number;
+  readonly maxBlobBytes?: number;
 }
 
 export type HostSchemaSchemaHostObjectStorageBackend = "s3";
+
+export type HostSchemaSchemaHostObjectStorageAddressing = "path" | "virtualHosted";
+
+export type HostSchemaSchemaHostObjectStorageServerSideEncryption = "AES256" | "aws:kms";
+
+export type HostSchemaSchemaHostObjectStorageComponentsItem = "blobs" | "artifacts" | "catalogs";
 
 export interface HostHttpIngressOptions {
   readonly [key: string]: never;
@@ -469,6 +491,14 @@ export type HostSchemaSchemaCapacityProfileEnforcement = "warn" | "fail";
 
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MINIMUM = 1 as const;
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MAXIMUM = 4294967295 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_TIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_TIMEOUTMS_MAXIMUM = 3600000 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_MAXRETRIES_MINIMUM = 0 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_MAXRETRIES_MAXIMUM = 5 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_PARTSIZEBYTES_MINIMUM = 5242880 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_PARTSIZEBYTES_MAXIMUM = 67108864 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_MAXBLOBBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_OBJECTSTORAGE_MAXBLOBBYTES_MAXIMUM = 16777216 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_PROFILES_VERSION_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_MAXCONCURRENT_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_LIMITS_MAXTIMERMS_MINIMUM = 1 as const;
@@ -775,6 +805,10 @@ export type HostOptionsRangeConstraint = {
 
 export const HOST_OPTIONS_RANGE_CONSTRAINTS: readonly HostOptionsRangeConstraint[] = [
   { path: "hostProfile.version", minimum: 1, maximum: 4294967295, integer: true },
+  { path: "objectStorage.timeoutMs", minimum: 1, maximum: 3600000, integer: true },
+  { path: "objectStorage.maxRetries", minimum: 0, maximum: 5, integer: true },
+  { path: "objectStorage.partSizeBytes", minimum: 5242880, maximum: 67108864, integer: true },
+  { path: "objectStorage.maxBlobBytes", minimum: 1, maximum: 16777216, integer: true },
   { path: "runtime.host.profiles[].version", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].maxConcurrent", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].limits.maxTimerMs", minimum: 1, maximum: 31536000000, integer: true },

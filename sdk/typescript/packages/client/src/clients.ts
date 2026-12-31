@@ -631,7 +631,7 @@ export class FlektorControlClient extends ServiceClient {
     request: ArtifactCommandRequest,
     options?: CallOptions,
   ): Promise<ArtifactCommandResponse> {
-    return this.unary('InvokeArtifact', request, options);
+    return this.unary('InvokeArtifact', request as unknown as Request, options);
   }
   getPromise(
     request: GetPromiseRequest,

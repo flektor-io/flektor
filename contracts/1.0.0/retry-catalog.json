@@ -160,6 +160,10 @@
     "flektor.control.v1.ControlService.GetPromise": {
       "idempotent": true,
       "receipt": false
+    },
+    "flektor.control.v1.ControlService.InvokeArtifact": {
+      "idempotent": false,
+      "receipt": false
     }
   }
 }

@@ -2385,13 +2385,94 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "backend"
+        "backend",
+        "endpoint",
+        "region",
+        "bucket"
       ],
       "properties": {
         "backend": {
           "enum": [
             "s3"
           ]
+        },
+        "endpoint": {
+          "description": "HTTPS endpoint. Plain HTTP is accepted only for loopback.",
+          "type": "string",
+          "minLength": 1
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bucket": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prefix": {
+          "description": "Prefix of every object key; defaults to flektor/v1.",
+          "type": "string"
+        },
+        "addressing": {
+          "enum": [
+            "path",
+            "virtualHosted"
+          ]
+        },
+        "accessKey": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "secretKey": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "sessionToken": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "stsEndpoint": {
+          "description": "Token service of the workload identity; defaults to the regional AWS STS endpoint.",
+          "type": "string",
+          "minLength": 1
+        },
+        "serverSideEncryption": {
+          "enum": [
+            "AES256",
+            "aws:kms"
+          ]
+        },
+        "kmsKeyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "blobs",
+              "artifacts",
+              "catalogs"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600000
+        },
+        "maxRetries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "partSizeBytes": {
+          "type": "integer",
+          "minimum": 5242880,
+          "maximum": 67108864
+        },
+        "maxBlobBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
         }
       }
     },

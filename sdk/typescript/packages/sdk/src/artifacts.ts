@@ -171,7 +171,7 @@ export class ArtifactOperations {
       offset,
       byteCount,
     });
-    return response.data ?? new Uint8Array();
+    return Buffer.from(response.data ?? '', 'base64');
   }
 
   /** Reads the whole artifact into memory. */

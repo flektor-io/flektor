@@ -383,15 +383,67 @@ optional sections. Each one selects a shipped provider by its `backend`.
 | `httpIngress` | none | `adapter-http-ingress` |
 | `businessAudit` | `postgres` | `adapter-audit` |
 
-No section has a provider yet. A Host that receives one does not start: the native Host returns
-`CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before it
-starts the runtime. Every section except `secrets` requires `durability.backend = postgres`.
+`objectStorage` has a provider, described in [Object storage](#object-storage). A Host that receives
+another section does not start: the native Host returns `CapabilityUnavailable` with the name of the
+capability, and the TypeScript SDK fails before it starts the runtime. Every section except `secrets`
+requires `durability.backend = postgres`.
 
 The Host resolves its secret references with one resolver. `env:NAME` and bare names read the
 environment, `file:name` reads `FLEKTOR_SECRETS_DIR`, and `vault:` requires the `secrets` section.
 Storage, OTLP headers, and connector profiles receive that resolver. File secrets that the options
 name as a `secret_ref` are read before startup and refreshed every 30 seconds. A secret resolver
 that a Rust application provides replaces the Host resolver and cannot be combined with `secrets`.
+
+### Object storage
+
+`objectStorage` keeps blobs, artifacts, and catalog payloads in S3-compatible storage. It requires
+`durability.modules` to include `artifacts`.
+
+```ts
+const app = await Flektor.create({
+  scope,
+  durability: {
+    backend: 'postgres',
+    connection: secretRef('env:DATABASE_URL'),
+    modules: ['artifacts'],
+  },
+  objectStorage: {
+    backend: 's3',
+    endpoint: 'https://s3.us-east-1.amazonaws.com',
+    region: 'us-east-1',
+    bucket: 'flektor-payments',
+    addressing: 'virtualHosted',
+    serverSideEncryption: 'aws:kms',
+    kmsKeyId: 'alias/flektor',
+  },
+});
+```
+
+| Field | Meaning |
+| --- | --- |
+| `accessKey`, `secretKey`, `sessionToken` | Secret references. `sessionToken` belongs to a temporary access key |
+| `stsEndpoint` | Token service of the workload identity. Default: the regional AWS STS endpoint |
+| `prefix` | Prefix of every object key. Default: `flektor/v1` |
+| `addressing` | `path` (default) or `virtualHosted` |
+| `serverSideEncryption`, `kmsKeyId` | `AES256` or `aws:kms`. A key identifier requires `aws:kms` |
+| `components` | `blobs`, `artifacts`, and `catalogs`. Default: all |
+| `timeoutMs`, `maxRetries`, `partSizeBytes`, `maxBlobBytes` | The limits of [S3 object storage](../../hosting/s3.md) |
+
+Without `accessKey` and `secretKey` the Host uses the identity of its workload: the web identity
+token of IAM roles for service accounts (`AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE`), or the
+credential agent of EKS Pod Identity and ECS (`AWS_CONTAINER_CREDENTIALS_FULL_URI`). Temporary
+credentials are renewed five minutes before they expire.
+
+The Host does not start when the bucket cannot be listed, or when the database holds references of a
+component that the options no longer select. The identity needs `s3:ListBucket` on the bucket, and
+object, multipart upload, and, with SSE-KMS, key permissions.
+
+`app.artifacts` in TypeScript and `session.artifacts()` in Rust write, read, pin, and release
+artifacts of the application scope. A write session lives in the Host that started it. Artifact
+formats are `parquet`, `arrow_ipc`, and `snapshot_json`.
+
+Snapshot storage and the S3 archive are not connected: no Host operation writes snapshots yet, and
+the archive needs the business audit and the `retention` module.
 
 ## Managed TypeScript runtime profiles
 

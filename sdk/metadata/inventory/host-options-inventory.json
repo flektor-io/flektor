@@ -65,7 +65,30 @@
     ],
     "objectStorage": [
       "objectStorage",
-      "objectStorage.backend"
+      "objectStorage.backend",
+      "objectStorage.endpoint",
+      "objectStorage.region",
+      "objectStorage.bucket",
+      "objectStorage.prefix",
+      "objectStorage.addressing",
+      "objectStorage.accessKey",
+      "objectStorage.accessKey.type",
+      "objectStorage.accessKey.ref",
+      "objectStorage.secretKey",
+      "objectStorage.secretKey.type",
+      "objectStorage.secretKey.ref",
+      "objectStorage.sessionToken",
+      "objectStorage.sessionToken.type",
+      "objectStorage.sessionToken.ref",
+      "objectStorage.stsEndpoint",
+      "objectStorage.serverSideEncryption",
+      "objectStorage.kmsKeyId",
+      "objectStorage.components",
+      "objectStorage.components[]",
+      "objectStorage.timeoutMs",
+      "objectStorage.maxRetries",
+      "objectStorage.partSizeBytes",
+      "objectStorage.maxBlobBytes"
     ],
     "httpIngress": [
       "httpIngress"
@@ -474,6 +497,9 @@
     ]
   },
   "registryKeys": [
+    "objectStorage.accessKey.ref",
+    "objectStorage.secretKey.ref",
+    "objectStorage.sessionToken.ref",
     "durability.connection.ref",
     "durability.promiseEscrowKey.ref",
     "runtime.host.lanes[].limits.maxTimerMs",
@@ -589,7 +615,30 @@
       ],
       "objectStorage": [
         "objectStorage",
-        "objectStorage.backend"
+        "objectStorage.backend",
+        "objectStorage.endpoint",
+        "objectStorage.region",
+        "objectStorage.bucket",
+        "objectStorage.prefix",
+        "objectStorage.addressing",
+        "objectStorage.accessKey",
+        "objectStorage.accessKey.type",
+        "objectStorage.accessKey.ref",
+        "objectStorage.secretKey",
+        "objectStorage.secretKey.type",
+        "objectStorage.secretKey.ref",
+        "objectStorage.sessionToken",
+        "objectStorage.sessionToken.type",
+        "objectStorage.sessionToken.ref",
+        "objectStorage.stsEndpoint",
+        "objectStorage.serverSideEncryption",
+        "objectStorage.kmsKeyId",
+        "objectStorage.components",
+        "objectStorage.components[]",
+        "objectStorage.timeoutMs",
+        "objectStorage.maxRetries",
+        "objectStorage.partSizeBytes",
+        "objectStorage.maxBlobBytes"
       ],
       "httpIngress": [
         "httpIngress"
