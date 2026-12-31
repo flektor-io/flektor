@@ -20,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::contracts::ports;
+use crate::engine_core::host::builder::EventSourceConsumer;
 use crate::engine_core::host::config::{
     AdapterRef, BuiltinsConfig, DecisionTraceConfig, HostConfig, LaneBindingConfig,
     OperationBindingConfig, ProfileBindingConfig, RemotePortConfig, WorkerBindingConfig,
@@ -171,6 +172,7 @@ pub struct HostState {
     pub mode: HostMode,
     pub engine_identity: EngineIdentityOptions,
     pub ports: RuntimePorts,
+    pub(crate) event_consumers: Vec<Arc<dyn EventSourceConsumer>>,
     /// Whether the composer set `ports.limits`, rather than leaving the port default.
     pub limits_declared: bool,
     pub metrics: Option<Arc<dyn MetricsSink>>,

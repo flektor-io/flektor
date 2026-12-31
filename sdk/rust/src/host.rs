@@ -98,7 +98,9 @@ pub use host_profile::{
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use sections::{
     HostAdapterSections, HostBusinessAuditOptions, HostCoordinationOptions, HostEventSourceOptions,
-    HostHttpIngressOptions, HostJobQueueOptions, HostObjectStorageOptions, HostSecretsOptions,
+    HostEventSourceScope, HostHttpIngressOptions, HostJobQueueOptions, HostKafkaFlowControl,
+    HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology, HostObjectStorageOptions,
+    HostSecretsOptions,
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]

@@ -1,7 +1,8 @@
 # Kafka queue and ingress provider
 
-`flektor-infrastructure-queue-kafka` is a private Host provider. Its `kafka` feature is off by
-default. `KafkaQueueBundle` owns the internal job relay and queue consumer; `KafkaEventSource`
+The `queue-kafka` feature of `flektor-host` provides Kafka to the Host. It is off by default,
+because it links librdkafka, OpenSSL, and SASL. The `jobQueue` and `eventSources` sections of the
+Host options compose it in a build with the `kafka` feature of `flektor-sdk`. `KafkaQueueBundle` owns the internal job relay and queue consumer; `KafkaEventSource`
 owns an independently configured source topic, consumer group, credentials, and binding registry.
 The event ingress constructor rejects a topic equal to the internal jobs topic. Business
 `flektor-messaging` remains a separate workflow connector.
@@ -18,11 +19,11 @@ direct queue calls persist in their own outbox transaction. The relay publishes 
 producer idempotence, while PostgreSQL remains the transition and claim authority. The runtime
 obtains execution fencing from that authority after receiving a stable job identity.
 
-The opt-in `kafka` feature requires bounded topic topology, authenticated TLS/SASL for production,
+The provider requires bounded topic topology, authenticated TLS/SASL for production,
 and secret handles for credentials and optional CA material. Queue observations expose broker lag,
 outbox depth, in-flight bytes/count, and health. Catalogued `flektor_kafka_*` metrics use only the
 fixed `provider=kafka` label. Kafka service tests require `FLEKTOR_TEST_SERVICES=1` and Docker;
-`tests/kafka_queue.rs` covers rebalance, ambiguous publish response, duplicate delivery,
+`hosting/tests/kafka_queue.rs` covers rebalance, ambiguous publish response, duplicate delivery,
 backpressure, cancellation, deadline expiry, and capacity resumption. The cross-layer durable
 deduplication scenario is `apps/playground/tests/kafka_delivery_authority.rs`.
 
@@ -43,7 +44,7 @@ idempotent command receipt. Metrics use the bounded catalog. Host lifecycle mana
 waits for in-flight receipts during shutdown and expires payloads with bounded sweeps; Kafka and
 PostgreSQL conformance covers both receipt/offset failure boundaries.
 
-Source owners are `src/ingress.rs` and `hosting/src/storage_postgres_implementation/quarantine.rs`.
-Focused tests are `src/ingress.rs` unit tests, `tests/kafka_ingress.rs`, and
+Source owners are `hosting/src/queue_kafka/ingress.rs` and `hosting/src/storage_postgres_implementation/quarantine.rs`.
+Focused tests are the `ingress.rs` unit tests, `hosting/tests/kafka_ingress.rs`, and
 `hosting/tests/postgres/postgres_quarantine.rs`. Service tests use
 `FLEKTOR_TEST_SERVICES=1` and Docker.

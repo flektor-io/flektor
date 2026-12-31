@@ -85,6 +85,9 @@ PUBLIC_REF_TYPES = {
     "serverLimits": "HostServerOptions",
     "sessionLimits": "HostSessionOptions",
     "hostAdminOptions": "HostAdminOptions",
+    "hostKafkaSecurity": "HostKafkaSecurity",
+    "hostKafkaTopology": "HostKafkaTopology",
+    "hostEventSourceScope": "HostEventSourceScope",
 }
 
 

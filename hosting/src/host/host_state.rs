@@ -1,3 +1,4 @@
+use crate::engine_core::host::builder::EventSourceConsumer;
 use std::fmt::{Formatter, Result as FmtResult};
 use std::sync::Arc;
 use std::time::Duration;
@@ -216,6 +217,11 @@ impl Host {
 
     pub fn event_ingress(&self) -> Option<&Arc<dyn EventIngressPort>> {
         self.state.ports.event_ingress.as_ref()
+    }
+
+    /// Returns the intakes of external events that wait for the event source of the Host.
+    pub(crate) fn event_consumers(&self) -> &[Arc<dyn EventSourceConsumer>] {
+        &self.state.event_consumers
     }
 
     pub fn event_source(&self) -> Option<&Arc<dyn RuntimeEventSource>> {

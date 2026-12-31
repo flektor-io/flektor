@@ -72,6 +72,16 @@ class ArtifactBuilder:
                         f'patch.crates-io.{dependency}.path="{dependency_root}"',
                     ]
                 )
+            if package in ("flektor-host", "flektor-sdk"):
+                # Their optional `rdkafka` dependency resolves to the vendored source, which the
+                # lockfile has, so the offline packaging needs no registry entry for it.
+                command.extend(
+                    [
+                        "--config",
+                        "patch.crates-io.rdkafka.path="
+                        '"connectors/messaging/provider/vendor/rdkafka"',
+                    ]
+                )
             command.extend(
                 [
                     "package",

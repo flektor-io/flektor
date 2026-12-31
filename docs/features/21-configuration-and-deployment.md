@@ -383,7 +383,8 @@ optional sections. Each one selects a shipped provider by its `backend`.
 | `httpIngress` | none | `adapter-http-ingress` |
 | `businessAudit` | `postgres` | `adapter-audit` |
 
-No section has a provider yet. A Host that receives one does not start: the native Host returns
+`jobQueue` and `eventSources` have a provider in builds with the `kafka` feature. The other sections
+have none yet. A Host that cannot serve a section does not start: the native Host returns
 `CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before it
 starts the runtime. Every section except `secrets` requires `durability.backend = postgres`.
 
@@ -392,6 +393,52 @@ environment, `file:name` reads `FLEKTOR_SECRETS_DIR`, and `vault:` requires the 
 Storage, OTLP headers, and connector profiles receive that resolver. File secrets that the options
 name as a `secret_ref` are read before startup and refreshed every 30 seconds. A secret resolver
 that a Rust application provides replaces the Host resolver and cannot be combined with `secrets`.
+
+### Kafka job queue and event sources
+
+Kafka links librdkafka, OpenSSL, and SASL, so it is opt-in: enable the `kafka` feature of
+`flektor-sdk`, of the engine host (`flektor-app-loopback`), or of `flektor-server`. The published
+TypeScript runtime packages and server image do not include it yet.
+
+```ts
+jobQueue: {
+  backend: 'kafka',
+  bootstrapServers: 'b-1.msk:9096,b-2.msk:9096',
+  topic: 'flektor.payments.jobs',
+  groupId: 'flektor-payments',
+  topology: { partitions: 12, replicationFactor: 3, retentionMs: 604800000 },
+  security: {
+    protocol: 'saslTls',
+    mechanism: 'SCRAM-SHA-512',
+    username: { type: 'secret_ref', ref: 'env:KAFKA_USERNAME' },
+    password: { type: 'secret_ref', ref: 'env:KAFKA_PASSWORD' },
+  },
+},
+eventSources: [{
+  backend: 'kafka',
+  name: 'orders',
+  topic: 'orders.events',
+  groupId: 'flektor-orders',
+  bootstrapServers: 'b-1.msk:9094',
+  security: { protocol: 'tls' },
+  scope: { organization: 'acme', project: 'orders', environment: 'production' },
+}]
+```
+
+- Without `security` the connection is plaintext, which is accepted only for loopback brokers.
+  `durable-production` requires `saslTls`. MSK IAM authentication is not supported.
+- The job queue creates its topic. Without that permission the topic must already exist with the
+  configured partitions, replicas, and retention.
+- An event source needs the `quarantine` storage module and a topic other than the jobs topic. It
+  delivers to the source binding `bindingId`, which defaults to `name`, of `scope`. It consumes
+  nothing until that binding is registered and active. With `topology` the Host creates or verifies
+  the topic; without it the topic must exist.
+- Delivery is at least once. PostgreSQL remains the transition and claim authority. Offsets advance
+  only after a durable ingress or quarantine receipt.
+- Readiness turns not ready when a consumer cannot join its group or an event source keeps failing.
+- To change the queue backend of a database with pending jobs: drain, stop every Host, change the
+  setting, and start. All Hosts of one database use the same backend and topic. Roll back the same
+  way. No test yet proves that a switch without draining keeps the pending jobs.
 
 ## Managed TypeScript runtime profiles
 

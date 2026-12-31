@@ -5,11 +5,11 @@ use std::{
 
 use thiserror::Error;
 
-use flektor_host::storage_postgres_implementation::MAX_POSTGRES_JOB_OUTBOX_LEASE;
+use crate::storage_postgres_implementation::MAX_POSTGRES_JOB_OUTBOX_LEASE;
 
 pub const MAX_KAFKA_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_KAFKA_IN_FLIGHT: usize = 4_096;
-const MAX_KAFKA_IN_FLIGHT_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_KAFKA_IN_FLIGHT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_TOPIC_BYTES: usize = 249;
 const MAX_BROKERS_BYTES: usize = 1_024;
 const MAX_GROUP_BYTES: usize = 128;
@@ -23,6 +23,7 @@ pub struct KafkaOptions {
     topology: KafkaTopology,
     security: KafkaSecurity,
     production: bool,
+    existing_topic: bool,
     max_message_bytes: usize,
     max_in_flight: usize,
     max_in_flight_bytes: usize,
@@ -117,6 +118,7 @@ impl KafkaOptions {
             topology: KafkaTopology::default(),
             security: KafkaSecurity::Plaintext,
             production: false,
+            existing_topic: false,
             max_message_bytes: MAX_KAFKA_MESSAGE_BYTES,
             max_in_flight: 128,
             max_in_flight_bytes: MAX_KAFKA_IN_FLIGHT_BYTES,
@@ -135,6 +137,13 @@ impl KafkaOptions {
     #[must_use]
     pub fn with_security(mut self, security: KafkaSecurity) -> Self {
         self.security = security;
+        self
+    }
+
+    /// Uses a topic that someone else owns: it must exist, and its topology is not checked.
+    #[must_use]
+    pub fn with_existing_topic(mut self) -> Self {
+        self.existing_topic = true;
         self
     }
 
@@ -242,6 +251,10 @@ impl KafkaOptions {
 
     pub(crate) fn group_id(&self) -> &str {
         &self.group_id
+    }
+
+    pub(crate) const fn existing_topic(&self) -> bool {
+        self.existing_topic
     }
 
     pub(crate) const fn topology(&self) -> KafkaTopology {

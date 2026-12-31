@@ -114,7 +114,6 @@
 /infrastructure/secrets/vault/ @flektor-io/maintainers
 /infrastructure/control/redis/ @flektor-io/maintainers
 /infrastructure/identity/oidc/ @flektor-io/maintainers
-/infrastructure/queue/kafka/ @flektor-io/maintainers
 # infrastructure_telemetry
 /infrastructure/telemetry/ @flektor-io/maintainers
 # infrastructure_audit

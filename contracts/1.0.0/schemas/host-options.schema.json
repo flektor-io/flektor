@@ -2350,18 +2350,147 @@
         }
       }
     },
+    "hostKafkaSecurity": {
+      "description": "Transport security of a Kafka cluster. The default is plaintext, accepted only for loopback outside the durable-production profile. saslTls requires mechanism, username, and password.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol"
+      ],
+      "properties": {
+        "protocol": {
+          "enum": [
+            "plaintext",
+            "tls",
+            "saslTls"
+          ]
+        },
+        "mechanism": {
+          "enum": [
+            "PLAIN",
+            "SCRAM-SHA-256",
+            "SCRAM-SHA-512"
+          ]
+        },
+        "username": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "password": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "ca": {
+          "$ref": "#/$defs/secretRef"
+        }
+      }
+    },
+    "hostKafkaTopology": {
+      "description": "Topology of a topic that the Host creates or verifies.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "partitions",
+        "replicationFactor",
+        "retentionMs"
+      ],
+      "properties": {
+        "partitions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "replicationFactor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "retentionMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000000
+        }
+      }
+    },
+    "hostEventSourceScope": {
+      "description": "Scope of the source binding of an event source.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "organization",
+        "project",
+        "environment"
+      ],
+      "properties": {
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
     "hostJobQueue": {
       "description": "Job queue that replaces the queue of the storage.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "backend"
+        "backend",
+        "bootstrapServers",
+        "topic",
+        "groupId"
       ],
       "properties": {
         "backend": {
           "enum": [
             "kafka"
           ]
+        },
+        "bootstrapServers": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Comma-separated host:port pairs."
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 249,
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "topology": {
+          "$ref": "#/$defs/hostKafkaTopology"
+        },
+        "security": {
+          "$ref": "#/$defs/hostKafkaSecurity"
+        },
+        "maxMessageBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "maxInFlight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "maxInFlightBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 67108864
         }
       }
     },
@@ -2370,13 +2499,62 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "backend"
+        "backend",
+        "name",
+        "bootstrapServers",
+        "topic",
+        "groupId",
+        "scope"
       ],
       "properties": {
         "backend": {
           "enum": [
             "kafka"
           ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "bootstrapServers": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Comma-separated host:port pairs."
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 249,
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "scope": {
+          "$ref": "#/$defs/hostEventSourceScope"
+        },
+        "bindingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Source binding that receives the events. The default is name."
+        },
+        "topology": {
+          "$ref": "#/$defs/hostKafkaTopology"
+        },
+        "security": {
+          "$ref": "#/$defs/hostKafkaSecurity"
+        },
+        "maxMessageBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
         }
       }
     },
