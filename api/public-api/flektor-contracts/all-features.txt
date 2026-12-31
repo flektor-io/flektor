@@ -6184,6 +6184,7 @@ pub flektor_contracts::domain::runtime::AdminOperationKind::DeploymentRead
 pub flektor_contracts::domain::runtime::AdminOperationKind::DisableWorkflowVersion
 pub flektor_contracts::domain::runtime::AdminOperationKind::DrainHost
 pub flektor_contracts::domain::runtime::AdminOperationKind::EnableWorkflowVersion
+pub flektor_contracts::domain::runtime::AdminOperationKind::ListQuarantined
 pub flektor_contracts::domain::runtime::AdminOperationKind::ListWorkers
 pub flektor_contracts::domain::runtime::AdminOperationKind::ListWorkflowVersions
 pub flektor_contracts::domain::runtime::AdminOperationKind::MoveWorkflowTag
@@ -6205,7 +6206,7 @@ pub flektor_contracts::domain::runtime::AdminOperationKind::TenantOffboardingRec
 pub flektor_contracts::domain::runtime::AdminOperationKind::TenantOperatorAllowSetRead
 pub flektor_contracts::domain::runtime::AdminOperationKind::TenantUsageRead
 impl flektor_contracts::domain::runtime::AdminOperationKind
-pub const flektor_contracts::domain::runtime::AdminOperationKind::ALL: [Self; 26]
+pub const flektor_contracts::domain::runtime::AdminOperationKind::ALL: [Self; 27]
 pub const fn flektor_contracts::domain::runtime::AdminOperationKind::audit_mode(self) -> flektor_contracts::domain::runtime::AdminAuditMode
 pub const fn flektor_contracts::domain::runtime::AdminOperationKind::change_class(self) -> flektor_contracts::domain::runtime::ChangeClass
 pub const fn flektor_contracts::domain::runtime::AdminOperationKind::permission(self) -> &'static str
@@ -22516,6 +22517,7 @@ pub flektor_contracts::ports::RuntimePort::Lock
 pub flektor_contracts::ports::RuntimePort::LogSink
 pub flektor_contracts::ports::RuntimePort::Metrics
 pub flektor_contracts::ports::RuntimePort::Promises
+pub flektor_contracts::ports::RuntimePort::Quarantine
 pub flektor_contracts::ports::RuntimePort::QueueObservation
 pub flektor_contracts::ports::RuntimePort::RuntimeProfile
 pub flektor_contracts::ports::RuntimePort::Scheduler
@@ -28951,6 +28953,48 @@ impl core::marker::Unpin for flektor_contracts::ports::PurgeReport
 impl core::marker::UnsafeUnpin for flektor_contracts::ports::PurgeReport
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::PurgeReport
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::PurgeReport
+pub struct flektor_contracts::ports::QuarantineListRequest
+pub flektor_contracts::ports::QuarantineListRequest::after: core::option::Option<alloc::string::String>
+pub flektor_contracts::ports::QuarantineListRequest::page_size: u32
+pub flektor_contracts::ports::QuarantineListRequest::state: core::option::Option<flektor_contracts::domain::runtime::QuarantineState>
+pub flektor_contracts::ports::QuarantineListRequest::tenant_id: alloc::string::String
+impl flektor_contracts::ports::QuarantineListRequest
+pub fn flektor_contracts::ports::QuarantineListRequest::validate(&self) -> core::result::Result<(), flektor_contracts::ports::CoreError>
+impl core::clone::Clone for flektor_contracts::ports::QuarantineListRequest
+pub fn flektor_contracts::ports::QuarantineListRequest::clone(&self) -> flektor_contracts::ports::QuarantineListRequest
+impl core::cmp::Eq for flektor_contracts::ports::QuarantineListRequest
+impl core::cmp::PartialEq for flektor_contracts::ports::QuarantineListRequest
+pub fn flektor_contracts::ports::QuarantineListRequest::eq(&self, &flektor_contracts::ports::QuarantineListRequest) -> bool
+impl core::fmt::Debug for flektor_contracts::ports::QuarantineListRequest
+pub fn flektor_contracts::ports::QuarantineListRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_contracts::ports::QuarantineListRequest
+impl core::marker::Freeze for flektor_contracts::ports::QuarantineListRequest
+impl core::marker::Send for flektor_contracts::ports::QuarantineListRequest
+impl core::marker::Sync for flektor_contracts::ports::QuarantineListRequest
+impl core::marker::Unpin for flektor_contracts::ports::QuarantineListRequest
+impl core::marker::UnsafeUnpin for flektor_contracts::ports::QuarantineListRequest
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::QuarantineListRequest
+impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::QuarantineListRequest
+pub struct flektor_contracts::ports::QuarantinePage
+pub flektor_contracts::ports::QuarantinePage::items: alloc::vec::Vec<flektor_contracts::ports::QuarantinedIngressSummary>
+pub flektor_contracts::ports::QuarantinePage::next_after: core::option::Option<alloc::string::String>
+impl core::clone::Clone for flektor_contracts::ports::QuarantinePage
+pub fn flektor_contracts::ports::QuarantinePage::clone(&self) -> flektor_contracts::ports::QuarantinePage
+impl core::cmp::Eq for flektor_contracts::ports::QuarantinePage
+impl core::cmp::PartialEq for flektor_contracts::ports::QuarantinePage
+pub fn flektor_contracts::ports::QuarantinePage::eq(&self, &flektor_contracts::ports::QuarantinePage) -> bool
+impl core::default::Default for flektor_contracts::ports::QuarantinePage
+pub fn flektor_contracts::ports::QuarantinePage::default() -> flektor_contracts::ports::QuarantinePage
+impl core::fmt::Debug for flektor_contracts::ports::QuarantinePage
+pub fn flektor_contracts::ports::QuarantinePage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_contracts::ports::QuarantinePage
+impl core::marker::Freeze for flektor_contracts::ports::QuarantinePage
+impl core::marker::Send for flektor_contracts::ports::QuarantinePage
+impl core::marker::Sync for flektor_contracts::ports::QuarantinePage
+impl core::marker::Unpin for flektor_contracts::ports::QuarantinePage
+impl core::marker::UnsafeUnpin for flektor_contracts::ports::QuarantinePage
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::QuarantinePage
+impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::QuarantinePage
 pub struct flektor_contracts::ports::QuarantineReceipt
 pub flektor_contracts::ports::QuarantineReceipt::duplicate: bool
 pub flektor_contracts::ports::QuarantineReceipt::payload_expires_at: chrono::datetime::DateTime<chrono::offset::utc::Utc>
@@ -29059,6 +29103,34 @@ impl core::marker::Unpin for flektor_contracts::ports::QuarantinedIngress
 impl core::marker::UnsafeUnpin for flektor_contracts::ports::QuarantinedIngress
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::QuarantinedIngress
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::QuarantinedIngress
+pub struct flektor_contracts::ports::QuarantinedIngressSummary
+pub flektor_contracts::ports::QuarantinedIngressSummary::binding: flektor_contracts::ports::SourceBindingRef
+pub flektor_contracts::ports::QuarantinedIngressSummary::failure_code: core::option::Option<alloc::string::String>
+pub flektor_contracts::ports::QuarantinedIngressSummary::offset: i64
+pub flektor_contracts::ports::QuarantinedIngressSummary::partition: i32
+pub flektor_contracts::ports::QuarantinedIngressSummary::payload_available: bool
+pub flektor_contracts::ports::QuarantinedIngressSummary::payload_size: u64
+pub flektor_contracts::ports::QuarantinedIngressSummary::poison_code: alloc::string::String
+pub flektor_contracts::ports::QuarantinedIngressSummary::quarantine_id: alloc::string::String
+pub flektor_contracts::ports::QuarantinedIngressSummary::quarantined_at: chrono::datetime::DateTime<chrono::offset::utc::Utc>
+pub flektor_contracts::ports::QuarantinedIngressSummary::revision: u64
+pub flektor_contracts::ports::QuarantinedIngressSummary::state: flektor_contracts::domain::runtime::QuarantineState
+pub flektor_contracts::ports::QuarantinedIngressSummary::topic: alloc::string::String
+impl core::clone::Clone for flektor_contracts::ports::QuarantinedIngressSummary
+pub fn flektor_contracts::ports::QuarantinedIngressSummary::clone(&self) -> flektor_contracts::ports::QuarantinedIngressSummary
+impl core::cmp::Eq for flektor_contracts::ports::QuarantinedIngressSummary
+impl core::cmp::PartialEq for flektor_contracts::ports::QuarantinedIngressSummary
+pub fn flektor_contracts::ports::QuarantinedIngressSummary::eq(&self, &flektor_contracts::ports::QuarantinedIngressSummary) -> bool
+impl core::fmt::Debug for flektor_contracts::ports::QuarantinedIngressSummary
+pub fn flektor_contracts::ports::QuarantinedIngressSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_contracts::ports::QuarantinedIngressSummary
+impl core::marker::Freeze for flektor_contracts::ports::QuarantinedIngressSummary
+impl core::marker::Send for flektor_contracts::ports::QuarantinedIngressSummary
+impl core::marker::Sync for flektor_contracts::ports::QuarantinedIngressSummary
+impl core::marker::Unpin for flektor_contracts::ports::QuarantinedIngressSummary
+impl core::marker::UnsafeUnpin for flektor_contracts::ports::QuarantinedIngressSummary
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::QuarantinedIngressSummary
+impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::QuarantinedIngressSummary
 pub struct flektor_contracts::ports::QueueControlReceipt
 pub flektor_contracts::ports::QueueControlReceipt::duplicate: bool
 pub flektor_contracts::ports::QueueControlReceipt::item_id: alloc::string::String
@@ -29631,6 +29703,7 @@ pub flektor_contracts::ports::RuntimePorts::minimum_log_level: core::option::Opt
 pub flektor_contracts::ports::RuntimePorts::node_metrics_observer: core::option::Option<alloc::sync::Arc<dyn flektor_contracts::telemetry::NodeMetricsObserver>>
 pub flektor_contracts::ports::RuntimePorts::promises: core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::DurablePromisePort>>
 pub flektor_contracts::ports::RuntimePorts::publication_sink: core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::PublicationSink>>
+pub flektor_contracts::ports::RuntimePorts::quarantine: core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::QuarantineStorePort>>
 pub flektor_contracts::ports::RuntimePorts::queue_observation: core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::QueueObservationPort>>
 pub flektor_contracts::ports::RuntimePorts::resources: alloc::vec::Vec<alloc::sync::Arc<dyn flektor_contracts::ports::ResourceLifecycle>>
 pub flektor_contracts::ports::RuntimePorts::retention: flektor_contracts::domain::state::RetentionPolicy
@@ -32138,7 +32211,7 @@ pub const flektor_contracts::ports::EXTERNAL_EXECUTION_JOURNAL_PORT_NAME: &str
 pub const flektor_contracts::ports::EXTERNAL_EXECUTION_RESERVATION_PORT_NAME: &str
 pub const flektor_contracts::ports::GRAPH_NODE_ACTIVATION_CAPABILITY: &str
 pub const flektor_contracts::ports::GRAPH_NODE_CONTRACT_KIND: &str
-pub const flektor_contracts::ports::HOST_ADMIN_OPERATIONS: [flektor_contracts::ports::HostAdminOperationDescriptor; 34]
+pub const flektor_contracts::ports::HOST_ADMIN_OPERATIONS: [flektor_contracts::ports::HostAdminOperationDescriptor; 35]
 pub const flektor_contracts::ports::HOST_ADMIN_STORE_PORT_NAME: &str
 pub const flektor_contracts::ports::HOST_CONNECTOR_CEILING_DESCRIPTORS: &[flektor_contracts::ports::HostConnectorCeilingDescriptor]
 pub const flektor_contracts::ports::IDENTITY_ALGORITHM: &str
@@ -32176,6 +32249,7 @@ pub const flektor_contracts::ports::MAX_JOB_DELIVERY_ATTEMPTS: u32
 pub const flektor_contracts::ports::MAX_JOB_DELIVERY_BATCH: usize
 pub const flektor_contracts::ports::MAX_LEASE_TOKEN_BYTES: usize
 pub const flektor_contracts::ports::MAX_QUARANTINED_INGRESS_PAYLOAD_BYTES: usize
+pub const flektor_contracts::ports::MAX_QUARANTINE_LIST_PAGE_SIZE: u32
 pub const flektor_contracts::ports::MAX_QUEUES: usize
 pub const flektor_contracts::ports::MAX_QUEUE_NAME_BYTES: usize
 pub const flektor_contracts::ports::MAX_RECONNECT_MANIFEST_ENTRIES: usize
@@ -32633,6 +32707,7 @@ pub trait flektor_contracts::ports::HostAdminCommandsPort: core::marker::Send + 
 pub fn flektor_contracts::ports::HostAdminCommandsPort::execute<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::VerifiedIdentity, &'life2 flektor_contracts::domain::runtime::AdminSelector, flektor_contracts::domain::runtime::AdminCommand<flektor_contracts::domain::runtime::AdminCommandBody>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::runtime::AdminReceipt, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub fn flektor_contracts::ports::HostAdminCommandsPort::get_deployment<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::VerifiedIdentity, &'life2 flektor_contracts::domain::runtime::AdminSelector, &'life3 flektor_contracts::domain::deployment::DeploymentId) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<flektor_contracts::domain::deployment::DeploymentBuild>, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
 pub fn flektor_contracts::ports::HostAdminCommandsPort::list_deployments<'life0, 'life1, 'life2, 'life3, 'life4, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::VerifiedIdentity, &'life2 flektor_contracts::domain::runtime::AdminSelector, &'life3 flektor_contracts::ports::ProductScope, usize, core::option::Option<&'life4 str>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::DeploymentBuildPage, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait, 'life4: 'async_trait
+pub fn flektor_contracts::ports::HostAdminCommandsPort::list_quarantined<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::VerifiedIdentity, &'life2 flektor_contracts::domain::runtime::AdminSelector, core::option::Option<flektor_contracts::domain::runtime::QuarantineState>, u32, core::option::Option<&'life3 str>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::QuarantinePage, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
 pub fn flektor_contracts::ports::HostAdminCommandsPort::list_workers<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::VerifiedIdentity, &'life2 flektor_contracts::domain::runtime::AdminSelector, u32, core::option::Option<&'life3 str>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::context::WorkerPage, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
 pub fn flektor_contracts::ports::HostAdminCommandsPort::list_workflow_versions<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::VerifiedIdentity, &'life2 flektor_contracts::domain::runtime::AdminSelector, flektor_contracts::domain::workflow::WorkflowVersionsQuery) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::workflow::WorkflowVersionPage, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub fn flektor_contracts::ports::HostAdminCommandsPort::organization_offboarding_receipt<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::VerifiedIdentity, &'life2 flektor_contracts::domain::runtime::AdminSelector, &'life3 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::runtime::TenantOffboardingReceipt, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
@@ -32768,6 +32843,9 @@ pub fn flektor_contracts::ports::QuarantinePort::expire_payloads<'life0, 'async_
 pub fn flektor_contracts::ports::QuarantinePort::quarantine<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::QuarantinedIngress) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::QuarantineReceipt, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait flektor_contracts::ports::QuarantineReprocessPort: core::marker::Send + core::marker::Sync
 pub fn flektor_contracts::ports::QuarantineReprocessPort::reprocess<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::QuarantineReprocessRequest) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::QuarantineReprocessReceipt, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub trait flektor_contracts::ports::QuarantineStorePort: flektor_contracts::ports::QuarantinePort + flektor_contracts::ports::QuarantineReprocessPort
+pub fn flektor_contracts::ports::QuarantineStorePort::bind_event_source(&self, alloc::sync::Arc<dyn flektor_contracts::ports::RuntimeEventSource>)
+pub fn flektor_contracts::ports::QuarantineStorePort::list<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::QuarantineListRequest) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::QuarantinePage, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait flektor_contracts::ports::QueueObservationPort: core::marker::Send + core::marker::Sync
 pub fn flektor_contracts::ports::QueueObservationPort::deep_health<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::NodeContext, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::QueueHealth, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub fn flektor_contracts::ports::QueueObservationPort::observe_durable_outboxes<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::NodeContext) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<flektor_contracts::ports::DurableOutboxObservation>, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait

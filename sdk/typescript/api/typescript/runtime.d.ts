@@ -175,6 +175,14 @@ export declare const HOST_ADMIN_OPERATIONS: readonly [{
   readonly auditPolicy: "required";
   readonly nature: readonly ["local", "remote"];
 }, {
+  readonly name: "host.ingress.quarantine.list";
+  readonly permission: "ingress.reprocess";
+  readonly stability: "experimental";
+  readonly changeClass: "read_only";
+  readonly rollback: "not_applicable";
+  readonly auditPolicy: "best_effort";
+  readonly nature: readonly ["remote"];
+}, {
   readonly name: "host.ingress.quarantine.reprocess";
   readonly permission: "ingress.reprocess";
   readonly stability: "experimental";

@@ -671,6 +671,7 @@ reads/writes, and quota configuration.
 | `host.egress.policy.read` | local, remote | experimental |
 | `host.operators.allow_set.read` | local, remote | experimental |
 | `host.operators.allow` | local, remote | experimental |
+| `host.ingress.quarantine.list` | remote | experimental |
 | `host.ingress.quarantine.reprocess` | remote | experimental |
 | `host.deployment.build.set_state` | remote | experimental |
 | `host.schedule.backfill` | remote | experimental |

@@ -25,6 +25,7 @@ service HostAdminService {
   rpc GetTenantOperatorAllowSet(GetTenantOperatorAllowSetRequest) returns (TenantOperatorAllowSet);
   rpc SetTenantOperatorAllowSet(SetTenantOperatorAllowSetRequest) returns (AdminReceipt);
   rpc ReprocessQuarantined(ReprocessQuarantinedRequest) returns (AdminReceipt);
+  rpc ListQuarantined(ListQuarantinedRequest) returns (ListQuarantinedResponse);
   rpc GetDeployment(GetDeploymentRequest) returns (DeploymentBuildsResponse);
   rpc ListDeployments(ListDeploymentsRequest) returns (DeploymentBuildsResponse);
   rpc SetRolloutPolicy(SetRolloutPolicyRequest) returns (AdminReceipt);
@@ -414,6 +415,39 @@ message ReprocessQuarantinedRequest {
   AdminCommandMetadata command = 2;
   repeated string quarantine_ids = 3;
   QuarantineState expected_state = 4;
+}
+
+message ListQuarantinedRequest {
+  HostAdminScope scope = 1;
+  // Unspecified lists every state.
+  QuarantineState state = 2;
+  uint32 page_size = 3;
+  string page_token = 4;
+}
+
+message QuarantinedRecord {
+  string quarantine_id = 1;
+  string organization_id = 2;
+  string project_id = 3;
+  string environment = 4;
+  string binding_id = 5;
+  uint64 binding_revision = 6;
+  string topic = 7;
+  int32 partition = 8;
+  int64 offset = 9;
+  string poison_code = 10;
+  uint64 payload_size = 11;
+  bool payload_available = 12;
+  // The state name: quarantined, processing, reprocessed or failed.
+  string state = 13;
+  uint64 revision = 14;
+  optional string failure_code = 15;
+  int64 quarantined_at_unix_ms = 16;
+}
+
+message ListQuarantinedResponse {
+  repeated QuarantinedRecord items = 1;
+  string next_page_token = 2;
 }
 
 message AdminConfigRejection {

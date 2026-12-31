@@ -1061,6 +1061,8 @@ pub fn flektor_sdk::authoring::decode_authoring_bytes(&[u8]) -> core::result::Re
 pub mod flektor_sdk::client
 pub use flektor_sdk::client::OffboardingArchivePolicy
 pub use flektor_sdk::client::OffboardingRunningPolicy
+pub use flektor_sdk::client::QuarantinePage
+pub use flektor_sdk::client::QuarantinedIngressSummary
 pub use flektor_sdk::client::TenantEgressPolicySnapshot
 pub use flektor_sdk::client::TenantOffboardingCounts
 pub use flektor_sdk::client::TenantOffboardingPreview
@@ -2794,6 +2796,7 @@ pub async fn flektor_sdk::client::HostAdminClient::get_tenant_egress_policy(&mut
 pub async fn flektor_sdk::client::HostAdminClient::get_tenant_operator_allow_set(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector) -> core::result::Result<flektor_contracts::ports::tenant_operator_authorization::TenantOperatorAllowSet, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::get_tenant_usage(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, flektor_contracts::domain::runtime::admin::usage::TenantUsageWindow) -> core::result::Result<flektor_contracts::domain::runtime::admin::usage::TenantUsageSnapshot, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::list_deployments(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, flektor_contracts::domain::context::scope::ProductScope, usize, core::option::Option<&str>) -> core::result::Result<flektor_sdk::DeploymentBuildPage, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::client::HostAdminClient::list_quarantined(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, core::option::Option<flektor_contracts::domain::runtime::admin::operation::QuarantineState>, u32, core::option::Option<&str>) -> core::result::Result<flektor_contracts::ports::runtime::ingress::QuarantinePage, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::list_workers(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, usize, core::option::Option<alloc::string::String>) -> core::result::Result<flektor_sdk::WorkerPage, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::move_workflow_tag(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, flektor_contracts::domain::runtime::admin::command::AdminCommand<flektor_contracts::domain::runtime::admin::operation::AdminCommandBody>) -> core::result::Result<flektor_contracts::domain::runtime::admin::command::AdminReceipt, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::offboard_organization(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, flektor_contracts::domain::runtime::admin::command::AdminCommand<flektor_contracts::domain::runtime::admin::operation::AdminCommandBody>) -> core::result::Result<flektor_contracts::domain::runtime::admin::command::AdminReceipt, flektor_sdk::client::FlektorError>

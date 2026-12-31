@@ -2,11 +2,9 @@
 pub const CONTRACT_VERSION: &str = "1.0.0";
 /// SHA-256 digest of the versioned protocol contract bundle.
 pub const CONTRACT_DIGEST: &str =
-    "sha256:47ec3323f79bcab8d02c5dfba23abbf82c1c6bac39223e816c579dce3c76f373";
-pub const COMPATIBLE_CONTRACT_DIGESTS: &[&str] = &[
-    "sha256:4920ce31cf1cd4b2b219c356b189dcd303a0702a782c8df1b702727d1d0d0d0b",
-    "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4",
-];
+    "sha256:d56766c7b8b063b5b36abb7c7ec3dfd32b3715190b16f67fc8c922f52753518a";
+pub const COMPATIBLE_CONTRACT_DIGESTS: &[&str] =
+    &["sha256:4920ce31cf1cd4b2b219c356b189dcd303a0702a782c8df1b702727d1d0d0d0b"];
 pub const CLIENT_CAPABILITIES: &[&str] = &[
     "batch-invoke",
     "streaming",

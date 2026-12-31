@@ -925,6 +925,51 @@ impl HostAdminClient {
         }))
     }
 
+    pub async fn list_quarantined(
+        &mut self,
+        tenant_id: String,
+        state: Option<pb::QuarantineState>,
+        limit: u32,
+        page_token: Option<String>,
+    ) -> Result<Value, HostAdminClientError> {
+        let response = self
+            .service
+            .list_quarantined(self.request(pb::ListQuarantinedRequest {
+                scope: Some(tenant_scope(tenant_id)),
+                state: state.unwrap_or(pb::QuarantineState::Unspecified).into(),
+                page_size: limit.clamp(1, 100),
+                page_token: page_token.unwrap_or_default(),
+            }))
+            .await
+            .map_err(|error| {
+                rpc_operation_error(
+                    RpcOperation::read("HostAdminService.ListQuarantined"),
+                    &error,
+                )
+            })?
+            .into_inner();
+        Ok(json!({
+            "items": response.items.into_iter().map(|item| json!({
+                "quarantineId": item.quarantine_id,
+                "projectId": item.project_id,
+                "environment": item.environment,
+                "bindingId": item.binding_id,
+                "bindingRevision": item.binding_revision,
+                "topic": item.topic,
+                "partition": item.partition,
+                "offset": item.offset,
+                "poisonCode": item.poison_code,
+                "payloadSize": item.payload_size,
+                "payloadAvailable": item.payload_available,
+                "state": item.state,
+                "revision": item.revision,
+                "failureCode": item.failure_code,
+                "quarantinedAtUnixMs": item.quarantined_at_unix_ms,
+            })).collect::<Vec<_>>(),
+            "nextPageToken": (!response.next_page_token.is_empty()).then_some(response.next_page_token),
+        }))
+    }
+
     pub async fn list_deployments(
         &mut self,
         organization_id: String,

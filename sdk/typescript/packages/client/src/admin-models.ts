@@ -133,6 +133,49 @@ export type HostDeploymentBuild = {
   readonly updatedAt: string;
 };
 
+export type HostAdminQuarantineState =
+  'quarantined' | 'processing' | 'reprocessed' | 'failed';
+
+export type HostAdminQuarantineListOptions = {
+  /** A tenant scope. The quarantine belongs to one organization. */
+  readonly scope: HostAdminScope;
+  readonly state?: Extract<HostAdminQuarantineState, 'quarantined' | 'failed'>;
+  readonly limit?: number;
+  readonly pageToken?: string;
+};
+
+export type HostAdminQuarantineReprocessOptions = {
+  readonly scope: HostAdminScope;
+  readonly quarantineIds: readonly string[];
+  readonly expectedState: 'quarantined' | 'failed';
+};
+
+/** One quarantine record. It never carries the payload. */
+export type HostAdminQuarantinedRecord = {
+  readonly quarantineId: string;
+  readonly organizationId: string;
+  readonly projectId: string;
+  readonly environment: string;
+  readonly bindingId: string;
+  readonly bindingRevision: bigint;
+  readonly topic: string;
+  readonly partition: number;
+  readonly offset: bigint;
+  readonly poisonCode: string;
+  readonly payloadSize: bigint;
+  readonly payloadAvailable: boolean;
+  readonly state: HostAdminQuarantineState;
+  /** The expected revision of a reprocess command. */
+  readonly revision: bigint;
+  readonly failureCode?: string;
+  readonly quarantinedAt: string;
+};
+
+export type HostAdminQuarantinePage = {
+  readonly items: readonly HostAdminQuarantinedRecord[];
+  readonly nextPageToken?: string;
+};
+
 type HostAdminDeploymentOptions = {
   readonly scope: HostAdminScope;
   readonly productScope: HostDeploymentProductScope;

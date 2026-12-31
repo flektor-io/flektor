@@ -30,11 +30,14 @@ use flektor_contracts::domain::runtime::{
     TenantQuotaConsumption, TenantQuotaUsage, TenantUsageWindow,
 };
 use flektor_contracts::domain::utils::{Version, VersionRange};
+use flektor_contracts::domain::workflow::SourceBindingRef;
+use flektor_contracts::ports::MAX_QUARANTINE_LIST_PAGE_SIZE;
 #[cfg(feature = "egress")]
 use flektor_contracts::ports::OriginRule;
 #[cfg(feature = "egress")]
 use flektor_contracts::ports::TenantEgressPolicySnapshot;
 use flektor_contracts::ports::{EgressPolicy, TenantOperatorAllowSet, TenantOperatorGrant};
+pub use flektor_contracts::ports::{QuarantinePage, QuarantinedIngressSummary};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 /// Typed lifecycle state returned for a registered workflow version.
@@ -644,6 +647,78 @@ impl HostAdminClient {
             .map_err(map_status)?
             .into_inner();
         receipt_from_proto(response).map_err(core_error)
+    }
+
+    fn quarantined_from_proto(
+        item: pb::QuarantinedRecord,
+    ) -> Result<QuarantinedIngressSummary, FlektorError> {
+        let state = match item.state.as_str() {
+            "quarantined" => QuarantineState::Quarantined,
+            "processing" => QuarantineState::Processing,
+            "reprocessed" => QuarantineState::Reprocessed,
+            "failed" => QuarantineState::Failed,
+            _ => return Err(invalid_admin_input("quarantine state is invalid")),
+        };
+        let quarantined_at = DateTime::from_timestamp_millis(item.quarantined_at_unix_ms)
+            .ok_or_else(|| invalid_admin_input("quarantine timestamp is invalid"))?;
+        let scope = ProductScope::new(item.organization_id, item.project_id, item.environment)
+            .map_err(core_error)?;
+        Ok(QuarantinedIngressSummary {
+            quarantine_id: item.quarantine_id,
+            binding: SourceBindingRef {
+                scope,
+                binding_id: item.binding_id,
+                revision: item.binding_revision,
+            },
+            topic: item.topic,
+            partition: item.partition,
+            offset: item.offset,
+            poison_code: item.poison_code,
+            payload_size: item.payload_size,
+            payload_available: item.payload_available,
+            state,
+            revision: item.revision,
+            failure_code: item.failure_code,
+            quarantined_at,
+        })
+    }
+
+    /// Lists the quarantine records of one tenant, without their payloads.
+    ///
+    /// The selector must be a tenant selector. Pass `None` as `state` to list every state.
+    pub async fn list_quarantined(
+        &mut self,
+        selector: AdminSelector,
+        state: Option<QuarantineState>,
+        limit: u32,
+        page_token: Option<&str>,
+    ) -> Result<QuarantinePage, FlektorError> {
+        selector.validate().map_err(core_error)?;
+        let state = match state {
+            None => pb::QuarantineState::Unspecified,
+            Some(QuarantineState::Quarantined) => pb::QuarantineState::Quarantined,
+            Some(QuarantineState::Failed) => pb::QuarantineState::Failed,
+            Some(_) => return Err(invalid_admin_input("quarantine state cannot be filtered")),
+        };
+        let response = self
+            .client
+            .list_quarantined(self.request(pb::ListQuarantinedRequest {
+                scope: Some(selector_to_proto(&selector)),
+                state: state.into(),
+                page_size: limit.clamp(1, MAX_QUARANTINE_LIST_PAGE_SIZE),
+                page_token: page_token.unwrap_or_default().to_owned(),
+            }))
+            .await
+            .map_err(map_status)?
+            .into_inner();
+        Ok(QuarantinePage {
+            items: response
+                .items
+                .into_iter()
+                .map(Self::quarantined_from_proto)
+                .collect::<Result<Vec<_>, _>>()?,
+            next_after: (!response.next_page_token.is_empty()).then_some(response.next_page_token),
+        })
     }
 
     /// Reprocesses quarantined ingress records through the authenticated Host admin service.

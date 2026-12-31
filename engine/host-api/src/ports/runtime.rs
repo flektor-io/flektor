@@ -1494,6 +1494,7 @@ mod tests {
             "source_bindings",
             "promises",
             "human_tasks",
+            "quarantine",
             "secrets",
             "runtime_profile",
             "secret_store",

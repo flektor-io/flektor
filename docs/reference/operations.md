@@ -58,7 +58,7 @@ Operation catalog `1.0.0` contains **47** workflow operations.
 
 ## Host Admin operations
 
-The catalog contains **34** operations. Changes are authorized by the associated permission and follow the recorded change, rollback, audit, and stability policies.
+The catalog contains **35** operations. Changes are authorized by the associated permission and follow the recorded change, rollback, audit, and stability policies.
 
 | Operation | Permission | Stability | Change | Rollback | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -79,6 +79,7 @@ The catalog contains **34** operations. Changes are authorized by the associated
 | `host.execution.migration.plan` | `execution.migrate.plan` | experimental | read_only | not_applicable | best_effort |
 | `host.execution.migration.receipt.read` | `execution.migrate.read` | experimental | read_only | not_applicable | best_effort |
 | `host.execution.pins.repin` | `execution.repin` | experimental | registry | not_applicable | required |
+| `host.ingress.quarantine.list` | `ingress.reprocess` | experimental | read_only | not_applicable | best_effort |
 | `host.ingress.quarantine.reprocess` | `ingress.reprocess` | experimental | reversible_containment | not_applicable | required |
 | `host.operators.allow` | `plugin.activate` | experimental | registry | not_applicable | required |
 | `host.operators.allow_set.read` | `host.status.read` | experimental | read_only | not_applicable | best_effort |

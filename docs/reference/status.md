@@ -75,6 +75,7 @@ Levels are defined by `contracts/1.0.0/sdk-capability-matrix.json`.
 | `host-admin-operation-host-credential-token-set_accepted` — host.credential.token.set_accepted | host | core | optional | optional |
 | `host-admin-operation-host-credential-session-revoke` — host.credential.session.revoke | host | core | optional | optional |
 | `host-admin-operation-host-egress-policy-apply` — host.egress.policy.apply | host | core | optional | optional |
+| `host-admin-operation-host-ingress-quarantine-list` — host.ingress.quarantine.list | host | core | optional | optional |
 | `host-admin-operation-host-ingress-quarantine-reprocess` — host.ingress.quarantine.reprocess | host | core | optional | optional |
 | `host-admin-operation-host-deployment-read` — host.deployment.read | host | core | optional | optional |
 | `host-admin-operation-host-deployment-rollout-set_policy` — host.deployment.rollout.set_policy | host | core | optional | optional |

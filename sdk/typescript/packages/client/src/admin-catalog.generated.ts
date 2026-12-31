@@ -64,6 +64,7 @@ export const HOST_ADMIN_OPERATIONS = Object.freeze([
   { name: "host.egress.policy.read", permission: "host.status.read", stability: "experimental", changeClass: "read_only", rollback: "not_applicable", auditPolicy: "best_effort", nature: ["local", "remote"] },
   { name: "host.operators.allow_set.read", permission: "host.status.read", stability: "experimental", changeClass: "read_only", rollback: "not_applicable", auditPolicy: "best_effort", nature: ["local", "remote"] },
   { name: "host.operators.allow", permission: "plugin.activate", stability: "experimental", changeClass: "registry", rollback: "not_applicable", auditPolicy: "required", nature: ["local", "remote"] },
+  { name: "host.ingress.quarantine.list", permission: "ingress.reprocess", stability: "experimental", changeClass: "read_only", rollback: "not_applicable", auditPolicy: "best_effort", nature: ["remote"] },
   { name: "host.ingress.quarantine.reprocess", permission: "ingress.reprocess", stability: "experimental", changeClass: "reversible_containment", rollback: "not_applicable", auditPolicy: "required", nature: ["remote"] },
   { name: "host.schedule.backfill", permission: "schedule.backfill", stability: "experimental", changeClass: "reversible_containment", rollback: "not_applicable", auditPolicy: "required", nature: ["remote"] },
   { name: "host.schedule.trigger", permission: "schedule.control", stability: "experimental", changeClass: "reversible_containment", rollback: "not_applicable", auditPolicy: "required", nature: ["remote"] },

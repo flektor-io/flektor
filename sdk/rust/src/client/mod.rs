@@ -191,8 +191,9 @@ mod worker;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use admin::{
-    DeploymentBuildPage, HostAdminClient, HostAdminClientOptions, TenantUsageSnapshot, WorkerPage,
-    WorkerSummary, WorkflowVersionPage, WorkflowVersionStatus, WorkflowVersionSummary,
+    DeploymentBuildPage, HostAdminClient, HostAdminClientOptions, QuarantinePage,
+    QuarantinedIngressSummary, TenantUsageSnapshot, WorkerPage, WorkerSummary, WorkflowVersionPage,
+    WorkflowVersionStatus, WorkflowVersionSummary,
 };
 #[cfg(feature = "runtime")]
 #[cfg_attr(docsrs, doc(cfg(feature = "runtime")))]

@@ -252,8 +252,28 @@ impl QuarantineExpectedState {
 
 #[derive(Clone, Debug, Subcommand)]
 pub enum HostIngressCommand {
+    /// List quarantined events, without their payloads
+    ListQuarantined(HostIngressListArgs),
     /// Process quarantined events again
     ReprocessQuarantined(HostIngressReprocessArgs),
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct HostIngressListArgs {
+    #[command(flatten)]
+    pub connection: HostAdminConnectionArgs,
+    /// Organization that owns the events
+    #[arg(long)]
+    pub tenant_id: String,
+    /// List only the events in this state
+    #[arg(long, value_enum)]
+    pub state: Option<QuarantineExpectedState>,
+    /// Largest number of events to return
+    #[arg(long, default_value_t = 100)]
+    pub limit: u32,
+    /// Token of the next page, from a previous result
+    #[arg(long)]
+    pub page_token: Option<String>,
 }
 
 #[derive(Clone, Debug, Args)]
@@ -740,6 +760,9 @@ impl HostCommand {
                 HostConfigCommand::Rollback(_) => "host config rollback",
             },
             Self::Ingress {
+                command: HostIngressCommand::ListQuarantined(_),
+            } => "host ingress list-quarantined",
+            Self::Ingress {
                 command: HostIngressCommand::ReprocessQuarantined(_),
             } => "host ingress reprocess-quarantined",
             Self::Deployment { command } => match command {
@@ -846,6 +869,19 @@ impl HostCommand {
                 }
             },
             Self::Config { command } => command.execute(session).await,
+            Self::Ingress {
+                command: HostIngressCommand::ListQuarantined(args),
+            } => {
+                let mut client = session.admin(&args.connection).await?;
+                Ok(client
+                    .list_quarantined(
+                        args.tenant_id,
+                        args.state.map(QuarantineExpectedState::to_proto),
+                        args.limit,
+                        args.page_token,
+                    )
+                    .await?)
+            }
             Self::Ingress {
                 command: HostIngressCommand::ReprocessQuarantined(args),
             } => {

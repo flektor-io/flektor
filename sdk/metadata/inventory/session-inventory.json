@@ -26757,6 +26757,33 @@
         "surface.rust.api.9f5a9c5bff069406"
       ],
       [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::client::HostAdminClient::list_quarantined(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, core::option::Option<flektor_contracts::domain::runtime::admin::operation::QuarantineState>, u32, core::option::Option<&str>) -> core::result::Result<flektor_contracts::ports::runtime::ingress::QuarantinePage, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.54c4732ba4196026"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub use flektor_sdk::client::QuarantinePage",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.e61347d5ff0719fa"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub use flektor_sdk::client::QuarantinedIngressSummary",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.client",
+        "surface.rust.api.ca32929d1bc0f365"
+      ],
+      [
         "typescript",
         "function",
         "",
@@ -36862,6 +36889,24 @@
         "sdk/typescript/packages/client/src/admin.ts",
         "integration.runtime.HostAdminClient.listWorkers",
         "surface.typescript.runtime.HostAdminClient.listWorkers"
+      ],
+      [
+        "typescript",
+        "method",
+        "runtime.HostAdminClient",
+        "listQuarantined",
+        "sdk/typescript/packages/client/src/admin.ts",
+        "integration.runtime.HostAdminClient.listQuarantined",
+        "surface.typescript.runtime.HostAdminClient.listQuarantined"
+      ],
+      [
+        "typescript",
+        "method",
+        "runtime.HostAdminClient",
+        "reprocessQuarantined",
+        "sdk/typescript/packages/client/src/admin.ts",
+        "integration.runtime.HostAdminClient.reprocessQuarantined",
+        "surface.typescript.runtime.HostAdminClient.reprocessQuarantined"
       ],
       [
         "typescript",

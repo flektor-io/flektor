@@ -25,7 +25,8 @@ use crate::contracts::ports::{
     DeploymentBuildPageRequest, DeploymentMutationIdentity, DeploymentRegistryConnectorKey,
     DeploymentRegistryPort, EgressPolicy, EgressPolicyControlPort, EngineMembershipState,
     ExecutionScanCursor, ExecutionStore, HostAdminCommandsPort, HostAdminStorePort,
-    MAX_EXECUTION_SCAN_PAGE_SIZE, PurgeScope, QuarantineReprocessPort, QuarantineReprocessRequest,
+    MAX_EXECUTION_SCAN_PAGE_SIZE, MAX_QUARANTINE_LIST_PAGE_SIZE, PurgeScope, QuarantineListRequest,
+    QuarantinePage, QuarantineReprocessPort, QuarantineReprocessRequest, QuarantineStorePort,
     RevocationList, RevokedSession, ScheduleStorePort, StateStorePort, TenantOperatorAllowSet,
     TenantOperatorGrant, VerifiedIdentity, WorkerSessionRevocationPort,
 };
@@ -687,7 +688,9 @@ impl HostAdminCommands {
             AdminOperationKind::SetAcceptedTokens => AuthorizationPermission::CredentialRotate,
             AdminOperationKind::RevokeSession => AuthorizationPermission::CredentialRotate,
             AdminOperationKind::ApplyEgressPolicy => AuthorizationPermission::EgressControl,
-            AdminOperationKind::ReprocessQuarantined => AuthorizationPermission::IngressReprocess,
+            AdminOperationKind::ReprocessQuarantined | AdminOperationKind::ListQuarantined => {
+                AuthorizationPermission::IngressReprocess
+            }
             AdminOperationKind::DeploymentRead => AuthorizationPermission::DeploymentRead,
             AdminOperationKind::SetRolloutPolicy | AdminOperationKind::SetBuildState => {
                 AuthorizationPermission::DeploymentRollout
@@ -1174,11 +1177,10 @@ impl HostAdminCommands {
                 reason: "quarantine reprocessing requires a tenant selector".into(),
             });
         };
-        let reprocessor = self.quarantine_reprocessor.as_ref().ok_or_else(|| {
-            CoreError::AdapterNotConfigured {
-                adapter: "QuarantineReprocessPort".into(),
-            }
-        })?;
+        let reprocessor: Arc<dyn QuarantineReprocessPort> = match &self.quarantine_reprocessor {
+            Some(reprocessor) => Arc::clone(reprocessor),
+            None => self.quarantine_store().await?,
+        };
         let expected_revision = Self::expected_admin_revision(command)?;
         let receipt = reprocessor
             .reprocess(QuarantineReprocessRequest {
@@ -1191,6 +1193,19 @@ impl HostAdminCommands {
             })
             .await?;
         Ok(AdminOperationOutcome::applied(receipt.revision))
+    }
+
+    /// Returns the quarantine that the Host composed from the `quarantine` module.
+    async fn quarantine_store(&self) -> Result<Arc<dyn QuarantineStorePort>, CoreError> {
+        let runtime = self.runtime.read().await;
+        runtime
+            .host()
+            .ports()
+            .quarantine
+            .clone()
+            .ok_or_else(|| CoreError::AdapterNotConfigured {
+                adapter: "quarantine module".into(),
+            })
     }
 
     async fn revoke_worker_session(
@@ -2058,6 +2073,40 @@ impl HostAdminCommandsPort for HostAdminCommands {
             page.deployment_builds = builds;
         }
         Ok(page)
+    }
+
+    async fn list_quarantined(
+        &self,
+        identity: &VerifiedIdentity,
+        selector: &AdminSelector,
+        state: Option<QuarantineState>,
+        page_size: u32,
+        page_token: Option<&str>,
+    ) -> Result<QuarantinePage, CoreError> {
+        selector.validate()?;
+        let AdminSelector::Tenant { tenant_id } = selector else {
+            return Err(CoreError::InvalidCommand {
+                reason: "quarantine listing requires a tenant selector".into(),
+            });
+        };
+        let command_id = AdminCommandId::new(format!("read_{}", Uuid::new_v4()))?;
+        self.authorize(
+            identity,
+            selector,
+            AdminOperationKind::ListQuarantined,
+            command_id,
+            None,
+        )
+        .await?;
+        self.quarantine_store()
+            .await?
+            .list(QuarantineListRequest {
+                tenant_id: tenant_id.clone(),
+                state,
+                page_size: page_size.clamp(1, MAX_QUARANTINE_LIST_PAGE_SIZE),
+                after: page_token.map(ToOwned::to_owned),
+            })
+            .await
     }
 
     async fn list_deployments(

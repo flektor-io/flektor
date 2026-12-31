@@ -499,6 +499,14 @@ impl HostAdminService for FixtureHostAdmin {
         Err(Status::unimplemented("offboarding receipt fixture"))
     }
 
+    async fn list_quarantined(
+        &self,
+        request: Request<pb::ListQuarantinedRequest>,
+    ) -> Result<Response<pb::ListQuarantinedResponse>, Status> {
+        self.authorize(&request)?;
+        Ok(Response::new(pb::ListQuarantinedResponse::default()))
+    }
+
     async fn reprocess_quarantined(
         &self,
         request: Request<pb::ReprocessQuarantinedRequest>,
