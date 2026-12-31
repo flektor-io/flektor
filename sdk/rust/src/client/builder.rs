@@ -1009,7 +1009,21 @@ impl ManagedRuntimeBuild {
             .as_ref()
             .map(|profile| profile.provider_settings.clone())
             .unwrap_or_default();
-        if !has_connector_profile && !connector_providers.is_empty() {
+        #[cfg(all(
+            feature = "plugin-host",
+            feature = "plugin-manager",
+            not(target_arch = "wasm32")
+        ))]
+        let starts_components = normalized_project
+            .as_ref()
+            .is_some_and(|project| !project.packages.is_empty());
+        #[cfg(not(all(
+            feature = "plugin-host",
+            feature = "plugin-manager",
+            not(target_arch = "wasm32")
+        )))]
+        let starts_components = false;
+        if !has_connector_profile && !starts_components && !connector_providers.is_empty() {
             return Err(HostCompositionError::ConnectorProvidersWithoutProfile.into());
         }
         let egress_policy = normalized.egress;

@@ -486,7 +486,7 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
         }
         #[cfg(not(feature = "egress"))]
         {
-            let _ = identity;
+            let _ = (identity, selector);
             Err(Status::unimplemented("tenant egress policy is disabled"))
         }
     }

@@ -6,6 +6,8 @@ use std::io::Error as IoError;
 use std::mem;
 use std::net::AddrParseError as NetAddrParseError;
 use std::net::SocketAddr;
+#[cfg(feature = "protocol")]
+use std::panic::AssertUnwindSafe;
 use std::path::Path;
 use std::pin::Pin as PinPin;
 use std::sync::Arc;
@@ -16,6 +18,8 @@ use crate::plugin_host::flektor_plugin_v1::{ExecuteEvent, ExecuteRequest, execut
 use crate::plugin_host::grpc::CapabilityInvocation;
 use crate::plugin_host::grpc::plugin_service_server::{PluginService, PluginServiceServer};
 use crate::plugin_host::host_client;
+#[cfg(feature = "protocol")]
+use crate::plugin_host::protocol::CAPABILITY_PROVIDER_FEATURE;
 use crate::plugin_host::protocol::{TCP_TRANSPORT_V1, UNIX_TRANSPORT_V1};
 #[cfg(unix)]
 use crate::plugin_host::unix_transport::{check_peer_uid, socket_owner};
@@ -25,7 +29,14 @@ use crate::plugin_host::{MAX_GRPC_MESSAGE_BYTES, MAX_PAYLOAD_BYTES, flektor_plug
 #[cfg(feature = "plugin-wasm")]
 use crate::plugin_runtime::InvocationRunner;
 use crate::plugin_runtime::{PackageRuntime, RuntimeError};
+#[cfg(feature = "protocol")]
+use crate::transport_impl::capability_service::{
+    CapabilityGrpcService,
+    flektor_capability_v1::capability_provider_service_server::CapabilityProviderServiceServer,
+};
 use async_trait::async_trait;
+#[cfg(feature = "protocol")]
+use flektor_plugin_sdk::CapabilityProvider;
 use flektor_plugin_sdk::plugin_protocol::{ConnectorPackageIdentity, SidecarPackageManifest};
 use flektor_plugin_sdk::{
     CAPABILITY_PROVIDER_FAILED, CapabilityInvoker, CapabilityRequirement, ConnectorError,
@@ -168,6 +179,8 @@ pub enum SidecarLaunchError {
     Runtime(#[from] RuntimeError),
     #[error("invalid Wasm runner configuration: <redacted>")]
     WasmRunnerConfiguration(String),
+    #[error("invalid sidecar capability provider: <redacted>")]
+    CapabilityProvider(String),
 }
 
 impl SidecarLauncher {
@@ -249,8 +262,33 @@ impl SidecarLauncher {
     where
         P: ConnectorPackage,
     {
-        let package_manifest = Self::package_manifest(&package)?;
-        let package_runtime = PackageRuntime::in_process(&package)?;
+        serve_from_environment(Self::package_server(&package)?).await
+    }
+
+    /// Runs a package that also serves the capabilities its operators require.
+    ///
+    /// The Host still authorizes every destination and calls `provider` only when the application
+    /// registered no provider of its own.
+    #[cfg(feature = "protocol")]
+    pub async fn run_package_sidecar_with_provider<P>(
+        package: P,
+        provider: Arc<dyn CapabilityProvider>,
+    ) -> Result<(), SidecarLaunchError>
+    where
+        P: ConnectorPackage,
+    {
+        serve_from_environment(Self::package_server(&package)?.with_capability_provider(provider)?)
+            .await
+    }
+
+    fn package_server<P>(
+        package: &P,
+    ) -> Result<PluginSidecarServer<PackageSidecarHandler>, SidecarLaunchError>
+    where
+        P: ConnectorPackage,
+    {
+        let package_manifest = Self::package_manifest(package)?;
+        let package_runtime = PackageRuntime::in_process(package)?;
         let descriptors = package
             .operators()
             .iter()
@@ -269,12 +307,10 @@ impl SidecarLauncher {
             .into_iter()
             .collect();
         let config = SidecarConfig::from_env(descriptors_json, capabilities)?;
-        serve_from_environment(PluginSidecarServer::new(
+        Ok(PluginSidecarServer::new(
             config.clone(),
             PackageSidecarHandler::new(package_runtime, config),
         ))
-        .await?;
-        Ok(())
     }
 
     #[cfg(feature = "plugin-wasm")]
@@ -719,6 +755,8 @@ pub struct PluginSidecarServer<H> {
     config: SidecarConfig,
     handler: Arc<H>,
     auth_token: ConstantTimeToken,
+    #[cfg(feature = "protocol")]
+    capability_service: Option<AssertUnwindSafe<CapabilityGrpcService>>,
 }
 
 impl<H: PluginSidecarHandler> PluginSidecarServer<H> {
@@ -728,14 +766,48 @@ impl<H: PluginSidecarHandler> PluginSidecarServer<H> {
             config,
             handler: Arc::new(handler),
             auth_token,
+            #[cfg(feature = "protocol")]
+            capability_service: None,
         }
     }
 
-    pub async fn serve(self, address: SocketAddr) -> Result<(), TransportError> {
+    #[cfg(feature = "protocol")]
+    fn with_capability_provider(
+        mut self,
+        provider: Arc<dyn CapabilityProvider>,
+    ) -> Result<Self, SidecarLaunchError> {
+        let service = CapabilityGrpcService::new(provider)
+            .map_err(SidecarLaunchError::CapabilityProvider)?
+            .with_constant_time_token(self.auth_token.clone());
+        self.capability_service = Some(AssertUnwindSafe(service));
+        self.config
+            .capabilities
+            .push(CAPABILITY_PROVIDER_FEATURE.into());
+        Ok(self)
+    }
+
+    #[cfg_attr(
+        not(feature = "protocol"),
+        expect(
+            unused_mut,
+            reason = "Only the protocol feature adds a second service."
+        )
+    )]
+    pub async fn serve(mut self, address: SocketAddr) -> Result<(), TransportError> {
+        #[cfg(feature = "protocol")]
+        let capability_service = self.capability_service.take();
         let service = PluginServiceServer::new(self)
             .max_decoding_message_size(MAX_GRPC_MESSAGE_BYTES)
             .max_encoding_message_size(MAX_GRPC_MESSAGE_BYTES);
-        Server::builder().add_service(service).serve(address).await
+        let router = Server::builder().add_service(service);
+        #[cfg(feature = "protocol")]
+        let router =
+            router.add_optional_service(capability_service.map(|AssertUnwindSafe(service)| {
+                CapabilityProviderServiceServer::new(service)
+                    .max_decoding_message_size(MAX_GRPC_MESSAGE_BYTES)
+                    .max_encoding_message_size(MAX_GRPC_MESSAGE_BYTES)
+            }));
+        router.serve(address).await
     }
 
     #[cfg(unix)]

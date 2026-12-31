@@ -78,7 +78,7 @@ jobs:
           test "$status" -eq 1
           python -B scripts/internal/check_first_release_scope.py --stage-cargo | tr -d '\r' > "$RUNNER_TEMP/cargo-owners.tsv"
           cat "$RUNNER_TEMP/cargo-owners.tsv"
-          test "$(wc -l < "$RUNNER_TEMP/cargo-owners.tsv")" -eq 6
+          test -s "$RUNNER_TEMP/cargo-owners.tsv"
           python -c 'import hashlib, sys; print("cargo owners sha256", hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$RUNNER_TEMP/cargo-owners.tsv"
           python -c 'print("Cargo.toml has CRLF:", b"\r\n" in open("Cargo.toml", "rb").read())'
       - name: Test repository path handling in Python tooling

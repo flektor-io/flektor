@@ -3,6 +3,9 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub const MAX_PAYLOAD_BYTES: usize = 4 * 1024 * 1024;
+/// Handshake feature of a sidecar that also serves its own capability provider.
+#[cfg(feature = "protocol")]
+pub(crate) const CAPABILITY_PROVIDER_FEATURE: &str = "capability-provider";
 pub const SIDECAR_ENVELOPE_MARGIN: usize = 64 * 1024;
 pub const MAX_GRPC_MESSAGE_BYTES: usize = MAX_PAYLOAD_BYTES + SIDECAR_ENVELOPE_MARGIN;
 pub const TCP_TRANSPORT_V1: &str = "tcp.v1";

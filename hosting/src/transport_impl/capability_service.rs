@@ -75,6 +75,12 @@ impl CapabilityGrpcService {
         &self.provider
     }
 
+    #[cfg(feature = "plugin-host")]
+    pub(crate) fn with_constant_time_token(mut self, token: ConstantTimeToken) -> Self {
+        self.bearer_token = Some(token);
+        self
+    }
+
     pub fn with_bearer_token(mut self, token: impl Into<String>) -> Self {
         self.bearer_token = Some(ConstantTimeToken::new(token));
         self

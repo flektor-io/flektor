@@ -178,6 +178,13 @@ pub struct RuntimeBuilder {
         feature = "plugin-manager",
         not(target_arch = "wasm32")
     ))]
+    sidecar_providers: Vec<Arc<dyn CapabilityProvider>>,
+    #[cfg(all(
+        feature = "protocol",
+        feature = "plugin-host",
+        feature = "plugin-manager",
+        not(target_arch = "wasm32")
+    ))]
     plugin_status_provider: Option<Arc<dyn HostPluginStatusProvider>>,
     connector_profile: Option<ConnectorProfile>,
     decimal_expressions_enabled: bool,
@@ -252,6 +259,13 @@ impl RuntimeBuilder {
                 not(target_arch = "wasm32")
             ))]
             activated_providers: Vec::new(),
+            #[cfg(all(
+                feature = "protocol",
+                feature = "plugin-host",
+                feature = "plugin-manager",
+                not(target_arch = "wasm32")
+            ))]
+            sidecar_providers: Vec::new(),
             #[cfg(all(
                 feature = "protocol",
                 feature = "plugin-host",
@@ -423,6 +437,8 @@ impl RuntimeBuilder {
         plugins: ActivatedPluginSet,
         providers: Vec<Arc<dyn CapabilityProvider>>,
     ) -> Self {
+        self.sidecar_providers
+            .extend(plugins.capability_providers().iter().cloned());
         let (packages, supervisor) = plugins.into_parts();
         self.verified_plugin_connectors.extend(
             packages
@@ -442,7 +458,8 @@ impl RuntimeBuilder {
     /// Binds the capabilities of the activated packages and resolves their external services.
     ///
     /// A sidecar reaches such a service only through its declared capabilities, so the service is
-    /// available exactly when the Host provides all of them.
+    /// available exactly when a provider offers all of them. A provider of the application takes
+    /// precedence over the provider that a sidecar serves itself.
     #[cfg(all(
         feature = "protocol",
         feature = "plugin-host",
@@ -459,6 +476,13 @@ impl RuntimeBuilder {
             .map(|binding| binding.capability().to_owned())
             .collect::<BTreeSet<_>>();
         let limits = ConnectorLimitPolicy::new(Arc::clone(runtime_config));
+        let providers = self
+            .activated_providers
+            .iter()
+            .chain(&self.connector_providers)
+            .chain(&self.sidecar_providers)
+            .cloned()
+            .collect::<Vec<_>>();
         for (_, package) in &self.verified_plugin_connectors {
             for requirement in &package.manifest().capability_requirements {
                 if provided.contains(&requirement.name) {
@@ -466,7 +490,7 @@ impl RuntimeBuilder {
                 }
                 let binding = connector_profile::bind_requirement(
                     requirement,
-                    &self.activated_providers,
+                    &providers,
                     self.egress_authorizer.is_some(),
                     &limits,
                 )

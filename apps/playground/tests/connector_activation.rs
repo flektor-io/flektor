@@ -48,8 +48,8 @@ use flektor_provider_aws_s3::AwsS3Provider;
 use flektor_provider_http::HttpProvider;
 use flektor_sdk::host::AdminRole;
 use flektor_sdk::host::native::HostServer;
-use flektor_sdk::runtime::RuntimeBuilder;
-use flektor_sdk::{EgressPolicy, Flektor, OriginRule, Scope};
+use flektor_sdk::runtime::{FlektorRuntime, RuntimeBuilder};
+use flektor_sdk::{EgressPolicy, ExecutionResult, Flektor, OriginRule, Scope};
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -663,6 +663,146 @@ async fn an_activated_http_package_runs_a_workflow_through_the_host_provider()
         .with_activated_plugins(activated, vec![provider])
         .build()
         .await?;
+
+    // Act
+    let result = run_http_request(runtime, &url).await?;
+    http_server.shutdown().await?;
+
+    // Assert
+    assert_eq!(result.error, None);
+    assert_eq!(
+        result.output,
+        Some(json!({"status": 200, "body": "through the host provider"}))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_registered_connector_provider_serves_an_activated_http_package()
+-> Result<(), Box<dyn ErrorError>> {
+    // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
+    let temporary = tempfile::tempdir()?;
+    let activated = start_fixture(http_sidecar_fixture(), temporary.path()).await?;
+    let http_server = FaultyHttpServer::start(vec![(
+        "/artifact".into(),
+        FaultBehavior::Respond {
+            status: 200,
+            body: b"through the registered provider".to_vec(),
+        },
+    )])
+    .await?;
+    let url = http_server.url("/artifact")?;
+    let policy = serde_json::from_slice::<EgressPolicy>(&fixture_egress_policy(&url)?)?;
+    let runtime = RuntimeBuilder::new()
+        .egress_authorizer(Arc::new(SwappableEgressAuthorizer::new(
+            policy,
+            SystemEgressResolver,
+        )))
+        .with_activated_plugins(activated, Vec::new())
+        .register_connector_provider(Arc::new(
+            HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])?
+                .into_capability_provider()?,
+        ))
+        .build()
+        .await?;
+
+    // Act
+    let result = run_http_request(runtime, &url).await?;
+    http_server.shutdown().await?;
+
+    // Assert
+    assert_eq!(result.error, None);
+    assert_eq!(
+        result.output,
+        Some(json!({"status": 200, "body": "through the registered provider"}))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_activated_http_package_serves_its_own_requests() -> Result<(), Box<dyn ErrorError>> {
+    // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
+    let temporary = tempfile::tempdir()?;
+    let activated = start_fixture(http_sidecar_fixture(), temporary.path()).await?;
+    let http_server = FaultyHttpServer::start(vec![(
+        "/artifact".into(),
+        FaultBehavior::Respond {
+            status: 200,
+            body: b"through the connector itself".to_vec(),
+        },
+    )])
+    .await?;
+    let url = http_server.url("/artifact")?;
+    let policy = serde_json::from_slice::<EgressPolicy>(&fixture_egress_policy(&url)?)?;
+    let runtime = RuntimeBuilder::new()
+        .egress_authorizer(Arc::new(SwappableEgressAuthorizer::new(
+            policy,
+            SystemEgressResolver,
+        )))
+        .with_activated_plugins(activated, Vec::new())
+        .build()
+        .await?;
+
+    // Act
+    let result = run_http_request(runtime, &url).await?;
+    http_server.shutdown().await?;
+
+    // Assert
+    assert_eq!(result.error, None);
+    assert_eq!(
+        result.output,
+        Some(json!({"status": 200, "body": "through the connector itself"}))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_activated_http_package_obeys_the_egress_policy_of_the_host()
+-> Result<(), Box<dyn ErrorError>> {
+    // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
+    let temporary = tempfile::tempdir()?;
+    let activated = start_fixture(http_sidecar_fixture(), temporary.path()).await?;
+    let http_server = FaultyHttpServer::start(vec![(
+        "/artifact".into(),
+        FaultBehavior::Respond {
+            status: 200,
+            body: b"must not be reached".to_vec(),
+        },
+    )])
+    .await?;
+    let url = http_server.url("/artifact")?;
+    let policy = serde_json::from_slice::<EgressPolicy>(&fixture_egress_policy(
+        "http://127.0.0.1:9/artifact",
+    )?)?;
+    let runtime = RuntimeBuilder::new()
+        .egress_authorizer(Arc::new(SwappableEgressAuthorizer::new(
+            policy,
+            SystemEgressResolver,
+        )))
+        .with_activated_plugins(activated, Vec::new())
+        .build()
+        .await?;
+
+    // Act
+    let result = run_http_request(runtime, &url).await?;
+    http_server.shutdown().await?;
+
+    // Assert
+    assert_eq!(result.output, None);
+    let error = result
+        .error
+        .ok_or_else(|| IoError::other("the request must fail"))?;
+    assert_eq!(error.code.as_str(), "POLICY_REJECTED", "{error:?}");
+    Ok(())
+}
+
+async fn run_http_request(
+    runtime: FlektorRuntime,
+    url: &str,
+) -> Result<ExecutionResult, Box<dyn ErrorError>> {
     let token = "a".repeat(64);
     let host = HostServer::new(runtime, token.clone())?
         .with_scope_credentials(vec![ScopedControlCredential::static_token(
@@ -693,29 +833,19 @@ async fn an_activated_http_package_runs_a_workflow_through_the_host_provider()
             "edges": [{"from": "request", "to": "end"}]
         }))
         .await?;
-
-    // Act
     let result = app.run(&registration, json!({})).await?;
     app.close().await?;
     host.stop().await?;
-    http_server.shutdown().await?;
-
-    // Assert
-    assert_eq!(result.error, None);
-    assert_eq!(
-        result.output,
-        Some(json!({"status": 200, "body": "through the host provider"}))
-    );
-    Ok(())
+    Ok(result)
 }
 
 #[tokio::test]
-async fn an_activated_http_package_without_a_provider_names_the_package_and_capability()
+async fn an_activated_s3_package_without_a_provider_names_the_package_and_capability()
 -> Result<(), Box<dyn ErrorError>> {
     // Arrange
     let _turn = SIDECAR_TURN.lock().await;
     let temporary = tempfile::tempdir()?;
-    let activated = start_fixture(http_sidecar_fixture(), temporary.path()).await?;
+    let activated = start_fixture(s3_sidecar_fixture(), temporary.path()).await?;
 
     // Act
     let error = RuntimeBuilder::new()
@@ -723,13 +853,22 @@ async fn an_activated_http_package_without_a_provider_names_the_package_and_capa
         .build()
         .await
         .err()
-        .ok_or_else(|| IoError::other("HTTP has no provider"))?;
+        .ok_or_else(|| IoError::other("S3 has no provider"))?;
 
     // Assert
     let message = error.to_string();
-    assert!(message.contains("flektor-http"), "{message}");
-    assert!(message.contains(HTTP_REQUEST_CAPABILITY), "{message}");
+    assert!(message.contains("flektor-s3"), "{message}");
+    assert!(message.contains(S3_TRANSFER_CAPABILITY), "{message}");
     Ok(())
+}
+
+fn s3_sidecar_fixture() -> SignedSidecarFixture {
+    signed_provider_fixture(
+        &s3_package(),
+        PathBuf::from(env!("CARGO_BIN_EXE_connector_s3_sidecar")),
+        "flektor-s3.tar.zst",
+        &["access-key", "secret-key"],
+    )
 }
 
 fn http_sidecar_fixture() -> SignedSidecarFixture {
@@ -748,13 +887,7 @@ async fn first_party_http_and_s3_run_from_verified_sidecar_artifacts()
     let _turn = SIDECAR_TURN.lock().await;
     let temporary = tempfile::tempdir()?;
     let http_fixture = http_sidecar_fixture();
-    let s3_definition = s3_package();
-    let s3_fixture = signed_provider_fixture(
-        &s3_definition,
-        PathBuf::from(env!("CARGO_BIN_EXE_connector_s3_sidecar")),
-        "flektor-s3.tar.zst",
-        &["access-key", "secret-key"],
-    );
+    let s3_fixture = s3_sidecar_fixture();
     let (http_package, http_supervisor) =
         activate_fixture(http_fixture, &temporary.path().join("http")).await?;
     let (s3_package, s3_supervisor) =
