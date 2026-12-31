@@ -7,7 +7,7 @@ contracts define behavior until the work of an RFC lands.
 
 Goal: every adapter that the repository implements is selectable and documented from the SDKs.
 
-All RFCs target 0.1.3.
+All RFCs in this table target 0.1.3.
 
 | RFC | Subject | Depends on |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ All RFCs target 0.1.3.
 | RFC | Subject | Depends on |
 | --- | --- | --- |
 | [0011](0011-publish-cli.md) | Install `flektorctl` from crates.io or npm | None |
+| [0012](0012-connectors-from-package-registries.md) | Distribute connectors through crates.io and npm, targets 0.2.0 | 0011 |
 
 ## Owner decisions
 
