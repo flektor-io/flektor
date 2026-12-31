@@ -146,6 +146,7 @@ export type {
   MetricsSink,
   RuntimeEvent,
   RuntimeEventSink,
+  RuntimeEventType,
 } from '@flektor-io/contracts';
 export type { PortWireRequest as PortRequest } from '@flektor-io/contracts';
 export type { PortAdapter, PortStreamAdapter } from './adapter-bundle.js';

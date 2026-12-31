@@ -1,6 +1,6 @@
 # RFC 0010: Workflow observability
 
-- **Status:** Draft
+- **Status:** Implemented
 - **Target:** 0.1.3
 - **Depends on:** None
 

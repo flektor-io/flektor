@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "contractVersion": "1.0.0",
   "protoDigest": "sha256:3bc3df7928b6a7a5d7aba7798511c06dae5a97335b51e82d13a0d5bc67211fec",
-  "publicSurfaceDigest": "sha256:cd82111b7798d8b1a96dabb4bc9d6502a1d7feee6af0a17f53f491617ea7d7b4",
+  "publicSurfaceDigest": "sha256:87cdb040d72e6dd2349056c00aaa190d666f7d95ca8b76f5e9f400d272b0017b",
   "authoringSchemaDigest": "sha256:e7e3b102758ccd178bb61786982ae19dab538a353ee397a6a530aee5d6d767ce",
   "authoringSource": "contracts/1.0.0/schemas/authoring.schema.json",
   "contractDigests": {
@@ -15,10 +15,10 @@
     "errors": "sha256:d6d0502abb29769b0e36a284c0d42532005687d9cd39a49e88655091dafe8fbf",
     "retryCatalog": "sha256:c8efacd878e88d2b920113170c071e9e82172bc6cc18537d6afaf000acf66355",
     "proto": "sha256:3bc3df7928b6a7a5d7aba7798511c06dae5a97335b51e82d13a0d5bc67211fec",
-    "bundle": "sha256:b2c7a630f7a3a805ef066c9cfbfdd0a2f98d36a2d4feccb352197c729eec29ac",
+    "bundle": "sha256:5b13411d83f2b60609876461a85165e78256ac5ececb9fb037363b977a43872c",
     "bundleSchema": "sha256:ac6a0505fa8b80cceb17682da5e37b07b04ff311d8444628a3b9ba21a6dce7ac",
     "bundleBaseline": "sha256:373b65e961ec770a1eb6285cfa893338cdbeaefa3a0aa19f8568a63e21033cf0",
-    "neutralFixture": "sha256:263e01381d70a405ab50d3e741c67578f7492ca107cb1e45bcb920920e1160c4",
+    "neutralFixture": "sha256:3f7be39729e0faadc4e195814178907b39d0c64386c0d07395239a99172f45f6",
     "fixtureSchema": "sha256:42b28f6df8a3a13a868d59fb3c8d97dcda105cd8c7743f9ac693e2624257dc13",
     "featureDecisionSnapshotSchema": "sha256:d529694f72469582c99f3909191cc2427c499620c31de3f18567b6f9bee8e577",
     "capabilityDescriptors": "sha256:be0fa0c46625f9cfcd9d3082712060b25e43c5e51236bc6988d3f779203cea48",
@@ -50,13 +50,13 @@
   ],
   "artifacts": {
     "sdk/rust/src/authoring_semantic.rs": "sha256:6e5447660c992987beec74b6e18bbf990fe5b6b16094f73e8039ec5d582f7945",
-    "hosting/src/transport_impl/contract_bundle.rs": "sha256:98a11dc9615b2861d939abc3097f1d64e867ad810da60113973440fc39c4f90b"
+    "hosting/src/transport_impl/contract_bundle.rs": "sha256:745e148c2862d7f8bfd99919c5b4ffb115918a8bfc9756fb6f632bc6271461d5"
   },
-  "contractDigest": "sha256:b2c7a630f7a3a805ef066c9cfbfdd0a2f98d36a2d4feccb352197c729eec29ac",
+  "contractDigest": "sha256:5b13411d83f2b60609876461a85165e78256ac5ececb9fb037363b977a43872c",
   "contractBundleSource": "contracts/1.0.0/contract.json",
   "contractRelease": {
     "contractVersion": "1.0.0",
-    "contractDigest": "sha256:b2c7a630f7a3a805ef066c9cfbfdd0a2f98d36a2d4feccb352197c729eec29ac",
+    "contractDigest": "sha256:5b13411d83f2b60609876461a85165e78256ac5ececb9fb037363b977a43872c",
     "generator": "flektor-contract-bundle/1",
     "sdkArtifact": "published-sdk",
     "source": "contracts/1.0.0/contract.json",

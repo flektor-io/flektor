@@ -900,6 +900,10 @@
         "ring": "core"
       },
       {
+        "name": "core.log",
+        "ring": "core"
+      },
+      {
         "name": "core.mapping",
         "ring": "core"
       },
@@ -1255,6 +1259,10 @@
       },
       {
         "name": "contracts/1.0.0/fixtures/runtime-config.snapshot.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/runtime-event.json",
         "ring": "core"
       },
       {

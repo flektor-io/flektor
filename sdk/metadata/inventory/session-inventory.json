@@ -43095,6 +43095,15 @@
         "typescript",
         "type",
         "",
+        "runtime.RuntimeEventType",
+        "sdk/typescript/packages/contracts/src/observability.ts",
+        "integration.runtime.RuntimeEventType",
+        "surface.typescript.runtime.RuntimeEventType"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
         "runtime.HostSecretsOptions",
         "sdk/typescript/packages/sdk/src/host-options-types.generated.ts",
         "integration.runtime.HostSecretsOptions",

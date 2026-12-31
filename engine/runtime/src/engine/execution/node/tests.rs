@@ -5949,7 +5949,7 @@ fn reference_workflow_signals_match_the_observability_snapshot_and_reject_secret
     assert!(node_operations.contains("core.mapping"));
     assert!(node_operations.contains("observability.reference"));
     assert!(!captured["spans"].as_array().expect("spans").is_empty());
-    assert_eq!(captured["logs"].as_array().expect("logs").len(), 3);
+    assert_eq!(captured["logs"].as_array().expect("logs").len(), 9);
     assert!(!events.lock().expect("event capture lock").is_empty());
 
     let captured_events = events.lock().expect("event capture lock");

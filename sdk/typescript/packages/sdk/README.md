@@ -426,8 +426,11 @@ await app.close();
 The `persistence` and `queue` adapters commit together, so configuring one of them requires all
 four and their guarantees in `capabilities`. `logSink` receives what a Code workflow writes with
 `context.log('info', 'Order received', { orderId })`, and what a host operator writes with
-`context.logger.info('Price computed', { total })`; built-in operations write nothing to it. Use
-`runtimeEventSink` to follow an execution. Its events arrive in the background, sometimes after the
+`context.logger.info('Price computed', { total })`. A `core.log` node writes a record from the
+workflow definition, and built-in operations write `debug` records about their decisions. Use
+`runtimeEventSink` to follow an execution. A `node_finished` event carries the `input` and `output`
+of a node whose `trace` policy captures them; a secret that the workflow does not declare as
+sensitive arrives in clear text. Its events arrive in the background, sometimes after the
 result, and `close()` waits for them.
 
 Simulation helpers are non-normative test tools and are not a production persistence, replay, or

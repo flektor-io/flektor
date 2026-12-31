@@ -47,6 +47,7 @@ export type {
   HostOperatorDescriptor,
   HostOperatorEffect,
   HostOperatorInvocation,
+  HostOperatorLogPolicy,
   HostOperatorMetric,
   HostOperatorReply,
   HostOperatorSecretResolver,
