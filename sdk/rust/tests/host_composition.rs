@@ -1,6 +1,8 @@
 //! Public consumer coverage for managed Host composition.
 #![cfg(feature = "runtime")]
 
+#[cfg(feature = "protocol")]
+use flektor_sdk::client::ControlAction;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -650,11 +652,16 @@ async fn a_postgres_host_with_the_human_tasks_module_resumes_a_workflow_at_the_t
                 {"id": "approve", "operation": "core.human_task", "input": {
                     "taskId": "approval", "title": "Approve the report", "timeoutMs": 500
                 }},
-                {"id": "finish", "operation": "core.end", "input": {
-                    "resumed": true
+                {"id": "approved", "operation": "core.end", "input": {"approved": true}},
+                {"id": "expired", "operation": "core.end", "input": {
+                    "state": "@node.approve.output.state",
+                    "timedOut": "@node.approve.output.timedOut"
                 }}
             ],
-            "edges": [{"from": "approve", "to": "finish"}]
+            "edges": [
+                {"from": "approve", "to": "approved"},
+                {"from": "approve", "to": "expired", "on": "timed_out"}
+            ]
         }))
         .await
         .expect("register a workflow that awaits a task");
@@ -665,7 +672,7 @@ async fn a_postgres_host_with_the_human_tasks_module_resumes_a_workflow_at_the_t
     // Assert
     assert_eq!(
         result.expect("run past the task deadline").output,
-        Some(json!({"resumed": true}))
+        Some(json!({"state": "expired", "timedOut": true}))
     );
 }
 
@@ -1613,4 +1620,106 @@ async fn a_postgres_host_settles_a_promise_after_a_restart() {
     assert_eq!(view.value, Some(json!({"approved": true})));
     assert_eq!(result.status.as_str(), "succeeded");
     assert_eq!(result.output, Some(json!({"approved": true})));
+}
+
+/// Every typed control action shares this encoding, including its `bytes` fields.
+#[cfg(all(
+    feature = "postgres",
+    feature = "protocol",
+    not(target_arch = "wasm32")
+))]
+#[tokio::test]
+async fn a_typed_control_action_reaches_a_waiting_human_task() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let durability = HostDurabilityOptions::Postgres {
+        connection: SecretRef::new("postgres/test-host-dsn"),
+        schema: Some("flektor_host_control".into()),
+        base: None,
+        modules: vec![HostStorageModule::HumanTasks],
+        promise_escrow_key: None,
+    };
+    let options = HostOptions::builder()
+        .storage(StorageOptions::default().with_durability(
+            durability.clone(),
+            HostWorkerOptions::default(),
+            HostExecutionOptions::default(),
+        ))
+        .build()
+        .expect("valid Host durability options");
+    HostStorage::migrate(&durability, Some(resolver.as_ref()))
+        .await
+        .expect("apply PostgreSQL migrations explicitly");
+    let host = Flektor::builder(Scope::new("test-org", "test-project", "test"))
+        .options(options)
+        .secret_handle_resolver(resolver)
+        .build()
+        .await
+        .expect("build PostgreSQL Host with human tasks");
+    let registration = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "typed-control", "entry": ["approve"]},
+            "nodes": [
+                {"id": "approve", "operation": "core.human_task", "input": {
+                    "taskId": "approval", "title": "Approve the report"
+                }}
+            ]
+        }))
+        .await
+        .expect("register a workflow that awaits a task");
+
+    for action in [
+        ControlAction::CancelHumanTask {
+            task_id: "approval".into(),
+            reason: "no longer needed".into(),
+        },
+        ControlAction::RejectHumanTask {
+            task_id: "approval".into(),
+            input: json!({}),
+            reason: "not approved".into(),
+            principal: Default::default(),
+        },
+    ] {
+        let execution = host
+            .start(registration.workflow_id.clone(), json!({}))
+            .await
+            .expect("start the workflow")
+            .snapshot_typed()
+            .await
+            .expect("read started execution")
+            .execution;
+
+        // Act
+        // The command fails until the run has created the task.
+        let accepted = TimeTimeout(Duration::from_secs(10), async {
+            // A rejected command keeps its receipt, so every attempt needs a new identifier.
+            for attempt in 0.. {
+                let current = host.executions().get(execution.clone()).await?;
+                let sent = host
+                    .executions()
+                    .control(
+                        execution.clone(),
+                        action.clone(),
+                        "settle the approval",
+                        format!("settle-{attempt}-{}", execution.execution_id),
+                        current.revision,
+                    )
+                    .await;
+                if sent.is_ok() {
+                    return TestResult::Ok(());
+                }
+                yield_now().await;
+            }
+            unreachable!("the attempts are unbounded")
+        })
+        .await;
+
+        // Assert
+        accepted
+            .expect("the Host accepts the typed action")
+            .expect("read the run");
+    }
 }

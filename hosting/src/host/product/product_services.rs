@@ -11,6 +11,7 @@ use crate::domain::context::{ControlReceiptContext, ExecutionContext, ExecutionR
 use crate::domain::error::CoreError;
 use crate::domain::node::WakeReason;
 use crate::domain::state::{ExecutionView, HumanTaskCompletion, STATE_CLAIMS};
+use flektor_contracts::domain::context::ProductScope;
 use serde_json::Value;
 
 /// Borrows the execution services shared by the writable and read-only product facades.
@@ -138,7 +139,13 @@ impl RuntimeProductControl<'_> {
     ) -> Result<ExecutionView, CoreError> {
         request.validate()?;
         let execution = request.execution.clone();
+        // Stores that are keyed by product scope, such as human tasks, need all three parts.
         let metadata = ExecutionContext {
+            scope: ProductScope::new(
+                request.scope.organization.clone(),
+                request.scope.namespace.clone(),
+                request.scope.environment.clone(),
+            )?,
             namespace: request.scope.namespace.clone(),
             environment: request.scope.environment.clone(),
             ..ExecutionContext::default()
@@ -221,11 +228,8 @@ impl RuntimeProductControl<'_> {
                     &execution,
                     &task_id,
                     HumanTaskCompletion {
-                        input: if input.is_empty() {
-                            Value::Null
-                        } else {
-                            Value::Object(input)
-                        },
+                        // An empty object is valid input for a form without required fields.
+                        input: Value::Object(input),
                         principal,
                         form_fingerprint: None,
                         request_correlation: Some(request.command_id),
