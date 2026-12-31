@@ -288,7 +288,11 @@ async fn quarantine_reprocessing_keeps_original_identity_and_does_not_repeat_com
         .reprocess(request)
         .await
         .expect("reuse durable reprocess result");
-    let identities = event_source.identities.lock().expect("identity lock");
+    let identities = event_source
+        .identities
+        .lock()
+        .expect("identity lock")
+        .clone();
 
     // Assert
     assert_eq!(receipt.revision, 1);

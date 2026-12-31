@@ -6788,6 +6788,19 @@
       "owner": "engine/host-api/src/ports/runtime/ingress.rs"
     },
     {
+      "id": "engine/host-api/src/ports/runtime/ingress.rs::constant:MAX_QUARANTINE_LIST_PAGE_SIZE:0",
+      "path": "engine/host-api/src/ports/runtime/ingress.rs",
+      "name": "MAX_QUARANTINE_LIST_PAGE_SIZE",
+      "value": "100",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps each quarantine listing page at one hundred records.",
+      "status": "reviewed",
+      "owner": "engine/host-api/src/ports/runtime/ingress.rs"
+    },
+    {
       "id": "engine/host-api/src/ports/runtime/port_set/runtime_ports.rs::inline:Duration::from_secs:0",
       "path": "engine/host-api/src/ports/runtime/port_set/runtime_ports.rs",
       "name": "Duration::from_secs",
@@ -12807,6 +12820,19 @@
       "owner": "hosting/src/storage_postgres_implementation/quarantine.rs"
     },
     {
+      "id": "hosting/src/storage_postgres_implementation/quarantine.rs::constant:EXPIRY_PERIOD:0",
+      "path": "hosting/src/storage_postgres_implementation/quarantine.rs",
+      "name": "EXPIRY_PERIOD",
+      "value": "Duration::from_secs(60)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: removes expired quarantine payloads once a minute.",
+      "status": "reviewed",
+      "owner": "hosting/src/storage_postgres_implementation/quarantine.rs"
+    },
+    {
       "id": "hosting/src/storage_postgres_implementation/quarantine.rs::constant:MAX_INGRESS_QUARANTINE_EXPIRY_BATCH:0",
       "path": "hosting/src/storage_postgres_implementation/quarantine.rs",
       "name": "MAX_INGRESS_QUARANTINE_EXPIRY_BATCH",
@@ -12881,6 +12907,19 @@
       "level": "L0",
       "key": null,
       "reason": "Current behavior: prevents immediate expiry with a one-second minimum retention.",
+      "status": "reviewed",
+      "owner": "hosting/src/storage_postgres_implementation/quarantine.rs"
+    },
+    {
+      "id": "hosting/src/storage_postgres_implementation/quarantine.rs::inline:Duration::from_secs:3",
+      "path": "hosting/src/storage_postgres_implementation/quarantine.rs",
+      "name": "Duration::from_secs",
+      "value": "60",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: period of the quarantine expiry task.",
       "status": "reviewed",
       "owner": "hosting/src/storage_postgres_implementation/quarantine.rs"
     },
