@@ -189,7 +189,7 @@ mod tests {
     use tokio::task::JoinHandle;
     use url::Url;
 
-    use crate::jwks::{JwksCache, JwksError};
+    use crate::identity::jwks::{JwksCache, JwksError};
 
     #[derive(Clone)]
     struct FixtureState {

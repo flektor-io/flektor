@@ -345,12 +345,16 @@ fn start_thread(options: LoopbackOptions) -> Result<ReadyHost, (i32, String)> {
                             transport_limits,
                             admin_options,
                             egress_control,
+                            caller_identities,
                         ) = build_control(&startup_options, token.clone(), startup_deadline)
                             .await?;
                         let mut server = HostServer::from_embedded_control(control, token.clone())
                             .map_err(|error| error.to_string())?
                             .with_options(server_options)
                             .with_transport_limits(transport_limits);
+                        if caller_identities {
+                            server = server.with_caller_identities();
+                        }
                         if let Some(admin_options) = admin_options {
                             server = server.with_admin_server(admin_options);
                         }
@@ -515,6 +519,7 @@ async fn build_control(
         ServerTransportLimits,
         Option<HostAdminServerOptions>,
         Option<Arc<dyn EgressPolicyControlPort>>,
+        bool,
     ),
     String,
 > {
@@ -547,6 +552,10 @@ async fn build_control(
             reason: "hostProfile does not match the selected durability backend".into(),
         }));
     }
+    let caller_identity = normalized
+        .configured_caller_identity()
+        .await
+        .map_err(profile_startup_error)?;
     let host_secrets = normalized
         .configured_secret_resolver()
         .await
@@ -774,6 +783,14 @@ async fn build_control(
         },
         Some((selected_profile.id().to_owned(), selected_profile.version())),
     )?;
+    let caller_identities = caller_identity.is_some();
+    let mut credentials = Vec::new();
+    if let Some(identity) = caller_identity {
+        control
+            .configure_control_identity_verifier(identity.verifier)
+            .map_err(|_| "identity verifier could not be installed".to_owned())?;
+        credentials = identity.credentials;
+    }
     if let Some(scope) = options.managed_scope.as_ref() {
         let credential = ScopedControlCredential::static_token(
             token,
@@ -793,9 +810,12 @@ async fn build_control(
             ],
         )
         .map_err(|_| "managed session credential is invalid".to_owned())?;
+        credentials.push(credential);
+    }
+    if !credentials.is_empty() {
         control
-            .configure_scope_credentials(vec![credential])
-            .map_err(|_| "managed session credential could not be installed".to_owned())?;
+            .configure_scope_credentials(credentials)
+            .map_err(|_| "session credentials could not be installed".to_owned())?;
     }
     Ok((
         control,
@@ -803,6 +823,7 @@ async fn build_control(
         transport_limits,
         admin_options,
         egress_control,
+        caller_identities,
     ))
 }
 
@@ -1013,6 +1034,7 @@ fn bridge_capabilities() -> Vec<&'static str> {
             "decision-table",
             "decimal",
             "telemetry-otlp",
+            "adapter-oidc",
         ]);
     }
     if cfg!(feature = "test-session") {

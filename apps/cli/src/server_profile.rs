@@ -2,7 +2,7 @@
 //! identities, and a separate administration listener.
 
 use std::collections::BTreeSet;
-use std::fs::{read as FsRead, read_to_string as FsReadToString};
+use std::fs::read_to_string as FsReadToString;
 use std::future::Future;
 use std::io::{Write, stderr as IoStderr};
 use std::net::SocketAddr;
@@ -22,8 +22,7 @@ use flektor_contracts::ports::{
 use flektor_host::embedded_host::{
     EmbeddedControlHost, EmbeddedControlOptions, ScopedControlCredential,
 };
-use flektor_host::protocol_impl::{CONTROL_PROTOCOL, HOST_ADMIN_AUDIENCE, SystemEgressResolver};
-use flektor_identity_oidc::{OidcIdentityVerifier, OidcOptions};
+use flektor_host::protocol_impl::{HOST_ADMIN_AUDIENCE, SystemEgressResolver};
 use flektor_plugin_sdk::{CapabilityInvoker, HTTP_GRAPHQL_CAPABILITY, HTTP_REQUEST_CAPABILITY};
 use flektor_provider_http::{HttpProvider, package as http_package};
 use flektor_sdk::host::native::{
@@ -31,13 +30,13 @@ use flektor_sdk::host::native::{
 };
 use flektor_sdk::host::{
     CapabilityBinding, HostAdapterSections, HostConfigNormalizer, HostDurabilityOptions,
+    HostIdentityOptions,
 };
 use flektor_sdk::runtime::RuntimeBuilder;
 use flektor_sdk::{HostOptions, PolicyEgressAuthorizer};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use thiserror::Error;
-use url::Url;
 
 use crate::local::LocalHostProcess;
 
@@ -77,14 +76,6 @@ struct ListenerProfile {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct IdentityProfile {
-    issuer: String,
-    jwks_url: String,
-    ca_file: Option<PathBuf>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CallerProfile {
     subject: String,
     grants: Vec<ScopeGrant>,
@@ -106,7 +97,7 @@ pub struct ServerProfile {
     durability: HostDurabilityOptions,
     #[serde(flatten)]
     sections: HostAdapterSections,
-    identity: IdentityProfile,
+    identity: HostIdentityOptions,
     callers: Vec<CallerProfile>,
     admin: Option<AdminProfile>,
     #[serde(default)]
@@ -137,6 +128,11 @@ impl ServerProfile {
         if self.schema_version != SCHEMA_VERSION {
             return Err(ServerProfileError::Invalid("schemaVersion must be 1"));
         }
+        if !self.identity.callers.is_empty() {
+            return Err(ServerProfileError::Invalid(
+                "list the callers in callers, not in identity",
+            ));
+        }
         if self.callers.is_empty() {
             return Err(ServerProfileError::Invalid(
                 "callers must grant access to at least one subject",
@@ -162,7 +158,10 @@ impl ServerProfile {
 
     /// Checks storage and identity keys, and only then opens the listeners.
     pub async fn start(self) -> Result<StartedHostServer, ServerProfileError> {
-        let verifier = self.identity.verifier()?;
+        let verifier = self.identity.verifier().map_err(|error| match error {
+            CoreError::Store { .. } => ServerProfileError::Unreadable("identity CA file"),
+            _ => ServerProfileError::Invalid("identity has an invalid value"),
+        })?;
         verifier
             .warm_up()
             .await
@@ -293,21 +292,6 @@ impl ServerProfile {
                 })
             })
             .collect()
-    }
-}
-
-impl IdentityProfile {
-    fn verifier(&self) -> Result<OidcIdentityVerifier, ServerProfileError> {
-        let invalid = || ServerProfileError::Invalid("identity has an invalid value");
-        let jwks_url = Url::parse(&self.jwks_url).map_err(|_| invalid())?;
-        let mut options = OidcOptions::new(jwks_url, [self.issuer.clone()], CONTROL_PROTOCOL)
-            .map_err(|_| invalid())?;
-        if let Some(path) = &self.ca_file {
-            let pem =
-                FsRead(path).map_err(|_| ServerProfileError::Unreadable("identity CA file"))?;
-            options = options.with_root_certificates_pem(pem);
-        }
-        OidcIdentityVerifier::new(options).map_err(|_| invalid())
     }
 }
 

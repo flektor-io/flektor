@@ -4,6 +4,8 @@ use std::ffi::OsStr;
 use std::sync::Arc;
 
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::ports::RequestIdentityVerifier;
+use flektor_host::embedded_host::ScopedControlCredential;
 use flektor_host::host::AdapterBundle;
 use flektor_host::secrets::composite::{CompositeSecretResolver, SecretScheme};
 #[cfg(feature = "secret-env")]
@@ -16,7 +18,59 @@ use crate::host::durability::{configured_durability_adapters, secrets_directory_
 use crate::host::{HostDurabilityOptions, NormalizedHostConfig};
 use crate::plugins::api::SecretHandleResolver;
 
+/// The verifier and the scope grants of the `identity` section.
+#[non_exhaustive]
+pub struct CallerIdentity {
+    /// Verifies the tokens of the identity provider.
+    pub verifier: Arc<dyn RequestIdentityVerifier>,
+    /// The grants of the callers that the section names.
+    pub credentials: Vec<ScopedControlCredential>,
+}
+
 impl NormalizedHostConfig {
+    /// Creates the caller identity that the `identity` section selects, and reads the provider keys so
+    /// that a Host does not listen before it can verify its callers.
+    ///
+    /// Returns `None` without the section. A binary without the provider returns
+    /// [`CoreError::CapabilityUnavailable`].
+    pub async fn configured_caller_identity(&self) -> Result<Option<CallerIdentity>, CoreError> {
+        let Some(identity) = &self.sections.identity else {
+            return Ok(None);
+        };
+        #[cfg(all(feature = "identity-oidc", not(target_arch = "wasm32")))]
+        {
+            let verifier = identity.verifier()?;
+            verifier.warm_up().await.map_err(|_| CoreError::Store {
+                reason: "the identity provider keys are unavailable".into(),
+            })?;
+            let credentials = identity
+                .callers
+                .iter()
+                .map(|caller| {
+                    ScopedControlCredential::verified_identity(
+                        identity.issuer.clone(),
+                        caller.subject.clone(),
+                        caller.grants.clone(),
+                    )
+                    .map_err(|_| CoreError::InvalidCommand {
+                        reason: "an identity caller has an invalid subject or grant".into(),
+                    })
+                })
+                .collect::<Result<_, _>>()?;
+            Ok(Some(CallerIdentity {
+                verifier: Arc::new(verifier),
+                credentials,
+            }))
+        }
+        #[cfg(not(all(feature = "identity-oidc", not(target_arch = "wasm32"))))]
+        {
+            let _ = identity;
+            Err(CoreError::CapabilityUnavailable {
+                capability: "oidc identity".into(),
+            })
+        }
+    }
+
     /// Builds the storage adapters and the adapters of every selected section.
     ///
     /// `secrets` is the only resolver that the adapters receive. Use

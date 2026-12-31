@@ -38,7 +38,6 @@ flektor-host = { workspace = true, features = ["protocol", "host-support", "plug
 flektor-runtime.workspace = true
 flektor-contracts = { workspace = true }
 flektor-decision-table.workspace = true
-flektor-identity-oidc.workspace = true
 
 anstream.workspace = true
 async-trait.workspace = true
@@ -48,7 +47,7 @@ clap.workspace = true
 clap_complete.workspace = true
 flektor-provider-aws-s3.workspace = true
 flektor-provider-http.workspace = true
-flektor-sdk = { workspace = true, default-features = false, features = ["runtime", "protocol", "postgres", "plugins", "testing", "code", "secret-env", "yaml"] }
+flektor-sdk = { workspace = true, default-features = false, features = ["runtime", "protocol", "postgres", "plugins", "testing", "code", "identity-oidc", "secret-env", "yaml"] }
 futures.workspace = true
 hex.workspace = true
 prost-types.workspace = true

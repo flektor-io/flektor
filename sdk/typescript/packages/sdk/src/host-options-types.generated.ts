@@ -69,6 +69,27 @@ export interface HostBusinessAuditOptions {
 
 export type HostSchemaSchemaHostBusinessAuditBackend = "postgres";
 
+export interface HostIdentityOptions {
+  readonly issuer: string;
+  readonly jwksUrl: string;
+  readonly caFile?: string;
+  readonly callers?: readonly HostSchemaSchemaHostIdentityCallersItem[];
+}
+
+export interface HostSchemaSchemaHostIdentityCallersItem {
+  readonly subject: string;
+  readonly grants: readonly HostSchemaScopeGrant[];
+}
+
+export interface HostSchemaScopeGrant {
+  readonly organization: string;
+  readonly project?: string;
+  readonly environment?: string;
+  readonly role: AdminRole;
+}
+
+export type AdminRole = "workflow_user" | "tenant_operator" | "migration_operator" | "host_administrator";
+
 export interface HostRuntimeOptions {
   readonly profile?: HostSchemaSchemaRuntimeConfigProfile;
   readonly host?: HostSchemaRuntimeHost;
@@ -320,15 +341,6 @@ export interface HostSchemaScopeTokenCredential {
   readonly token: HostSchemaSecretRef;
   readonly grants: readonly HostSchemaScopeGrant[];
 }
-
-export interface HostSchemaScopeGrant {
-  readonly organization: string;
-  readonly project?: string;
-  readonly environment?: string;
-  readonly role: AdminRole;
-}
-
-export type AdminRole = "workflow_user" | "tenant_operator" | "migration_operator" | "host_administrator";
 
 export interface HostSchemaScopeIdentityCredential {
   readonly identity: HostSchemaCredentialIdentity;

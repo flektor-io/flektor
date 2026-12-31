@@ -3,6 +3,7 @@ import type {
   HostBusinessAuditOptions,
   HostCoordinationOptions,
   HostHttpIngressOptions,
+  HostIdentityOptions,
   HostJobQueueOptions,
   HostObjectStorageOptions,
   HostSchemaHostEventSource,
@@ -18,6 +19,8 @@ export type HostAdapterSections = {
   readonly objectStorage?: HostObjectStorageOptions;
   readonly httpIngress?: HostHttpIngressOptions;
   readonly businessAudit?: HostBusinessAuditOptions;
+  /** The OIDC provider that authenticates callers. It selects the `service` profile. */
+  readonly identity?: HostIdentityOptions;
 };
 
 /** The capability that the native runtime has to declare to serve each section. */
@@ -31,6 +34,7 @@ const SECTION_CAPABILITIES: Readonly<
   objectStorage: 'adapter-s3',
   httpIngress: 'adapter-http-ingress',
   businessAudit: 'adapter-audit',
+  identity: 'adapter-oidc',
 };
 
 const SECTION_NAMES = Object.keys(

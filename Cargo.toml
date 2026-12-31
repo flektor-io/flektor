@@ -47,7 +47,6 @@ members = [
     "engine/host-api",
     "plugins/api",
     "infrastructure/secrets/vault",
-    "infrastructure/identity/oidc",
     "infrastructure/control/redis",
     "infrastructure/queue/kafka",
     "infrastructure/audit",
@@ -81,7 +80,6 @@ flektor-plugin-sdk = { path = "plugins/api", version = "0.1.1", default-features
 flektor-host = { path = "hosting", version = "0.1.1", default-features = false }
 flektor-hosting-testkit = { path = "hosting/testkit", version = "0.1.0", default-features = false }
 flektor-secret-vault = { package = "flektor-infrastructure-secrets-vault", path = "infrastructure/secrets/vault", version = "0.1.0", default-features = false }
-flektor-identity-oidc = { package = "flektor-infrastructure-identity-oidc", path = "infrastructure/identity/oidc", version = "0.1.0", default-features = false }
 flektor-control-redis = { package = "flektor-infrastructure-control-redis", path = "infrastructure/control/redis", version = "0.1.0", default-features = false }
 flektor-queue-kafka = { package = "flektor-infrastructure-queue-kafka", path = "infrastructure/queue/kafka", version = "0.1.0", default-features = false }
 flektor-infrastructure-audit = { path = "infrastructure/audit", version = "0.1.0", default-features = false }

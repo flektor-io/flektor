@@ -10,6 +10,7 @@
     "objectStorage",
     "httpIngress",
     "businessAudit",
+    "identity",
     "runtime",
     "worker",
     "queue",
@@ -73,6 +74,21 @@
     "businessAudit": [
       "businessAudit",
       "businessAudit.backend"
+    ],
+    "identity": [
+      "identity",
+      "identity.issuer",
+      "identity.jwksUrl",
+      "identity.caFile",
+      "identity.callers",
+      "identity.callers[]",
+      "identity.callers[].subject",
+      "identity.callers[].grants",
+      "identity.callers[].grants[]",
+      "identity.callers[].grants[].organization",
+      "identity.callers[].grants[].project",
+      "identity.callers[].grants[].environment",
+      "identity.callers[].grants[].role"
     ],
     "runtime": [
       "runtime",
@@ -474,6 +490,7 @@
     ]
   },
   "registryKeys": [
+    "identity.callers[].grants[].role",
     "durability.connection.ref",
     "durability.promiseEscrowKey.ref",
     "runtime.host.lanes[].limits.maxTimerMs",
@@ -597,6 +614,21 @@
       "businessAudit": [
         "businessAudit",
         "businessAudit.backend"
+      ],
+      "identity": [
+        "identity",
+        "identity.issuer",
+        "identity.jwksUrl",
+        "identity.caFile",
+        "identity.callers",
+        "identity.callers[]",
+        "identity.callers[].subject",
+        "identity.callers[].grants",
+        "identity.callers[].grants[]",
+        "identity.callers[].grants[].organization",
+        "identity.callers[].grants[].project",
+        "identity.callers[].grants[].environment",
+        "identity.callers[].grants[].role"
       ],
       "runtime": [
         "runtime",

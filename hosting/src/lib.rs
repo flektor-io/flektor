@@ -32,6 +32,8 @@ pub use s3_archive::S3ArchiveExporter;
 pub use support::external_execution;
 #[cfg(feature = "host-support")]
 pub use support::host_support;
+#[cfg(all(feature = "identity-oidc", not(target_arch = "wasm32")))]
+pub mod identity;
 #[cfg(feature = "ingress-http")]
 pub mod ingress_http;
 

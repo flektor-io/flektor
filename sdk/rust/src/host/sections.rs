@@ -8,6 +8,7 @@ mod business_audit;
 mod coordination;
 mod event_sources;
 mod http_ingress;
+mod identity;
 mod job_queue;
 mod object_storage;
 mod secrets;
@@ -16,6 +17,7 @@ pub use business_audit::HostBusinessAuditOptions;
 pub use coordination::HostCoordinationOptions;
 pub use event_sources::HostEventSourceOptions;
 pub use http_ingress::HostHttpIngressOptions;
+pub use identity::{HostCallerOptions, HostIdentityOptions};
 pub use job_queue::HostJobQueueOptions;
 pub use object_storage::HostObjectStorageOptions;
 pub use secrets::HostSecretsOptions;
@@ -50,6 +52,10 @@ pub struct HostAdapterSections {
     /// The append-only business audit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub business_audit: Option<HostBusinessAuditOptions>,
+    /// The identity provider whose tokens authenticate callers. It adds no port and needs no
+    /// durable storage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub identity: Option<HostIdentityOptions>,
 }
 
 impl HostAdapterSections {

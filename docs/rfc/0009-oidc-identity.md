@@ -1,6 +1,6 @@
 # RFC 0009: OIDC caller identity
 
-- **Status:** Draft
+- **Status:** Implemented
 - **Target:** 0.2.0
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md)
 

@@ -382,16 +382,49 @@ optional sections. Each one selects a shipped provider by its `backend`.
 | `objectStorage` | `s3` | `adapter-s3` |
 | `httpIngress` | none | `adapter-http-ingress` |
 | `businessAudit` | `postgres` | `adapter-audit` |
+| `identity` | none | `adapter-oidc` |
 
-No section has a provider yet. A Host that receives one does not start: the native Host returns
+Only [`identity`](#caller-identity) has a provider. A Host that receives any other one does not start: the native Host returns
 `CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before it
-starts the runtime. Every section except `secrets` requires `durability.backend = postgres`.
+starts the runtime. Every section except `secrets` and `identity` requires
+`durability.backend = postgres`.
 
 The Host resolves its secret references with one resolver. `env:NAME` and bare names read the
 environment, `file:name` reads `FLEKTOR_SECRETS_DIR`, and `vault:` requires the `secrets` section.
 Storage, OTLP headers, and connector profiles receive that resolver. File secrets that the options
 name as a `secret_ref` are read before startup and refreshed every 30 seconds. A secret resolver
 that a Rust application provides replaces the Host resolver and cannot be combined with `secrets`.
+
+### Caller identity
+
+A Host that an SDK starts, and that serves callers over the network, verifies the tokens of an OIDC
+provider with the `identity` section. It takes the `issuer`, `jwksUrl`, and optional `caFile` of the
+[server profile](#server-profile), and `callers` with their scope grants:
+
+```ts
+const app = await Flektor.create({
+  scope,
+  listener: { httpBind: '0.0.0.0:8443', grpcBind: '0.0.0.0:8444', allowNonLoopback: true },
+  identity: {
+    issuer: 'https://issuer.example',
+    jwksUrl: 'https://issuer.example/jwks.json',
+    callers: [
+      {
+        subject: 'orders-service',
+        grants: [{ organization: 'acme', role: 'workflow_user' }],
+      },
+    ],
+  },
+});
+```
+
+Rust enables the `identity-oidc` feature of `flektor-sdk` and sets the same section in
+`HostOptions`. A token needs the audience `flektor.control.v1`. The Host reads the keys before it
+listens and does not start without them. A caller that `callers` or
+`security.credentials[].identity` does not name is refused. The token of the Host itself keeps
+working for the application and its workers, and is not added to requests of other callers. The
+section cannot be combined with a verifier that a Rust application provides. In TypeScript the section
+selects the `service` runtime profile. The listeners serve plaintext, so terminate TLS in front of them.
 
 ## Managed TypeScript runtime profiles
 
