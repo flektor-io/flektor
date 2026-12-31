@@ -8,7 +8,7 @@ import { defineHostOperator, Flektor, Workflow } from '../index.js';
 
 setDefaultTimeout(1_200_000);
 
-// The native Host reads the environment of the process start, so the caller sets the secrets.
+/** The native Host reads the environment of the process start, so the caller sets the secrets. */
 const postgresTest = [
   'FLEKTOR_DATABASE_URL',
   'INGRESS_CURRENT',
@@ -196,7 +196,7 @@ postgresTest('HTTP ingress starts workflows from posted events', async () => {
     host = await create();
     await register(host);
 
-    // Act and assert
+    // Act
     expect((await post(`${current}x`, 'one', { amount: 1 })).status).toBe(401);
     expect((await post(current, 'one', { amount: 1 })).status).toBe(202);
     expect((await post(current, 'one', { amount: 1 })).status).toBe(200);
