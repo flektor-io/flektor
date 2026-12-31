@@ -26,7 +26,6 @@ declared for the target.
 | cargo | `flektor-contracts` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
 | cargo | `flektor-core` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
 | cargo | `flektor-host` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
-| cargo | `flektor-infrastructure-identity-oidc` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
 | cargo | `flektor-plugin-sdk` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
 | cargo | `flektor-runtime` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
 | cargo | `flektor-sdk` | 0.1.2 | planned | — | — | — | — | — | — | — | — |
