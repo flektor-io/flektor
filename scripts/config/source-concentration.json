@@ -43,8 +43,8 @@
       "reason": "Keep plugin admission, lifecycle transitions, endpoint setup, restart policy, and shutdown together in the supervisor state machine; filesystem and authorization details already live in submodules."
     },
     "hosting/src/transport_impl/engine_service/control.rs": {
-      "lines": 3260,
-      "reason": "Keep control dispatch and protocol conversion together until a method family owns independent transport dependencies. InvokeArtifact adds only its default and gRPC entry points, which must sit in the trait and service implementations."
+      "lines": 3278,
+      "reason": "Keep control dispatch and protocol conversion together until a method family owns independent transport dependencies. InvokeArtifact adds only its default and gRPC entry points, which must sit in the trait and service implementations. The merged 0.1.3 adapters add their control methods to the same service."
     },
     "engine/host-api/src/telemetry/catalog.rs": {
       "lines": 2532,
