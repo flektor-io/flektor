@@ -160,6 +160,7 @@ mod tests {
             "WAIT_EVENT",
             "WORKFLOW_CALL",
             "ENTITY_CALL",
+            "LOG",
             "LOCK",
             "SIGNAL",
             "PROMISE",

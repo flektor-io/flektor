@@ -10,6 +10,7 @@ use crate::engine::Engine;
 use crate::telemetry::Metrics;
 
 use crate::engine::CompiledRedaction;
+use crate::engine::node_records::{add_captured_values, node_log_record};
 use crate::engine::{
     Digest, EventKind, ExecutionRef, ExecutionView, JsonMap, NodeContext, RuntimeEvent, Sha256,
     Value,
@@ -73,6 +74,22 @@ impl Engine {
         attributes: JsonMap,
         known_view: Option<&ExecutionView>,
     ) {
+        if let Some(node_id) = location.node_id
+            && matches!(
+                event_type,
+                EventKind::NodeFinished | EventKind::NodeWaiting | EventKind::WaitWoken
+            )
+        {
+            self.emit_node_log(
+                context,
+                execution,
+                node_id,
+                event_type,
+                &attributes,
+                known_view,
+            )
+            .await;
+        }
         let sink = self
             .telemetry_ports()
             .ok()
@@ -94,7 +111,9 @@ impl Engine {
                 location.node_id,
                 include_summary,
             );
-            redact_event_attributes(attributes, view)
+            let mut attributes = redact_event_attributes(attributes, view);
+            self.add_node_values(&mut attributes, view, location.node_id, event_type);
+            attributes
         } else if include_summary || !attributes.is_empty() {
             match self.store.load(context, execution).await {
                 Ok(Some(snapshot)) => {
@@ -105,7 +124,9 @@ impl Engine {
                         location.node_id,
                         include_summary,
                     );
-                    redact_event_attributes(attributes, &snapshot)
+                    let mut attributes = redact_event_attributes(attributes, &snapshot);
+                    self.add_node_values(&mut attributes, &snapshot, location.node_id, event_type);
+                    attributes
                 }
                 _ => {
                     Metrics::runtime_event_delivery_failed();
@@ -173,6 +194,63 @@ impl Engine {
             return;
         }
         Metrics::runtime_event_delivery_failed();
+    }
+
+    fn add_node_values(
+        &self,
+        attributes: &mut JsonMap,
+        view: &ExecutionView,
+        node_id: Option<&str>,
+        event_type: EventKind,
+    ) {
+        if event_type == EventKind::NodeFinished
+            && let Some(node_id) = node_id
+        {
+            add_captured_values(
+                attributes,
+                view,
+                node_id,
+                self.ports.limits.trace_capture_bytes,
+            );
+        }
+    }
+
+    /// Writes the record of a built-in operator. It runs once per committed transition, so a
+    /// replay adds no record.
+    async fn emit_node_log(
+        &self,
+        context: &NodeContext,
+        execution: &ExecutionRef,
+        node_id: &str,
+        event_type: EventKind,
+        attributes: &JsonMap,
+        known_view: Option<&ExecutionView>,
+    ) {
+        let has_sink = self
+            .telemetry_ports()
+            .ok()
+            .is_some_and(|ports| ports.log_sink().is_some());
+        if !has_sink {
+            return;
+        }
+        let loaded;
+        let view = if let Some(view) = known_view {
+            view
+        } else {
+            let Ok(Some(snapshot)) = self.store.load(context, execution).await else {
+                return;
+            };
+            loaded = snapshot;
+            &loaded
+        };
+        if let Some(mut request) = node_log_record(view, node_id, event_type, attributes) {
+            let fields = Value::Object(request.fields);
+            request.fields = match CompiledRedaction::for_view(view).redact(&fields) {
+                Value::Object(fields) => fields,
+                _ => JsonMap::new(),
+            };
+            self.ports.emit_log(context, request).await;
+        }
     }
 }
 

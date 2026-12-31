@@ -1357,6 +1357,54 @@
         ],
         "level": "info",
         "message": "reference workflow finished"
+      },
+      {
+        "code": null,
+        "fieldKeys": [
+          "operation"
+        ],
+        "level": "debug",
+        "message": "node is waiting"
+      },
+      {
+        "code": null,
+        "fieldKeys": [
+          "operation"
+        ],
+        "level": "debug",
+        "message": "node is waiting"
+      },
+      {
+        "code": null,
+        "fieldKeys": [
+          "operation"
+        ],
+        "level": "debug",
+        "message": "node is waiting"
+      },
+      {
+        "code": null,
+        "fieldKeys": [
+          "operation"
+        ],
+        "level": "debug",
+        "message": "node woke"
+      },
+      {
+        "code": null,
+        "fieldKeys": [
+          "operation"
+        ],
+        "level": "debug",
+        "message": "node woke"
+      },
+      {
+        "code": null,
+        "fieldKeys": [
+          "operation"
+        ],
+        "level": "debug",
+        "message": "node woke"
       }
     ],
     "metrics": [

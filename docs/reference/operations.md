@@ -2,7 +2,7 @@
 
 This page combines the versioned workflow operator catalog with the versioned Host Admin and Control operation catalogs. Schemas, limits, effects, authorization, and stable identifiers remain defined by those contract inputs.
 
-Operation catalog `1.0.0` contains **47** workflow operations.
+Operation catalog `1.0.0` contains **48** workflow operations.
 
 ## Workflow operations
 
@@ -42,6 +42,7 @@ Operation catalog `1.0.0` contains **47** workflow operations.
 | `core.for_each` | For each | idempotent | durable_state, orchestration | 1.0.0 |
 | `core.human_task` | Human task | idempotent | human_task, orchestration | 1.0.0 |
 | `core.lock` | Lock | idempotent | lock | 1.0.0 |
+| `core.log` | Log | pure | observability | 1.0.0 |
 | `core.mapping` | Mapping | pure | internal | 1.0.0 |
 | `core.match` | Match | pure | deterministic, orchestration | 1.0.0 |
 | `core.patch` | Patch | pure | deterministic | 1.0.0 |

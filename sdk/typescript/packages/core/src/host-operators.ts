@@ -100,6 +100,16 @@ export type HostOperatorInvocation = {
   readonly attempt: number;
   readonly effectKey: string;
   readonly secretHandles: readonly string[];
+  /** Level and redaction of the workflow, for records written by the operator. */
+  readonly logPolicy?: HostOperatorLogPolicy | null;
+};
+
+export type HostOperatorLogPolicy = {
+  readonly minimumLevel?: 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
+  /** Lowercase field names that are redacted at any depth. */
+  readonly redactedFields: readonly string[];
+  /** Dotted paths that are redacted. */
+  readonly redactedPaths: readonly string[];
 };
 
 export type HostOperatorReply =

@@ -48,6 +48,7 @@ import {
   type HostOperatorContext,
   type HostOperatorLogger,
   type HostOperatorInvocation,
+  type HostOperatorLogPolicy,
   type HostOperatorMetric,
   type HostOperatorReply,
   type HostOperatorSecretResolver,
@@ -347,17 +348,21 @@ function hostOperatorLogger(
   sink: LogSink | undefined,
   context: PortCallContext,
   { kind, ...attributes }: HostOperatorLogOrigin,
+  policy?: HostOperatorLogPolicy,
 ): HostOperatorLogger {
   const write = async (
     level: LogLevel,
     message: string,
     fields?: JsonObject,
   ) => {
+    if (belowMinimumLevel(level, policy)) return;
     try {
       await sink?.emit(context, {
         level,
         message,
-        ...(fields === undefined ? {} : { fields }),
+        ...(fields === undefined
+          ? {}
+          : { fields: redactLogFields(fields, policy) }),
         timestamp: Date.now(),
         origin: kind,
         attributes,
@@ -372,6 +377,55 @@ function hostOperatorLogger(
     warn: (message, fields) => write('warn', message, fields),
     error: (message, fields) => write('error', message, fields),
   };
+}
+
+const LOG_LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
+const REDACTED_LOG_VALUE = '••••';
+
+function belowMinimumLevel(
+  level: LogLevel,
+  policy: HostOperatorLogPolicy | undefined,
+): boolean {
+  return (
+    policy?.minimumLevel !== undefined &&
+    LOG_LEVELS.indexOf(level.toUpperCase()) <
+      LOG_LEVELS.indexOf(policy.minimumLevel)
+  );
+}
+
+/** Applies the redaction of the workflow the way the engine does: names, then paths. */
+function redactLogFields(
+  fields: JsonObject,
+  policy: HostOperatorLogPolicy | undefined,
+): JsonObject {
+  if (policy === undefined) return fields;
+  const names = new Set(policy.redactedFields);
+  const paths = policy.redactedPaths.map((path) =>
+    path.toLowerCase().split('.'),
+  );
+  const redact = (value: unknown, open: readonly string[][]): unknown => {
+    if (value === null || typeof value !== 'object') return value;
+    const entries = Object.entries(value).map(([key, child]) => {
+      const name = key.toLowerCase();
+      const matched = open.filter((path) => path[0] === name);
+      if (
+        (!Array.isArray(value) && names.has(name)) ||
+        matched.some((path) => path.length === 1)
+      )
+        return [key, REDACTED_LOG_VALUE] as const;
+      return [
+        key,
+        redact(
+          child,
+          matched.map((path) => path.slice(1)),
+        ),
+      ] as const;
+    });
+    return Array.isArray(value)
+      ? entries.map(([, child]) => child)
+      : Object.fromEntries(entries);
+  };
+  return redact(fields, paths) as JsonObject;
 }
 
 type HostOperatorLogOrigin = {
@@ -475,13 +529,18 @@ export function createHostOperatorRuntime(
               : { deadlineAt: portContext.deadlineAt }),
             signal,
             secretHandles: [...invocation.secretHandles],
-            logger: hostOperatorLogger(logSink, portContext, {
-              kind: definition.kind,
-              executionId: invocation.executionId,
-              invocationId: invocation.invocationId,
-              nodeId: invocation.nodeId,
-              attempt: invocation.attempt,
-            }),
+            logger: hostOperatorLogger(
+              logSink,
+              portContext,
+              {
+                kind: definition.kind,
+                executionId: invocation.executionId,
+                invocationId: invocation.invocationId,
+                nodeId: invocation.nodeId,
+                attempt: invocation.attempt,
+              },
+              invocation.logPolicy ?? undefined,
+            ),
             async resolveSecret(handle) {
               if (!invocation.secretHandles.includes(handle))
                 throw new HostOperatorError(

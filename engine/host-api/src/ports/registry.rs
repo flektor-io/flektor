@@ -434,6 +434,7 @@ impl OperatorDescriptor {
                 | "END"
                 | "WORKFLOW_CALL"
                 | "ENTITY_CALL"
+                | "LOG"
                 | "DELAY"
                 | "WAIT_EVENT"
                 | "SET"

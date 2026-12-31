@@ -5049,6 +5049,56 @@
   },
   {
     "area": "core",
+    "description": "Writes a record to the log sink. It has no effect on the workflow result.",
+    "effectClass": "pure",
+    "example": {
+      "message": "example"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "level": {
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.log",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "level": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
     "description": "Transforms data inside the engine.",
     "effectClass": "pure",
     "example": {},

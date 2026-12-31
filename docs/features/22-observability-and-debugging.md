@@ -104,9 +104,32 @@ invocation, node, and attempt as `attributes`:
   again.
 - A host operator calls `context.logger`, and the record adds the operator kind as `origin`.
 
-These records do not pass through the Host, so its minimum log level does not apply to them. A Rust
-application writes through `RuntimePorts::emit_log`. Built-in operators and connectors write no log
-records; use `RuntimeEventSink` to follow an execution. The stateless managed Host and
+A record of a host operator passes the minimum log level of the Host, and its `fields` take the
+redaction of the workflow. A record of a Code workflow does not pass through the Host, so neither
+applies to it. A Rust application writes through `RuntimePorts::emit_log`. Connectors write no log
+records.
+
+The engine writes a record when a built-in node commits, so a replay adds none:
+
+| Operation | Record at `debug` |
+| --- | --- |
+| `core.match` | Selected case |
+| `core.for_each`, `core.while` | Item or iteration counts |
+| `core.set`, `core.state` | Names written, never the values |
+| `core.wait_event`, `core.delay`, `core.wait_callback` | That the node waits and why it woke |
+| `core.publish_event` | Event type and destination |
+| `core.workflow_call` | Child execution |
+| any built-in that fails | Error code |
+
+`core.log` writes a record from the workflow definition, with a `level` (`info` by default), a
+`message`, and `fields` that accept expressions. It has no effect on the workflow result.
+
+`node_finished` adds `input` and `output` to the event attributes when the `trace` policy of the
+node or of the workflow captures them. Redaction and node masks run before the value leaves the
+engine. A value over the trace budget is omitted, never truncated, and `inputCaptureStatus` or
+`outputCaptureStatus` says why. Without a capturing policy the event does not change. Redaction
+covers only what the workflow declares as sensitive: **an undeclared secret or personal value
+reaches the event sink in clear text**, and the durable outbox stores it. The stateless managed Host and
 `flektorctl dev` default to a structured standard-error sink; production composition still requires
 an explicit sink. Sink errors are best-effort and do not fail execution. For
 `RuntimeEvent`, the runtime prefers the durable outbox when available; if enqueue fails or is

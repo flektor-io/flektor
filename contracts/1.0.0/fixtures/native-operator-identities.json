@@ -36,6 +36,10 @@
       "identityDigest": "sha256:flektor-operator-identity-v1:ac47cdbccbbbe29bd663b8f40d28dbc0ed4be098137cf97c0cd3fef5c303ea08",
       "schemaVersion": 3
     },
+    "LOG": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:eb3d8cd64c7eb1ec2090f4753b2312d05ab6ad302604bc5b8302c82c3c31bb03",
+      "schemaVersion": 2
+    },
     "MAPPING": {
       "identityDigest": "sha256:flektor-operator-identity-v1:54885e1553e2f6ea468d15d73270b1c79e63b4b5a95be97f4d23b0983eea089f",
       "schemaVersion": 2

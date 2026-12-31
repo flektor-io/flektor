@@ -204,7 +204,7 @@ impl DslSchemaBuilder {
             )
             .map(|kind| match kind.as_str() {
                 "DELAY" | "END" | "MAPPING" | "SET" | "WAIT_EVENT" | "WORKFLOW_CALL"
-                | "ENTITY_CALL" => kind.to_ascii_lowercase(),
+                | "ENTITY_CALL" | "LOG" => kind.to_ascii_lowercase(),
                 _ if ControlNode::from_kind(&kind).is_some() => kind,
                 _ => kind.to_ascii_uppercase(),
             })

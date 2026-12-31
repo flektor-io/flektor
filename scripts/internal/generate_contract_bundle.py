@@ -1193,7 +1193,7 @@ def _schema_keyword_compatible(
         if previous_types is None or current_types is None or not previous_types.issubset(current_types):
             raise BundleError(f"JSON schema type narrowed or changed: {label}/{keyword}")
         return
-    if keyword == "enum":
+    if keyword in {"enum", "x-flektor-operation-kinds"}:
         if current is None:
             return
         if not isinstance(previous, list) or not isinstance(current, list):

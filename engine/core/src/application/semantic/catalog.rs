@@ -351,7 +351,7 @@ mod tests {
         let catalog = OperationCatalog::from_generated().expect("generated catalog");
 
         assert_eq!(catalog.version, OPERATION_CATALOG_VERSION);
-        assert_eq!(catalog.operations.len(), 47);
+        assert_eq!(catalog.operations.len(), 48);
         assert_eq!(catalog.digest, catalog.recompute_digest());
         assert!(catalog.find("core.assert").is_some());
         assert!(catalog.find("FLEKTOR.SQL:QUERY").is_some());
