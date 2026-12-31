@@ -2927,6 +2927,7 @@ impl flektor_host::host::AdapterBundle
 pub fn flektor_host::host::AdapterBundle::capability(self, flektor_host::CapabilityBinding) -> Self
 pub fn flektor_host::host::AdapterBundle::configured_business_audit(&self) -> core::option::Option<&flektor_host::business_audit::BusinessAudit>
 pub fn flektor_host::host::AdapterBundle::connector_package(self, alloc::boxed::Box<dyn flektor_plugin_sdk::api::neutral::package::ConnectorPackage>) -> Self
+pub fn flektor_host::host::AdapterBundle::connector_port<K: flektor_contracts::ports::runtime::ConnectorKey>(self, alloc::sync::Arc<<K as flektor_contracts::ports::runtime::ConnectorKey>::Port>) -> Self
 pub fn flektor_host::host::AdapterBundle::event_consumer(self, alloc::sync::Arc<dyn flektor_host::host::EventSourceConsumer>) -> Self
 pub fn flektor_host::host::AdapterBundle::execution_audit(self, alloc::sync::Arc<dyn flektor_contracts::ports::execution_audit::ExecutionAuditPort>) -> Self
 pub fn flektor_host::host::AdapterBundle::http_ingress(self, flektor_host::ingress_http::HttpIngressSettings) -> Self
@@ -4150,6 +4151,7 @@ impl flektor_host::host::AdapterBundle
 pub fn flektor_host::host::AdapterBundle::capability(self, flektor_host::CapabilityBinding) -> Self
 pub fn flektor_host::host::AdapterBundle::configured_business_audit(&self) -> core::option::Option<&flektor_host::business_audit::BusinessAudit>
 pub fn flektor_host::host::AdapterBundle::connector_package(self, alloc::boxed::Box<dyn flektor_plugin_sdk::api::neutral::package::ConnectorPackage>) -> Self
+pub fn flektor_host::host::AdapterBundle::connector_port<K: flektor_contracts::ports::runtime::ConnectorKey>(self, alloc::sync::Arc<<K as flektor_contracts::ports::runtime::ConnectorKey>::Port>) -> Self
 pub fn flektor_host::host::AdapterBundle::event_consumer(self, alloc::sync::Arc<dyn flektor_host::host::EventSourceConsumer>) -> Self
 pub fn flektor_host::host::AdapterBundle::execution_audit(self, alloc::sync::Arc<dyn flektor_contracts::ports::execution_audit::ExecutionAuditPort>) -> Self
 pub fn flektor_host::host::AdapterBundle::http_ingress(self, flektor_host::ingress_http::HttpIngressSettings) -> Self
@@ -15693,6 +15695,8 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresEntityStore
 pub struct flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
 impl flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
+pub async fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::expire_overdue(&self, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::result::Result<u64, flektor_contracts::domain::error::core::CoreError>
+pub fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::expiry_resource(&self) -> alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ResourceLifecycle>
 pub fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
 pub fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
@@ -16493,6 +16497,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::VisibilityAttribute
 pub struct flektor_host::storage_postgres_implementation::VisibilityCursorKeys
 impl flektor_host::storage_postgres_implementation::VisibilityCursorKeys
+pub fn flektor_host::storage_postgres_implementation::VisibilityCursorKeys::from_hex(alloc::vec::Vec<u8>, core::option::Option<alloc::vec::Vec<u8>>) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub fn flektor_host::storage_postgres_implementation::VisibilityCursorKeys::new([u8; 32], core::option::Option<[u8; 32]>) -> Self
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::VisibilityCursorKeys
 pub fn flektor_host::storage_postgres_implementation::VisibilityCursorKeys::clone(&self) -> flektor_host::storage_postgres_implementation::VisibilityCursorKeys

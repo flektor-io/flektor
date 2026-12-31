@@ -28197,6 +28197,285 @@
         "surface.rust.api.7315aae03458f611"
       ],
       [
+        "rust",
+        "type",
+        "",
+        "pub enum flektor_sdk::host::HostKafkaSaslMechanism",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.676c92216b20589d"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub enum flektor_sdk::host::HostKafkaSecurity",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.88f2c19e5eecc415"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceScope::clone(&self) -> flektor_sdk::host::HostEventSourceScope",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.c82e22a1bc4671a6"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.592eda070d4a80e8"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceScope::eq(&self, &flektor_sdk::host::HostEventSourceScope) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.3a33dd9c25f96ba5"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.b6aae358dd6e9c49"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.88e4d5c6d49da673"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaFlowControl::clone(&self) -> flektor_sdk::host::HostKafkaFlowControl",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.7abf4137199ed43b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaFlowControl::default() -> flektor_sdk::host::HostKafkaFlowControl",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.bdccbe9ccb23f0b9"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaFlowControl::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.8736bd7b1c4d67a4"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaFlowControl::eq(&self, &flektor_sdk::host::HostKafkaFlowControl) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.b1863c7d8e5874c7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaFlowControl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.ceafc3c2d22901c1"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaFlowControl::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.2298d107e2c2e0d3"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::clone(&self) -> flektor_sdk::host::HostKafkaSaslMechanism",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.800405b868d19952"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.1b6db145ccc9972d"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::eq(&self, &flektor_sdk::host::HostKafkaSaslMechanism) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.1c45256daea2fb8e"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.040696f810183219"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.5cd43f91ede626fe"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSecurity::clone(&self) -> flektor_sdk::host::HostKafkaSecurity",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.0cadedca1ccca6b0"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSecurity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.5d7e6e840d75561e"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSecurity::eq(&self, &flektor_sdk::host::HostKafkaSecurity) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.1ba3f8dd0e8f7e1c"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSecurity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.22db07c60c39d591"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSecurity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.75fbab6ff27e2a31"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaTopology::clone(&self) -> flektor_sdk::host::HostKafkaTopology",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.f07bf6cbbd2dcf2e"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaTopology::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.7a5d017992470a7b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaTopology::eq(&self, &flektor_sdk::host::HostKafkaTopology) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.bc082368dded168c"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaTopology::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.d7e5976c8be54397"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaTopology::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.0d1adc94028b7a4c"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::host::HostEventSourceScope",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.f25515d6e98fb14d"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::host::HostKafkaFlowControl",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.04e957ce2a87d85b"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::host::HostKafkaTopology",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.fc91d63435745214"
+      ],
+      [
         "typescript",
         "function",
         "",
@@ -43423,285 +43702,6 @@
         "sdk/typescript/packages/client/src/clients.ts",
         "integration.connect.FlektorControlClient.invokeArtifact",
         "surface.typescript.connect.FlektorControlClient.invokeArtifact"
-      ],
-      [
-        "rust",
-        "type",
-        "",
-        "pub enum flektor_sdk::host::HostKafkaSaslMechanism",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.676c92216b20589d"
-      ],
-      [
-        "rust",
-        "type",
-        "",
-        "pub enum flektor_sdk::host::HostKafkaSecurity",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.88f2c19e5eecc415"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostEventSourceScope::clone(&self) -> flektor_sdk::host::HostEventSourceScope",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.c82e22a1bc4671a6"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostEventSourceScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.592eda070d4a80e8"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostEventSourceScope::eq(&self, &flektor_sdk::host::HostEventSourceScope) -> bool",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.3a33dd9c25f96ba5"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostEventSourceScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.b6aae358dd6e9c49"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostEventSourceScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.88e4d5c6d49da673"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaFlowControl::clone(&self) -> flektor_sdk::host::HostKafkaFlowControl",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.7abf4137199ed43b"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaFlowControl::default() -> flektor_sdk::host::HostKafkaFlowControl",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.bdccbe9ccb23f0b9"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaFlowControl::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.8736bd7b1c4d67a4"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaFlowControl::eq(&self, &flektor_sdk::host::HostKafkaFlowControl) -> bool",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.b1863c7d8e5874c7"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaFlowControl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.ceafc3c2d22901c1"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaFlowControl::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.2298d107e2c2e0d3"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::clone(&self) -> flektor_sdk::host::HostKafkaSaslMechanism",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.800405b868d19952"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.1b6db145ccc9972d"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::eq(&self, &flektor_sdk::host::HostKafkaSaslMechanism) -> bool",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.1c45256daea2fb8e"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.040696f810183219"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSaslMechanism::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.5cd43f91ede626fe"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSecurity::clone(&self) -> flektor_sdk::host::HostKafkaSecurity",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.0cadedca1ccca6b0"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSecurity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.5d7e6e840d75561e"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSecurity::eq(&self, &flektor_sdk::host::HostKafkaSecurity) -> bool",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.1ba3f8dd0e8f7e1c"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSecurity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.22db07c60c39d591"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaSecurity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.75fbab6ff27e2a31"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaTopology::clone(&self) -> flektor_sdk::host::HostKafkaTopology",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.f07bf6cbbd2dcf2e"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaTopology::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.7a5d017992470a7b"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaTopology::eq(&self, &flektor_sdk::host::HostKafkaTopology) -> bool",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.bc082368dded168c"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaTopology::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.d7e5976c8be54397"
-      ],
-      [
-        "rust",
-        "method",
-        "",
-        "pub fn flektor_sdk::host::HostKafkaTopology::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.0d1adc94028b7a4c"
-      ],
-      [
-        "rust",
-        "type",
-        "",
-        "pub struct flektor_sdk::host::HostEventSourceScope",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.f25515d6e98fb14d"
-      ],
-      [
-        "rust",
-        "type",
-        "",
-        "pub struct flektor_sdk::host::HostKafkaFlowControl",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.04e957ce2a87d85b"
-      ],
-      [
-        "rust",
-        "type",
-        "",
-        "pub struct flektor_sdk::host::HostKafkaTopology",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.fc91d63435745214"
       ]
     ],
     "scope": {

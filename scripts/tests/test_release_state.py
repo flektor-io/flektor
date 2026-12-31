@@ -370,7 +370,7 @@ class ReleaseStateTests(unittest.TestCase):
 
         finished = self._reconcile_cargo()
 
-        self.assertIn("publish  done: 6 npm packages and 13 crates match the candidate", finished)
+        self.assertIn("publish  done: 6 npm packages and 12 crates match the candidate", finished)
 
 
 if __name__ == "__main__":
