@@ -2347,7 +2347,6 @@ dependencies = [
  "flektor-contracts",
  "flektor-host",
  "flektor-hosting-testkit",
- "flektor-infrastructure-identity-oidc",
  "flektor-plugin-sdk",
  "flektor-runtime",
  "flektor-sdk",
@@ -2440,7 +2439,6 @@ dependencies = [
  "flektor-host",
  "flektor-hosting-testkit",
  "flektor-infrastructure-control-redis",
- "flektor-infrastructure-identity-oidc",
  "flektor-infrastructure-telemetry",
  "flektor-plugin-sdk",
  "flektor-runtime",
@@ -3010,6 +3008,7 @@ dependencies = [
  "http",
  "hyper",
  "hyper-util",
+ "jsonwebtoken",
  "libc",
  "metrics",
  "pin-project-lite",
@@ -3082,25 +3081,6 @@ dependencies = [
  "tokio",
  "url",
  "zeroize",
-]
-
-[[package]]
-name = "flektor-infrastructure-identity-oidc"
-version = "0.1.2"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.23.1",
- "chrono",
- "flektor-contracts",
- "jsonwebtoken",
- "reqwest 0.13.5",
- "ring",
- "serde_json",
- "sha2 0.11.3",
- "thiserror",
- "tokio",
- "url",
 ]
 
 [[package]]

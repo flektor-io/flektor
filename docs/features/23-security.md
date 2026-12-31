@@ -494,14 +494,15 @@ The provider is also the Host `secrets` port, and its store is `secret_store`. A
 a workflow can therefore read every path that the Vault role can read. Give the Host a role that is
 limited to the paths of its own workflows.
 
-The optional `flektor-infrastructure-identity-oidc` package implements the existing
+The `identity-oidc` feature of `flektor-host` implements the existing
 `RequestIdentityVerifier` contract. It accepts RS256, ES256, and EdDSA keys from a verified HTTPS
 JWKS endpoint, with a bounded response, request timeout, TTL cache, and rate-limited unknown-key
 refresh. Issuers and audience are exact allow-lists; `exp`, `nbf`, and the required `sub` are checked
 before declarative mapping to `Principal`. Optional replay tracking stores only hashed `jti` values
 in a bounded cache and rejects new identities rather than evicting live entries when full. Provider
 errors redact tokens and claims and are covered by unit tests and local JWKS fixtures in
-`infrastructure/identity/oidc/src/`.
+`hosting/src/identity/`. The [`identity` section](21-configuration-and-deployment.md#caller-identity)
+of the Host options and the server profile select it.
 
 Runtime profiles resolve `LatestAtAdmission` to an exact secret version at admission and preserve
 that pin for the execution. A revoked pinned version produces `SECRET_VERSION_REVOKED` and pauses
@@ -749,7 +750,7 @@ The loopback ABI documents ownership, nullability, UTF-8, explicit freeing, pani
 idempotent `stop`; it does not reuse the `shared-core` ABI. The local bridge remains private, binds
 only to `127.0.0.1`, and authenticates its socket with the bearer token it returns.
 
-`infrastructure/secrets/{env,file,vault}/src/`, `infrastructure/identity/oidc/src/`,
+`infrastructure/secrets/{env,file,vault}/src/`, `hosting/src/identity/`,
 `engine/host-api/src/ports/{identity,authorization,egress,secrets,artifact}.rs`,
 `hosting/src/support/host_support/capability_bridge.rs`, `connectors/{http/provider,s3/provider}/`,
 `plugins/{host,manager}/`, `engine/runtime/src/policy/redaction.rs`, and

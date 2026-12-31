@@ -113,7 +113,7 @@
 # infrastructure_secrets
 /hosting/src/secrets/vault/ @flektor-io/maintainers
 /infrastructure/control/redis/ @flektor-io/maintainers
-/infrastructure/identity/oidc/ @flektor-io/maintainers
+/hosting/src/identity/ @flektor-io/maintainers
 # infrastructure_telemetry
 /infrastructure/telemetry/ @flektor-io/maintainers
 # transport

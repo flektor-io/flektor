@@ -74,6 +74,19 @@ ingress-http = [
     "dep:zeroize",
 ]
 security-test-support = ["ingress-http"]
+identity-oidc = [
+    "dep:async-trait",
+    "dep:base64",
+    "dep:chrono",
+    "dep:flektor-contracts",
+    "flektor-contracts/tls-provider",
+    "dep:jsonwebtoken",
+    "dep:reqwest",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:tokio",
+    "dep:url",
+]
 postgres-promises = ["host", "postgres"]
 postgres = [
     "dep:async-trait",
@@ -216,6 +229,7 @@ flektor-core = { workspace = true, optional = true, features = ["full"] }
 flektor-contracts = { package = "flektor-contracts", path = "../engine/host-api", version = "0.1.0", default-features = false, optional = true }
 flektor-plugin-sdk.workspace = true
 hmac = { workspace = true, optional = true }
+jsonwebtoken = { workspace = true, optional = true }
 ring = { workspace = true, optional = true }
 flektor-runtime = { workspace = true, optional = true }
 axum = { workspace = true, optional = true }
@@ -273,6 +287,8 @@ libc = { workspace = true, optional = true }
 [dev-dependencies]
 async-trait.workspace = true
 axum.workspace = true
+base64.workspace = true
+ring.workspace = true
 bytes.workspace = true
 reqwest.workspace = true
 chrono.workspace = true

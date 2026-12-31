@@ -99,9 +99,10 @@ pub use host_profile::{
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use sections::{
     HostAdapterSections, HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
-    HostCoordinationOptions, HostEventSourceOptions, HostEventSourceScope, HostHttpIngressOptions,
-    HostJobQueueOptions, HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity,
-    HostKafkaTopology, HostObjectStorageOptions, HostSecretsOptions, HostVaultAuthentication,
+    HostCallerOptions, HostCoordinationOptions, HostEventSourceOptions, HostEventSourceScope,
+    HostHttpIngressOptions, HostIdentityOptions, HostJobQueueOptions, HostKafkaFlowControl,
+    HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology, HostObjectStorageOptions,
+    HostSecretsOptions, HostVaultAuthentication,
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
@@ -126,6 +127,7 @@ pub use flektor_host::host::ObservabilityBundle;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub mod native {
+    pub use crate::host::adapters::CallerIdentity;
     pub use crate::host::internal::{
         HostAdminServerOptions, HostServer, HostServerError, HostServerOptions, StartedHostServer,
         configured_durability_adapters,

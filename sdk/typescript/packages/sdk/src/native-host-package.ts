@@ -62,6 +62,7 @@ export const PROFILE_CAPABILITIES = {
     'telemetry-otlp',
     'adapter-audit',
     'adapter-vault',
+    'adapter-oidc',
   ],
 } as const;
 export const NATIVE_BRIDGE_ARTIFACT_CAPABILITIES = [
@@ -74,6 +75,7 @@ export const NATIVE_BRIDGE_ARTIFACT_CAPABILITIES = [
   'telemetry-otlp',
   'adapter-audit',
   'adapter-vault',
+  'adapter-oidc',
   'testing-session',
 ] as const;
 

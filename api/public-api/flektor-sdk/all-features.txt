@@ -1061,8 +1061,6 @@ pub fn flektor_sdk::authoring::decode_authoring_bytes(&[u8]) -> core::result::Re
 pub mod flektor_sdk::client
 pub use flektor_sdk::client::OffboardingArchivePolicy
 pub use flektor_sdk::client::OffboardingRunningPolicy
-pub use flektor_sdk::client::QuarantinePage
-pub use flektor_sdk::client::QuarantinedIngressSummary
 pub use flektor_sdk::client::TenantEgressPolicySnapshot
 pub use flektor_sdk::client::TenantOffboardingCounts
 pub use flektor_sdk::client::TenantOffboardingPreview
@@ -2796,7 +2794,6 @@ pub async fn flektor_sdk::client::HostAdminClient::get_tenant_egress_policy(&mut
 pub async fn flektor_sdk::client::HostAdminClient::get_tenant_operator_allow_set(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector) -> core::result::Result<flektor_contracts::ports::tenant_operator_authorization::TenantOperatorAllowSet, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::get_tenant_usage(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, flektor_contracts::domain::runtime::admin::usage::TenantUsageWindow) -> core::result::Result<flektor_contracts::domain::runtime::admin::usage::TenantUsageSnapshot, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::list_deployments(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, flektor_contracts::domain::context::scope::ProductScope, usize, core::option::Option<&str>) -> core::result::Result<flektor_sdk::DeploymentBuildPage, flektor_sdk::client::FlektorError>
-pub async fn flektor_sdk::client::HostAdminClient::list_quarantined(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, core::option::Option<flektor_contracts::domain::runtime::admin::operation::QuarantineState>, u32, core::option::Option<&str>) -> core::result::Result<flektor_contracts::ports::runtime::ingress::QuarantinePage, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::list_workers(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, usize, core::option::Option<alloc::string::String>) -> core::result::Result<flektor_sdk::WorkerPage, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::move_workflow_tag(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, flektor_contracts::domain::runtime::admin::command::AdminCommand<flektor_contracts::domain::runtime::admin::operation::AdminCommandBody>) -> core::result::Result<flektor_contracts::domain::runtime::admin::command::AdminReceipt, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::client::HostAdminClient::offboard_organization(&mut self, flektor_contracts::domain::runtime::admin::scope::AdminSelector, flektor_contracts::domain::runtime::admin::command::AdminCommand<flektor_contracts::domain::runtime::admin::operation::AdminCommandBody>) -> core::result::Result<flektor_contracts::domain::runtime::admin::command::AdminReceipt, flektor_sdk::client::FlektorError>
@@ -4881,6 +4878,16 @@ impl core::marker::Unpin for flektor_sdk::host::native::HostServerError
 impl core::marker::UnsafeUnpin for flektor_sdk::host::native::HostServerError
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::native::HostServerError
 impl !core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::native::HostServerError
+#[non_exhaustive] pub struct flektor_sdk::host::native::CallerIdentity
+pub flektor_sdk::host::native::CallerIdentity::credentials: alloc::vec::Vec<flektor_host::embedded_host::scope_credentials::ScopedControlCredential>
+pub flektor_sdk::host::native::CallerIdentity::verifier: alloc::sync::Arc<dyn flektor_contracts::ports::identity::model::RequestIdentityVerifier>
+impl core::marker::Freeze for flektor_sdk::host::native::CallerIdentity
+impl core::marker::Send for flektor_sdk::host::native::CallerIdentity
+impl core::marker::Sync for flektor_sdk::host::native::CallerIdentity
+impl core::marker::Unpin for flektor_sdk::host::native::CallerIdentity
+impl core::marker::UnsafeUnpin for flektor_sdk::host::native::CallerIdentity
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::native::CallerIdentity
+impl !core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::native::CallerIdentity
 #[non_exhaustive] pub struct flektor_sdk::host::native::HostAdminServerOptions
 pub flektor_sdk::host::native::HostAdminServerOptions::audit: core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::admin::AdminAuditPort>>
 pub flektor_sdk::host::native::HostAdminServerOptions::authorizer: alloc::sync::Arc<dyn flektor_contracts::ports::admin::AdminAuthorizerPort>
@@ -4907,7 +4914,6 @@ pub fn flektor_sdk::host::native::HostServer::new_with_graph_admission(flektor_h
 pub async fn flektor_sdk::host::native::HostServer::serve(self) -> core::result::Result<(), flektor_sdk::host::native::HostServerError>
 pub async fn flektor_sdk::host::native::HostServer::start(self) -> core::result::Result<flektor_sdk::host::native::StartedHostServer, flektor_sdk::host::native::HostServerError>
 pub fn flektor_sdk::host::native::HostServer::with_admin_server(self, flektor_sdk::host::native::HostAdminServerOptions) -> Self
-pub fn flektor_sdk::host::native::HostServer::with_business_audit(self, flektor_host::business_audit::BusinessAudit) -> Self
 pub fn flektor_sdk::host::native::HostServer::with_caller_identities(self) -> Self
 pub fn flektor_sdk::host::native::HostServer::with_egress_control(self, alloc::sync::Arc<dyn flektor_contracts::ports::egress::EgressPolicyControlPort>) -> Self
 pub fn flektor_sdk::host::native::HostServer::with_offboarding_archive_control(self, alloc::sync::Arc<dyn flektor_host::admin::TenantArchiveControlPort>) -> Self
@@ -5130,9 +5136,6 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::CapacityServ
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::CapacityServiceKind
 #[non_exhaustive] pub enum flektor_sdk::host::HostBusinessAuditOptions
 #[non_exhaustive] pub flektor_sdk::host::HostBusinessAuditOptions::Postgres
-pub flektor_sdk::host::HostBusinessAuditOptions::Postgres::cursor_key: flektor_contracts::ports::secrets::SecretRef
-pub flektor_sdk::host::HostBusinessAuditOptions::Postgres::producers: alloc::vec::Vec<flektor_sdk::host::HostAuditProducerOptions>
-pub flektor_sdk::host::HostBusinessAuditOptions::Postgres::query: flektor_sdk::host::HostAuditQueryOptions
 impl core::clone::Clone for flektor_sdk::host::HostBusinessAuditOptions
 pub fn flektor_sdk::host::HostBusinessAuditOptions::clone(&self) -> flektor_sdk::host::HostBusinessAuditOptions
 impl core::cmp::Eq for flektor_sdk::host::HostBusinessAuditOptions
@@ -5270,15 +5273,6 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostDurabili
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostDurabilityOptions
 #[non_exhaustive] pub enum flektor_sdk::host::HostEventSourceOptions
 #[non_exhaustive] pub flektor_sdk::host::HostEventSourceOptions::Kafka
-pub flektor_sdk::host::HostEventSourceOptions::Kafka::binding_id: core::option::Option<alloc::string::String>
-pub flektor_sdk::host::HostEventSourceOptions::Kafka::bootstrap_servers: alloc::string::String
-pub flektor_sdk::host::HostEventSourceOptions::Kafka::group_id: alloc::string::String
-pub flektor_sdk::host::HostEventSourceOptions::Kafka::max_message_bytes: core::option::Option<usize>
-pub flektor_sdk::host::HostEventSourceOptions::Kafka::name: alloc::string::String
-pub flektor_sdk::host::HostEventSourceOptions::Kafka::scope: flektor_sdk::host::HostEventSourceScope
-pub flektor_sdk::host::HostEventSourceOptions::Kafka::security: core::option::Option<flektor_sdk::host::HostKafkaSecurity>
-pub flektor_sdk::host::HostEventSourceOptions::Kafka::topic: alloc::string::String
-pub flektor_sdk::host::HostEventSourceOptions::Kafka::topology: core::option::Option<flektor_sdk::host::HostKafkaTopology>
 impl core::clone::Clone for flektor_sdk::host::HostEventSourceOptions
 pub fn flektor_sdk::host::HostEventSourceOptions::clone(&self) -> flektor_sdk::host::HostEventSourceOptions
 impl core::cmp::Eq for flektor_sdk::host::HostEventSourceOptions
@@ -5300,14 +5294,6 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostEventSou
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostEventSourceOptions
 #[non_exhaustive] pub enum flektor_sdk::host::HostJobQueueOptions
 #[non_exhaustive] pub flektor_sdk::host::HostJobQueueOptions::Kafka
-pub flektor_sdk::host::HostJobQueueOptions::Kafka::bootstrap_servers: alloc::string::String
-pub flektor_sdk::host::HostJobQueueOptions::Kafka::group_id: alloc::string::String
-pub flektor_sdk::host::HostJobQueueOptions::Kafka::max_in_flight: core::option::Option<usize>
-pub flektor_sdk::host::HostJobQueueOptions::Kafka::max_in_flight_bytes: core::option::Option<usize>
-pub flektor_sdk::host::HostJobQueueOptions::Kafka::max_message_bytes: core::option::Option<usize>
-pub flektor_sdk::host::HostJobQueueOptions::Kafka::security: core::option::Option<flektor_sdk::host::HostKafkaSecurity>
-pub flektor_sdk::host::HostJobQueueOptions::Kafka::topic: alloc::string::String
-pub flektor_sdk::host::HostJobQueueOptions::Kafka::topology: core::option::Option<flektor_sdk::host::HostKafkaTopology>
 impl core::clone::Clone for flektor_sdk::host::HostJobQueueOptions
 pub fn flektor_sdk::host::HostJobQueueOptions::clone(&self) -> flektor_sdk::host::HostJobQueueOptions
 impl core::cmp::Eq for flektor_sdk::host::HostJobQueueOptions
@@ -5327,58 +5313,6 @@ impl core::marker::Unpin for flektor_sdk::host::HostJobQueueOptions
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostJobQueueOptions
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostJobQueueOptions
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostJobQueueOptions
-#[non_exhaustive] pub enum flektor_sdk::host::HostKafkaSaslMechanism
-pub flektor_sdk::host::HostKafkaSaslMechanism::Plain
-pub flektor_sdk::host::HostKafkaSaslMechanism::ScramSha256
-pub flektor_sdk::host::HostKafkaSaslMechanism::ScramSha512
-impl core::clone::Clone for flektor_sdk::host::HostKafkaSaslMechanism
-pub fn flektor_sdk::host::HostKafkaSaslMechanism::clone(&self) -> flektor_sdk::host::HostKafkaSaslMechanism
-impl core::cmp::Eq for flektor_sdk::host::HostKafkaSaslMechanism
-impl core::cmp::PartialEq for flektor_sdk::host::HostKafkaSaslMechanism
-pub fn flektor_sdk::host::HostKafkaSaslMechanism::eq(&self, &flektor_sdk::host::HostKafkaSaslMechanism) -> bool
-impl core::fmt::Debug for flektor_sdk::host::HostKafkaSaslMechanism
-pub fn flektor_sdk::host::HostKafkaSaslMechanism::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for flektor_sdk::host::HostKafkaSaslMechanism
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostKafkaSaslMechanism
-impl serde_core::ser::Serialize for flektor_sdk::host::HostKafkaSaslMechanism
-pub fn flektor_sdk::host::HostKafkaSaslMechanism::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostKafkaSaslMechanism
-pub fn flektor_sdk::host::HostKafkaSaslMechanism::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostKafkaSaslMechanism
-impl core::marker::Send for flektor_sdk::host::HostKafkaSaslMechanism
-impl core::marker::Sync for flektor_sdk::host::HostKafkaSaslMechanism
-impl core::marker::Unpin for flektor_sdk::host::HostKafkaSaslMechanism
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostKafkaSaslMechanism
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostKafkaSaslMechanism
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostKafkaSaslMechanism
-#[non_exhaustive] pub enum flektor_sdk::host::HostKafkaSecurity
-#[non_exhaustive] pub flektor_sdk::host::HostKafkaSecurity::Plaintext
-#[non_exhaustive] pub flektor_sdk::host::HostKafkaSecurity::SaslTls
-pub flektor_sdk::host::HostKafkaSecurity::SaslTls::ca: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
-pub flektor_sdk::host::HostKafkaSecurity::SaslTls::mechanism: flektor_sdk::host::HostKafkaSaslMechanism
-pub flektor_sdk::host::HostKafkaSecurity::SaslTls::password: flektor_contracts::ports::secrets::SecretRef
-pub flektor_sdk::host::HostKafkaSecurity::SaslTls::username: flektor_contracts::ports::secrets::SecretRef
-#[non_exhaustive] pub flektor_sdk::host::HostKafkaSecurity::Tls
-pub flektor_sdk::host::HostKafkaSecurity::Tls::ca: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
-impl core::clone::Clone for flektor_sdk::host::HostKafkaSecurity
-pub fn flektor_sdk::host::HostKafkaSecurity::clone(&self) -> flektor_sdk::host::HostKafkaSecurity
-impl core::cmp::Eq for flektor_sdk::host::HostKafkaSecurity
-impl core::cmp::PartialEq for flektor_sdk::host::HostKafkaSecurity
-pub fn flektor_sdk::host::HostKafkaSecurity::eq(&self, &flektor_sdk::host::HostKafkaSecurity) -> bool
-impl core::fmt::Debug for flektor_sdk::host::HostKafkaSecurity
-pub fn flektor_sdk::host::HostKafkaSecurity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostKafkaSecurity
-impl serde_core::ser::Serialize for flektor_sdk::host::HostKafkaSecurity
-pub fn flektor_sdk::host::HostKafkaSecurity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostKafkaSecurity
-pub fn flektor_sdk::host::HostKafkaSecurity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostKafkaSecurity
-impl core::marker::Send for flektor_sdk::host::HostKafkaSecurity
-impl core::marker::Sync for flektor_sdk::host::HostKafkaSecurity
-impl core::marker::Unpin for flektor_sdk::host::HostKafkaSecurity
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostKafkaSecurity
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostKafkaSecurity
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostKafkaSecurity
 #[non_exhaustive] pub enum flektor_sdk::host::HostObjectStorageOptions
 #[non_exhaustive] pub flektor_sdk::host::HostObjectStorageOptions::S3
 impl core::clone::Clone for flektor_sdk::host::HostObjectStorageOptions
@@ -5432,14 +5366,6 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostProfile
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostProfile
 #[non_exhaustive] pub enum flektor_sdk::host::HostSecretsOptions
 #[non_exhaustive] pub flektor_sdk::host::HostSecretsOptions::Vault
-pub flektor_sdk::host::HostSecretsOptions::Vault::address: alloc::string::String
-pub flektor_sdk::host::HostSecretsOptions::Vault::authentication: flektor_sdk::host::HostVaultAuthentication
-pub flektor_sdk::host::HostSecretsOptions::Vault::max_retries: core::option::Option<u8>
-pub flektor_sdk::host::HostSecretsOptions::Vault::mount: alloc::string::String
-pub flektor_sdk::host::HostSecretsOptions::Vault::refresh_before_expiry_ms: core::option::Option<u64>
-pub flektor_sdk::host::HostSecretsOptions::Vault::request_timeout_ms: core::option::Option<u64>
-impl flektor_sdk::host::HostSecretsOptions
-pub fn flektor_sdk::host::HostSecretsOptions::vault(impl core::convert::Into<alloc::string::String>, flektor_sdk::host::HostVaultAuthentication) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostSecretsOptions
 pub fn flektor_sdk::host::HostSecretsOptions::clone(&self) -> flektor_sdk::host::HostSecretsOptions
 impl core::cmp::Eq for flektor_sdk::host::HostSecretsOptions
@@ -5529,7 +5455,6 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostStorageE
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostStorageError
 #[non_exhaustive] pub enum flektor_sdk::host::HostStorageModule
 pub flektor_sdk::host::HostStorageModule::Artifacts
-pub flektor_sdk::host::HostStorageModule::Audit
 pub flektor_sdk::host::HostStorageModule::Batch
 pub flektor_sdk::host::HostStorageModule::Cluster
 pub flektor_sdk::host::HostStorageModule::Core
@@ -5580,36 +5505,6 @@ impl core::marker::Unpin for flektor_sdk::host::HostStorageModule
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostStorageModule
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostStorageModule
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostStorageModule
-#[non_exhaustive] pub enum flektor_sdk::host::HostVaultAuthentication
-pub flektor_sdk::host::HostVaultAuthentication::AppRole
-pub flektor_sdk::host::HostVaultAuthentication::AppRole::mount: alloc::string::String
-pub flektor_sdk::host::HostVaultAuthentication::AppRole::role_id: flektor_contracts::ports::secrets::SecretRef
-pub flektor_sdk::host::HostVaultAuthentication::AppRole::secret_id: flektor_contracts::ports::secrets::SecretRef
-pub flektor_sdk::host::HostVaultAuthentication::Kubernetes
-pub flektor_sdk::host::HostVaultAuthentication::Kubernetes::jwt: flektor_contracts::ports::secrets::SecretRef
-pub flektor_sdk::host::HostVaultAuthentication::Kubernetes::mount: alloc::string::String
-pub flektor_sdk::host::HostVaultAuthentication::Kubernetes::role: alloc::string::String
-pub flektor_sdk::host::HostVaultAuthentication::Token
-pub flektor_sdk::host::HostVaultAuthentication::Token::token: flektor_contracts::ports::secrets::SecretRef
-impl core::clone::Clone for flektor_sdk::host::HostVaultAuthentication
-pub fn flektor_sdk::host::HostVaultAuthentication::clone(&self) -> flektor_sdk::host::HostVaultAuthentication
-impl core::cmp::Eq for flektor_sdk::host::HostVaultAuthentication
-impl core::cmp::PartialEq for flektor_sdk::host::HostVaultAuthentication
-pub fn flektor_sdk::host::HostVaultAuthentication::eq(&self, &flektor_sdk::host::HostVaultAuthentication) -> bool
-impl core::fmt::Debug for flektor_sdk::host::HostVaultAuthentication
-pub fn flektor_sdk::host::HostVaultAuthentication::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostVaultAuthentication
-impl serde_core::ser::Serialize for flektor_sdk::host::HostVaultAuthentication
-pub fn flektor_sdk::host::HostVaultAuthentication::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostVaultAuthentication
-pub fn flektor_sdk::host::HostVaultAuthentication::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostVaultAuthentication
-impl core::marker::Send for flektor_sdk::host::HostVaultAuthentication
-impl core::marker::Sync for flektor_sdk::host::HostVaultAuthentication
-impl core::marker::Unpin for flektor_sdk::host::HostVaultAuthentication
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostVaultAuthentication
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostVaultAuthentication
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostVaultAuthentication
 #[non_exhaustive] pub enum flektor_sdk::host::OtlpExportProfile
 pub flektor_sdk::host::OtlpExportProfile::Full
 pub flektor_sdk::host::OtlpExportProfile::Lifecycle
@@ -5967,10 +5862,10 @@ pub flektor_sdk::host::HostAdapterSections::business_audit: core::option::Option
 pub flektor_sdk::host::HostAdapterSections::coordination: core::option::Option<flektor_sdk::host::HostCoordinationOptions>
 pub flektor_sdk::host::HostAdapterSections::event_sources: alloc::vec::Vec<flektor_sdk::host::HostEventSourceOptions>
 pub flektor_sdk::host::HostAdapterSections::http_ingress: core::option::Option<flektor_sdk::host::HostHttpIngressOptions>
+pub flektor_sdk::host::HostAdapterSections::identity: core::option::Option<flektor_sdk::host::HostIdentityOptions>
 pub flektor_sdk::host::HostAdapterSections::job_queue: core::option::Option<flektor_sdk::host::HostJobQueueOptions>
 pub flektor_sdk::host::HostAdapterSections::object_storage: core::option::Option<flektor_sdk::host::HostObjectStorageOptions>
 pub flektor_sdk::host::HostAdapterSections::secrets: core::option::Option<flektor_sdk::host::HostSecretsOptions>
-pub flektor_sdk::host::HostAdapterSections::visibility: core::option::Option<flektor_sdk::host::HostVisibilityOptions>
 impl core::clone::Clone for flektor_sdk::host::HostAdapterSections
 pub fn flektor_sdk::host::HostAdapterSections::clone(&self) -> flektor_sdk::host::HostAdapterSections
 impl core::cmp::Eq for flektor_sdk::host::HostAdapterSections
@@ -6018,51 +5913,28 @@ impl core::marker::Unpin for flektor_sdk::host::HostAuditOptions
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostAuditOptions
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostAuditOptions
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostAuditOptions
-#[non_exhaustive] pub struct flektor_sdk::host::HostAuditProducerOptions
-pub flektor_sdk::host::HostAuditProducerOptions::attributes_schema: serde_json::value::Value
-pub flektor_sdk::host::HostAuditProducerOptions::producer_id: alloc::string::String
-impl core::clone::Clone for flektor_sdk::host::HostAuditProducerOptions
-pub fn flektor_sdk::host::HostAuditProducerOptions::clone(&self) -> flektor_sdk::host::HostAuditProducerOptions
-impl core::cmp::Eq for flektor_sdk::host::HostAuditProducerOptions
-impl core::cmp::PartialEq for flektor_sdk::host::HostAuditProducerOptions
-pub fn flektor_sdk::host::HostAuditProducerOptions::eq(&self, &flektor_sdk::host::HostAuditProducerOptions) -> bool
-impl core::fmt::Debug for flektor_sdk::host::HostAuditProducerOptions
-pub fn flektor_sdk::host::HostAuditProducerOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostAuditProducerOptions
-impl serde_core::ser::Serialize for flektor_sdk::host::HostAuditProducerOptions
-pub fn flektor_sdk::host::HostAuditProducerOptions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostAuditProducerOptions
-pub fn flektor_sdk::host::HostAuditProducerOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostAuditProducerOptions
-impl core::marker::Send for flektor_sdk::host::HostAuditProducerOptions
-impl core::marker::Sync for flektor_sdk::host::HostAuditProducerOptions
-impl core::marker::Unpin for flektor_sdk::host::HostAuditProducerOptions
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostAuditProducerOptions
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostAuditProducerOptions
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostAuditProducerOptions
-#[non_exhaustive] pub struct flektor_sdk::host::HostAuditQueryOptions
-pub flektor_sdk::host::HostAuditQueryOptions::enabled: bool
-impl core::clone::Clone for flektor_sdk::host::HostAuditQueryOptions
-pub fn flektor_sdk::host::HostAuditQueryOptions::clone(&self) -> flektor_sdk::host::HostAuditQueryOptions
-impl core::cmp::Eq for flektor_sdk::host::HostAuditQueryOptions
-impl core::cmp::PartialEq for flektor_sdk::host::HostAuditQueryOptions
-pub fn flektor_sdk::host::HostAuditQueryOptions::eq(&self, &flektor_sdk::host::HostAuditQueryOptions) -> bool
-impl core::default::Default for flektor_sdk::host::HostAuditQueryOptions
-pub fn flektor_sdk::host::HostAuditQueryOptions::default() -> flektor_sdk::host::HostAuditQueryOptions
-impl core::fmt::Debug for flektor_sdk::host::HostAuditQueryOptions
-pub fn flektor_sdk::host::HostAuditQueryOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostAuditQueryOptions
-impl serde_core::ser::Serialize for flektor_sdk::host::HostAuditQueryOptions
-pub fn flektor_sdk::host::HostAuditQueryOptions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostAuditQueryOptions
-pub fn flektor_sdk::host::HostAuditQueryOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostAuditQueryOptions
-impl core::marker::Send for flektor_sdk::host::HostAuditQueryOptions
-impl core::marker::Sync for flektor_sdk::host::HostAuditQueryOptions
-impl core::marker::Unpin for flektor_sdk::host::HostAuditQueryOptions
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostAuditQueryOptions
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostAuditQueryOptions
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostAuditQueryOptions
+#[non_exhaustive] pub struct flektor_sdk::host::HostCallerOptions
+pub flektor_sdk::host::HostCallerOptions::grants: alloc::vec::Vec<flektor_contracts::ports::authorization::ScopeGrant>
+pub flektor_sdk::host::HostCallerOptions::subject: alloc::string::String
+impl core::clone::Clone for flektor_sdk::host::HostCallerOptions
+pub fn flektor_sdk::host::HostCallerOptions::clone(&self) -> flektor_sdk::host::HostCallerOptions
+impl core::cmp::Eq for flektor_sdk::host::HostCallerOptions
+impl core::cmp::PartialEq for flektor_sdk::host::HostCallerOptions
+pub fn flektor_sdk::host::HostCallerOptions::eq(&self, &flektor_sdk::host::HostCallerOptions) -> bool
+impl core::fmt::Debug for flektor_sdk::host::HostCallerOptions
+pub fn flektor_sdk::host::HostCallerOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostCallerOptions
+impl serde_core::ser::Serialize for flektor_sdk::host::HostCallerOptions
+pub fn flektor_sdk::host::HostCallerOptions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostCallerOptions
+pub fn flektor_sdk::host::HostCallerOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostCallerOptions
+impl core::marker::Send for flektor_sdk::host::HostCallerOptions
+impl core::marker::Sync for flektor_sdk::host::HostCallerOptions
+impl core::marker::Unpin for flektor_sdk::host::HostCallerOptions
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostCallerOptions
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostCallerOptions
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostCallerOptions
 #[non_exhaustive] pub struct flektor_sdk::host::HostComposition
 impl flektor_sdk::host::HostComposition
 pub fn flektor_sdk::host::HostComposition::durable(flektor_host::host::builder::adapters::AdapterBundle) -> Self
@@ -6142,29 +6014,6 @@ impl core::marker::Unpin for flektor_sdk::host::HostConfigNormalizer
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostConfigNormalizer
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostConfigNormalizer
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostConfigNormalizer
-#[non_exhaustive] pub struct flektor_sdk::host::HostEventSourceScope
-pub flektor_sdk::host::HostEventSourceScope::environment: alloc::string::String
-pub flektor_sdk::host::HostEventSourceScope::organization: alloc::string::String
-pub flektor_sdk::host::HostEventSourceScope::project: alloc::string::String
-impl core::clone::Clone for flektor_sdk::host::HostEventSourceScope
-pub fn flektor_sdk::host::HostEventSourceScope::clone(&self) -> flektor_sdk::host::HostEventSourceScope
-impl core::cmp::Eq for flektor_sdk::host::HostEventSourceScope
-impl core::cmp::PartialEq for flektor_sdk::host::HostEventSourceScope
-pub fn flektor_sdk::host::HostEventSourceScope::eq(&self, &flektor_sdk::host::HostEventSourceScope) -> bool
-impl core::fmt::Debug for flektor_sdk::host::HostEventSourceScope
-pub fn flektor_sdk::host::HostEventSourceScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostEventSourceScope
-impl serde_core::ser::Serialize for flektor_sdk::host::HostEventSourceScope
-pub fn flektor_sdk::host::HostEventSourceScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostEventSourceScope
-pub fn flektor_sdk::host::HostEventSourceScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostEventSourceScope
-impl core::marker::Send for flektor_sdk::host::HostEventSourceScope
-impl core::marker::Sync for flektor_sdk::host::HostEventSourceScope
-impl core::marker::Unpin for flektor_sdk::host::HostEventSourceScope
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostEventSourceScope
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostEventSourceScope
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostEventSourceScope
 #[non_exhaustive] pub struct flektor_sdk::host::HostExecutionOptions
 pub flektor_sdk::host::HostExecutionOptions::max_in_flight: core::option::Option<usize>
 impl core::clone::Clone for flektor_sdk::host::HostExecutionOptions
@@ -6210,56 +6059,32 @@ impl core::marker::Unpin for flektor_sdk::host::HostHttpIngressOptions
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostHttpIngressOptions
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostHttpIngressOptions
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostHttpIngressOptions
-#[non_exhaustive] pub struct flektor_sdk::host::HostKafkaFlowControl
-pub flektor_sdk::host::HostKafkaFlowControl::max_in_flight: core::option::Option<usize>
-pub flektor_sdk::host::HostKafkaFlowControl::max_in_flight_bytes: core::option::Option<usize>
-pub flektor_sdk::host::HostKafkaFlowControl::max_message_bytes: core::option::Option<usize>
-impl core::clone::Clone for flektor_sdk::host::HostKafkaFlowControl
-pub fn flektor_sdk::host::HostKafkaFlowControl::clone(&self) -> flektor_sdk::host::HostKafkaFlowControl
-impl core::cmp::Eq for flektor_sdk::host::HostKafkaFlowControl
-impl core::cmp::PartialEq for flektor_sdk::host::HostKafkaFlowControl
-pub fn flektor_sdk::host::HostKafkaFlowControl::eq(&self, &flektor_sdk::host::HostKafkaFlowControl) -> bool
-impl core::default::Default for flektor_sdk::host::HostKafkaFlowControl
-pub fn flektor_sdk::host::HostKafkaFlowControl::default() -> flektor_sdk::host::HostKafkaFlowControl
-impl core::fmt::Debug for flektor_sdk::host::HostKafkaFlowControl
-pub fn flektor_sdk::host::HostKafkaFlowControl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for flektor_sdk::host::HostKafkaFlowControl
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostKafkaFlowControl
-impl serde_core::ser::Serialize for flektor_sdk::host::HostKafkaFlowControl
-pub fn flektor_sdk::host::HostKafkaFlowControl::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostKafkaFlowControl
-pub fn flektor_sdk::host::HostKafkaFlowControl::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostKafkaFlowControl
-impl core::marker::Send for flektor_sdk::host::HostKafkaFlowControl
-impl core::marker::Sync for flektor_sdk::host::HostKafkaFlowControl
-impl core::marker::Unpin for flektor_sdk::host::HostKafkaFlowControl
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostKafkaFlowControl
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostKafkaFlowControl
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostKafkaFlowControl
-#[non_exhaustive] pub struct flektor_sdk::host::HostKafkaTopology
-pub flektor_sdk::host::HostKafkaTopology::partitions: i32
-pub flektor_sdk::host::HostKafkaTopology::replication_factor: i32
-pub flektor_sdk::host::HostKafkaTopology::retention_ms: u64
-impl core::clone::Clone for flektor_sdk::host::HostKafkaTopology
-pub fn flektor_sdk::host::HostKafkaTopology::clone(&self) -> flektor_sdk::host::HostKafkaTopology
-impl core::cmp::Eq for flektor_sdk::host::HostKafkaTopology
-impl core::cmp::PartialEq for flektor_sdk::host::HostKafkaTopology
-pub fn flektor_sdk::host::HostKafkaTopology::eq(&self, &flektor_sdk::host::HostKafkaTopology) -> bool
-impl core::fmt::Debug for flektor_sdk::host::HostKafkaTopology
-pub fn flektor_sdk::host::HostKafkaTopology::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for flektor_sdk::host::HostKafkaTopology
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostKafkaTopology
-impl serde_core::ser::Serialize for flektor_sdk::host::HostKafkaTopology
-pub fn flektor_sdk::host::HostKafkaTopology::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostKafkaTopology
-pub fn flektor_sdk::host::HostKafkaTopology::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostKafkaTopology
-impl core::marker::Send for flektor_sdk::host::HostKafkaTopology
-impl core::marker::Sync for flektor_sdk::host::HostKafkaTopology
-impl core::marker::Unpin for flektor_sdk::host::HostKafkaTopology
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostKafkaTopology
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostKafkaTopology
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostKafkaTopology
+#[non_exhaustive] pub struct flektor_sdk::host::HostIdentityOptions
+pub flektor_sdk::host::HostIdentityOptions::ca_file: core::option::Option<alloc::string::String>
+pub flektor_sdk::host::HostIdentityOptions::callers: alloc::vec::Vec<flektor_sdk::host::HostCallerOptions>
+pub flektor_sdk::host::HostIdentityOptions::issuer: alloc::string::String
+pub flektor_sdk::host::HostIdentityOptions::jwks_url: alloc::string::String
+impl flektor_sdk::host::HostIdentityOptions
+pub fn flektor_sdk::host::HostIdentityOptions::verifier(&self) -> core::result::Result<flektor_host::identity::verifier::OidcIdentityVerifier, flektor_contracts::domain::error::core::CoreError>
+impl core::clone::Clone for flektor_sdk::host::HostIdentityOptions
+pub fn flektor_sdk::host::HostIdentityOptions::clone(&self) -> flektor_sdk::host::HostIdentityOptions
+impl core::cmp::Eq for flektor_sdk::host::HostIdentityOptions
+impl core::cmp::PartialEq for flektor_sdk::host::HostIdentityOptions
+pub fn flektor_sdk::host::HostIdentityOptions::eq(&self, &flektor_sdk::host::HostIdentityOptions) -> bool
+impl core::fmt::Debug for flektor_sdk::host::HostIdentityOptions
+pub fn flektor_sdk::host::HostIdentityOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostIdentityOptions
+impl serde_core::ser::Serialize for flektor_sdk::host::HostIdentityOptions
+pub fn flektor_sdk::host::HostIdentityOptions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostIdentityOptions
+pub fn flektor_sdk::host::HostIdentityOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostIdentityOptions
+impl core::marker::Send for flektor_sdk::host::HostIdentityOptions
+impl core::marker::Sync for flektor_sdk::host::HostIdentityOptions
+impl core::marker::Unpin for flektor_sdk::host::HostIdentityOptions
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostIdentityOptions
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostIdentityOptions
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostIdentityOptions
 #[non_exhaustive] pub struct flektor_sdk::host::HostOtlpOptions
 pub flektor_sdk::host::HostOtlpOptions::endpoint: alloc::string::String
 pub flektor_sdk::host::HostOtlpOptions::export_profile: core::option::Option<flektor_sdk::host::OtlpExportProfile>
@@ -6425,52 +6250,6 @@ impl core::marker::Unpin for flektor_sdk::host::HostStorageModuleVersion
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostStorageModuleVersion
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostStorageModuleVersion
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostStorageModuleVersion
-#[non_exhaustive] pub struct flektor_sdk::host::HostVisibilityOptions
-pub flektor_sdk::host::HostVisibilityOptions::cursor_key: flektor_contracts::ports::secrets::SecretRef
-pub flektor_sdk::host::HostVisibilityOptions::previous_cursor_key: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
-pub flektor_sdk::host::HostVisibilityOptions::scopes: alloc::vec::Vec<flektor_sdk::host::HostVisibilityScope>
-impl core::clone::Clone for flektor_sdk::host::HostVisibilityOptions
-pub fn flektor_sdk::host::HostVisibilityOptions::clone(&self) -> flektor_sdk::host::HostVisibilityOptions
-impl core::cmp::Eq for flektor_sdk::host::HostVisibilityOptions
-impl core::cmp::PartialEq for flektor_sdk::host::HostVisibilityOptions
-pub fn flektor_sdk::host::HostVisibilityOptions::eq(&self, &flektor_sdk::host::HostVisibilityOptions) -> bool
-impl core::fmt::Debug for flektor_sdk::host::HostVisibilityOptions
-pub fn flektor_sdk::host::HostVisibilityOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostVisibilityOptions
-impl serde_core::ser::Serialize for flektor_sdk::host::HostVisibilityOptions
-pub fn flektor_sdk::host::HostVisibilityOptions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostVisibilityOptions
-pub fn flektor_sdk::host::HostVisibilityOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostVisibilityOptions
-impl core::marker::Send for flektor_sdk::host::HostVisibilityOptions
-impl core::marker::Sync for flektor_sdk::host::HostVisibilityOptions
-impl core::marker::Unpin for flektor_sdk::host::HostVisibilityOptions
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostVisibilityOptions
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostVisibilityOptions
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostVisibilityOptions
-#[non_exhaustive] pub struct flektor_sdk::host::HostVisibilityScope
-pub flektor_sdk::host::HostVisibilityScope::environment: alloc::string::String
-pub flektor_sdk::host::HostVisibilityScope::namespace: alloc::string::String
-pub flektor_sdk::host::HostVisibilityScope::organization: alloc::string::String
-impl core::clone::Clone for flektor_sdk::host::HostVisibilityScope
-pub fn flektor_sdk::host::HostVisibilityScope::clone(&self) -> flektor_sdk::host::HostVisibilityScope
-impl core::cmp::Eq for flektor_sdk::host::HostVisibilityScope
-impl core::cmp::PartialEq for flektor_sdk::host::HostVisibilityScope
-pub fn flektor_sdk::host::HostVisibilityScope::eq(&self, &flektor_sdk::host::HostVisibilityScope) -> bool
-impl core::fmt::Debug for flektor_sdk::host::HostVisibilityScope
-pub fn flektor_sdk::host::HostVisibilityScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for flektor_sdk::host::HostVisibilityScope
-impl serde_core::ser::Serialize for flektor_sdk::host::HostVisibilityScope
-pub fn flektor_sdk::host::HostVisibilityScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostVisibilityScope
-pub fn flektor_sdk::host::HostVisibilityScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Freeze for flektor_sdk::host::HostVisibilityScope
-impl core::marker::Send for flektor_sdk::host::HostVisibilityScope
-impl core::marker::Sync for flektor_sdk::host::HostVisibilityScope
-impl core::marker::Unpin for flektor_sdk::host::HostVisibilityScope
-impl core::marker::UnsafeUnpin for flektor_sdk::host::HostVisibilityScope
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostVisibilityScope
-impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostVisibilityScope
 #[non_exhaustive] pub struct flektor_sdk::host::HostWorkerOptions
 pub flektor_sdk::host::HostWorkerOptions::claim_lease_ms: core::option::Option<u64>
 pub flektor_sdk::host::HostWorkerOptions::concurrency: core::option::Option<usize>
@@ -6572,6 +6351,7 @@ pub flektor_sdk::host::NormalizedHostConfig::worker_concurrency_environment: cor
 pub flektor_sdk::host::NormalizedHostConfig::worker_concurrency_host_option: core::option::Option<usize>
 pub flektor_sdk::host::NormalizedHostConfig::workflow_registry_limits: flektor_host::host::product::registry::RegistryLimits
 impl flektor_sdk::host::NormalizedHostConfig
+pub async fn flektor_sdk::host::NormalizedHostConfig::configured_caller_identity(&self) -> core::result::Result<core::option::Option<flektor_sdk::host::native::CallerIdentity>, flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_sdk::host::NormalizedHostConfig::configured_host_adapters(&self, &dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver) -> core::result::Result<core::option::Option<flektor_host::host::builder::adapters::AdapterBundle>, flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_sdk::host::NormalizedHostConfig::configured_secret_resolver(&self) -> core::result::Result<alloc::sync::Arc<flektor_host::secrets::composite::CompositeSecretResolver>, flektor_contracts::domain::error::core::CoreError>
 impl core::clone::Clone for flektor_sdk::host::NormalizedHostConfig

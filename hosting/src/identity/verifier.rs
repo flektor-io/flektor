@@ -17,9 +17,11 @@ use reqwest::{Certificate, Client};
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::jwks::JwksCache;
-use crate::options::{IdentityKindSource, OidcConfigurationError, OidcOptions, ReplayOptions};
-use crate::replay::{ReplayError, ReplayWindow};
+use crate::identity::jwks::JwksCache;
+use crate::identity::options::{
+    IdentityKindSource, OidcConfigurationError, OidcOptions, ReplayOptions,
+};
+use crate::identity::replay::{ReplayError, ReplayWindow};
 
 #[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
 pub enum OidcProviderError {
@@ -347,8 +349,8 @@ mod tests {
     use serde_json::{Value, json};
     use url::Url;
 
-    use crate::options::{ClaimMapping, MAX_REPLAY_CAPACITY, OidcOptions, ReplayOptions};
-    use crate::verifier::OidcIdentityVerifier;
+    use crate::identity::options::{ClaimMapping, MAX_REPLAY_CAPACITY, OidcOptions, ReplayOptions};
+    use crate::identity::verifier::OidcIdentityVerifier;
 
     fn identity_key() -> (Vec<u8>, Ed25519KeyPair, JwkSet) {
         let pair = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).expect("key");

@@ -23,6 +23,7 @@ service = [
     "flektor-sdk/audit",
     "alloc-jemalloc",
     "flektor-sdk/decimal",
+    "flektor-sdk/identity-oidc",
     "dep:flektor-data-validation",
     "dep:flektor-decision-table",
     "dep:flektor-provider-cache",

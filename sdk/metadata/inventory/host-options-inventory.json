@@ -11,6 +11,7 @@
     "httpIngress",
     "businessAudit",
     "visibility",
+    "identity",
     "runtime",
     "worker",
     "queue",
@@ -166,6 +167,21 @@
       "visibility.scopes[].organization",
       "visibility.scopes[].namespace",
       "visibility.scopes[].environment"
+    ],
+    "identity": [
+      "identity",
+      "identity.issuer",
+      "identity.jwksUrl",
+      "identity.caFile",
+      "identity.callers",
+      "identity.callers[]",
+      "identity.callers[].subject",
+      "identity.callers[].grants",
+      "identity.callers[].grants[]",
+      "identity.callers[].grants[].organization",
+      "identity.callers[].grants[].project",
+      "identity.callers[].grants[].environment",
+      "identity.callers[].grants[].role"
     ],
     "runtime": [
       "runtime",
@@ -580,6 +596,7 @@
     "businessAudit.cursorKey.ref",
     "visibility.cursorKey.ref",
     "visibility.previousCursorKey.ref",
+    "identity.callers[].grants[].role",
     "durability.connection.ref",
     "durability.promiseEscrowKey.ref",
     "runtime.host.lanes[].limits.maxTimerMs",
@@ -795,6 +812,21 @@
         "visibility.scopes[].organization",
         "visibility.scopes[].namespace",
         "visibility.scopes[].environment"
+      ],
+      "identity": [
+        "identity",
+        "identity.issuer",
+        "identity.jwksUrl",
+        "identity.caFile",
+        "identity.callers",
+        "identity.callers[]",
+        "identity.callers[].subject",
+        "identity.callers[].grants",
+        "identity.callers[].grants[]",
+        "identity.callers[].grants[].organization",
+        "identity.callers[].grants[].project",
+        "identity.callers[].grants[].environment",
+        "identity.callers[].grants[].role"
       ],
       "runtime": [
         "runtime",

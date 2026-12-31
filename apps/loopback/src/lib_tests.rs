@@ -87,6 +87,7 @@ fn universal_bridge_reports_artifact_capabilities_and_runtime_profile_selection_
         "telemetry-otlp",
         "adapter-audit",
         "adapter-vault",
+        "adapter-oidc",
     ]);
     if cfg!(feature = "kafka") {
         expected.push("adapter-kafka");

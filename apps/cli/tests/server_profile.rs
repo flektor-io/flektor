@@ -20,8 +20,8 @@ use flektor_contracts::tls;
 use flektor_host::protocol_impl::flektor_admin_v1 as admin;
 use flektor_host::protocol_impl::flektor_admin_v1::host_admin_service_client::HostAdminServiceClient;
 use flektor_hosting_testkit::FixturePort;
-use flektor_sdk::client::FlektorError;
-use flektor_sdk::{ExecutionStatus, Flektor, FlektorConnection, Scope};
+use flektor_sdk::client::{FlektorError, SessionTransport};
+use flektor_sdk::{ExecutionStatus, Flektor, FlektorConnection, HostOptions, Scope};
 use reqwest::{Client, StatusCode};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
@@ -327,6 +327,58 @@ async fn verified_callers_run_work_and_every_other_credential_is_refused() {
     assert_eq!(ready, StatusCode::OK);
     for secret in [&caller, &files.admin_token, &UNUSED_DATABASE.to_owned()] {
         assert!(!printed.contains(secret.as_str()));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_sdk_host_verifies_the_callers_of_its_identity_section() {
+    // Arrange
+    let issuer = Issuer::start().await;
+    let files = Files::new(&issuer, &volatile());
+    let options: HostOptions = serde_json::from_value(json!({
+        "identity": {
+            "issuer": ISSUER, "jwksUrl": issuer.jwks_url, "caFile": files.path("ca.pem"),
+            "callers": [{
+                "subject": "orders",
+                "grants": [{"organization": "acme", "role": "workflow_user"}],
+            }],
+        },
+    }))
+    .expect("Host options");
+    let host = Flektor::builder(Scope::new("acme", "orders", "test"))
+        .options(options)
+        .transport(SessionTransport::Loopback)
+        .build()
+        .await
+        .expect("start the Host");
+    let endpoint = host.endpoint().expect("endpoint").to_owned();
+    let connect = async |token: String| {
+        let scope = Scope::new("acme", "orders", "test");
+        let connection = FlektorConnection::new(endpoint.clone(), scope)
+            .expect("connection")
+            .with_token(token);
+        let session = Flektor::connect(connection).await?;
+        session.register(order("order", 1)).await.map(|_| ())
+    };
+    // The keys are already cached, so an outage of the provider does not stop known callers.
+    issuer.task.abort();
+
+    // Act
+    let own = host.register(order("own-order", 1)).await;
+    let accepted = connect(issuer.caller()).await;
+    let refused = [
+        connect(issuer.token("stranger", CONTROL_AUDIENCE, 600)).await,
+        connect(issuer.token("orders", "another-service", 600)).await,
+        connect(issuer.token("orders", CONTROL_AUDIENCE, -600)).await,
+        connect(Issuer::start().await.caller()).await,
+    ];
+    host.close().await.expect("close");
+
+    // Assert
+    own.expect("the application keeps its own access");
+    accepted.expect("a known caller");
+    for (case, outcome) in refused.iter().enumerate() {
+        assert!(outcome.is_err(), "credential {case} was accepted");
     }
 }
 

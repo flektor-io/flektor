@@ -3,6 +3,7 @@ import type {
   HostBusinessAuditOptions,
   HostCoordinationOptions,
   HostHttpIngressOptions,
+  HostIdentityOptions,
   HostJobQueueOptions,
   HostObjectStorageOptions,
   HostSchemaHostEventSource,
@@ -20,6 +21,8 @@ export type HostAdapterSections = {
   readonly httpIngress?: HostHttpIngressOptions;
   readonly businessAudit?: HostBusinessAuditOptions;
   readonly visibility?: HostVisibilityOptions;
+  /** The OIDC provider that authenticates callers. It selects the `service` profile. */
+  readonly identity?: HostIdentityOptions;
 };
 
 /**
@@ -37,6 +40,7 @@ const SECTION_CAPABILITIES: Readonly<
   httpIngress: 'adapter-http-ingress',
   businessAudit: 'adapter-audit',
   visibility: undefined,
+  identity: 'adapter-oidc',
 };
 
 const SECTION_NAMES = Object.keys(

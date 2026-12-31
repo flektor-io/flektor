@@ -8,6 +8,7 @@ mod business_audit;
 mod coordination;
 mod event_sources;
 mod http_ingress;
+mod identity;
 mod job_queue;
 mod kafka;
 mod object_storage;
@@ -19,6 +20,7 @@ pub use business_audit::{
 pub use coordination::HostCoordinationOptions;
 pub use event_sources::{HostEventSourceOptions, HostEventSourceScope};
 pub use http_ingress::HostHttpIngressOptions;
+pub use identity::{HostCallerOptions, HostIdentityOptions};
 pub use job_queue::HostJobQueueOptions;
 pub use kafka::{
     HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology,
@@ -94,6 +96,10 @@ pub struct HostAdapterSections {
     /// this section the module creates its tables and indexes nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visibility: Option<HostVisibilityOptions>,
+    /// The identity provider whose tokens authenticate callers. It adds no port and needs no
+    /// durable storage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub identity: Option<HostIdentityOptions>,
 }
 
 impl HostAdapterSections {

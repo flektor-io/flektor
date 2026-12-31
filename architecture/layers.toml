@@ -3,7 +3,7 @@
 [layers.apps]
 source_paths = ["apps/benchmarks/benches", "apps/cli/src", "apps/cli/tests", "apps/component-runner/src", "apps/loopback/benches", "apps/loopback/src", "apps/loopback/tests", "apps/playground/src", "apps/playground/tests", "apps/tests/cluster-tests/src", "apps/tests/cluster-tests/tests", "apps/tests/runtime-loom-tests/src"]
 package_paths = ["apps/benchmarks", "apps/cli", "apps/component-runner", "apps/loopback", "apps/playground", "apps/tests/cluster-tests", "apps/tests/runtime-loom-tests"]
-may_depend_on = ["connector_cache_provider", "connector_data_plane_provider", "connector_data_validation", "connector_dataframe_provider", "connector_decision_table", "connector_http", "connector_http_provider", "connector_messaging_provider", "connector_python", "connector_python_provider", "connector_s3_provider", "connector_sql", "connector_sql_provider", "engine_contracts", "engine_core", "engine_runtime", "hosting", "hosting_testkit", "infrastructure_control_redis", "infrastructure_identity_oidc", "infrastructure_telemetry", "plugins_api", "sdk_rust", "vendor_rdkafka"]
+may_depend_on = ["connector_cache_provider", "connector_data_plane_provider", "connector_data_validation", "connector_dataframe_provider", "connector_decision_table", "connector_http", "connector_http_provider", "connector_messaging_provider", "connector_python", "connector_python_provider", "connector_s3_provider", "connector_sql", "connector_sql_provider", "engine_contracts", "engine_core", "engine_runtime", "hosting", "hosting_testkit", "infrastructure_control_redis", "infrastructure_telemetry", "plugins_api", "sdk_rust", "vendor_rdkafka"]
 
 [layers.connector_cache]
 source_paths = ["connectors/cache/src"]
@@ -185,11 +185,6 @@ source_paths = ["infrastructure/control/redis/src"]
 package_paths = ["infrastructure/control/redis"]
 may_depend_on = ["engine_contracts", "plugins_api"]
 
-[layers.infrastructure_identity_oidc]
-source_paths = ["infrastructure/identity/oidc/src"]
-package_paths = ["infrastructure/identity/oidc"]
-may_depend_on = ["engine_contracts"]
-
 
 [layers.infrastructure_telemetry]
 source_paths = ["infrastructure/telemetry/src"]
@@ -230,7 +225,7 @@ may_depend_on = []
 [groups]
 connectors = ["connector_cache", "connector_data_plane", "connector_data_validation", "connector_dataframe", "connector_decision_table", "connector_docker", "connector_http", "connector_kubernetes", "connector_messaging", "connector_python", "connector_reconcile", "connector_s3", "connector_shell", "connector_sql", "connector_ssh"]
 providers = ["connector_cache_provider", "connector_data_plane_provider", "connector_data_validation_provider", "connector_dataframe_provider", "connector_decision_table_provider", "connector_docker_provider", "connector_http_provider", "connector_kubernetes_provider", "connector_messaging_provider", "connector_python_provider", "connector_reconcile_provider", "connector_s3_provider", "connector_shell_provider", "connector_sql_provider", "connector_ssh_provider"]
-infrastructure = ["infrastructure_control_redis", "infrastructure_identity_oidc", "infrastructure_telemetry"]
+infrastructure = ["infrastructure_control_redis", "infrastructure_telemetry"]
 
 [module_roots]
 adapters = "engine_runtime"
@@ -272,7 +267,7 @@ host_support = "hosting"
 hosting = "hosting"
 hosting_support = "hosting"
 http = "connector_http"
-identity_oidc = "infrastructure_identity_oidc"
+identity = "hosting"
 json_schema = "plugins_api"
 kubernetes = "connector_kubernetes"
 messaging = "connector_messaging"

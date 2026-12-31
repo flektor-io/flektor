@@ -11273,8 +11273,8 @@
       "owner": "infrastructure/control/redis/src/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_JWKS_MAX_RESPONSE_BYTES:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_JWKS_MAX_RESPONSE_BYTES:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_JWKS_MAX_RESPONSE_BYTES",
       "value": "1_048_576",
       "class": "S",
@@ -11283,11 +11283,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_JWKS_MAX_RESPONSE_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_JWKS_REFRESH_INTERVAL:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_JWKS_REFRESH_INTERVAL:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_JWKS_REFRESH_INTERVAL",
       "value": "Duration::from_secs(5)",
       "class": "S",
@@ -11296,11 +11296,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_JWKS_REFRESH_INTERVAL.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_JWKS_TIMEOUT:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_JWKS_TIMEOUT:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_JWKS_TIMEOUT",
       "value": "Duration::from_secs(5)",
       "class": "S",
@@ -11309,11 +11309,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_JWKS_TIMEOUT.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_JWKS_TTL:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_JWKS_TTL:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_JWKS_TTL",
       "value": "Duration::from_secs(300)",
       "class": "S",
@@ -11322,11 +11322,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_JWKS_TTL.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:DEFAULT_MAX_TOKEN_BYTES:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:DEFAULT_MAX_TOKEN_BYTES:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "DEFAULT_MAX_TOKEN_BYTES",
       "value": "16_384",
       "class": "S",
@@ -11335,11 +11335,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_MAX_TOKEN_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:MAX_IDENTITY_LEEWAY_SECONDS:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:MAX_IDENTITY_LEEWAY_SECONDS:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "MAX_IDENTITY_LEEWAY_SECONDS",
       "value": "300",
       "class": "S",
@@ -11348,11 +11348,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound MAX_IDENTITY_LEEWAY_SECONDS.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::constant:MAX_REPLAY_CAPACITY:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::constant:MAX_REPLAY_CAPACITY:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "MAX_REPLAY_CAPACITY",
       "value": "1_000_000",
       "class": "S",
@@ -11361,11 +11361,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound MAX_REPLAY_CAPACITY.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:0",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "300",
       "class": "S",
@@ -11374,11 +11374,11 @@
       "key": null,
       "reason": "Current behavior: sets the default OIDC JWKS cache TTL to five minutes.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:1",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "5",
       "class": "S",
@@ -11387,11 +11387,11 @@
       "key": null,
       "reason": "Current behavior: sets the default OIDC JWKS request deadline to five seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:2",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:2",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "5",
       "class": "S",
@@ -11400,11 +11400,11 @@
       "key": null,
       "reason": "Current behavior: sets the default unknown-key refresh interval to five seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:3",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:3",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "1",
       "class": "S",
@@ -11413,11 +11413,11 @@
       "key": null,
       "reason": "Current behavior: requires an OIDC JWKS cache TTL of at least one second.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:4",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:4",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "3_600",
       "class": "S",
@@ -11426,11 +11426,11 @@
       "key": null,
       "reason": "Current behavior: caps an OIDC JWKS cache TTL at one hour.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:5",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:5",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "1",
       "class": "S",
@@ -11439,11 +11439,11 @@
       "key": null,
       "reason": "Current behavior: requires an OIDC JWKS request timeout of at least one second.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:6",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:6",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "30",
       "class": "S",
@@ -11452,11 +11452,11 @@
       "key": null,
       "reason": "Current behavior: caps an OIDC JWKS request timeout at thirty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:7",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:7",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "1",
       "class": "S",
@@ -11465,11 +11465,11 @@
       "key": null,
       "reason": "Current behavior: requires an unknown-key refresh interval of at least one second.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
-      "id": "infrastructure/identity/oidc/src/options.rs::inline:Duration::from_secs:8",
-      "path": "infrastructure/identity/oidc/src/options.rs",
+      "id": "hosting/src/identity/options.rs::inline:Duration::from_secs:8",
+      "path": "hosting/src/identity/options.rs",
       "name": "Duration::from_secs",
       "value": "300",
       "class": "S",
@@ -11478,7 +11478,7 @@
       "key": null,
       "reason": "Current behavior: caps unknown-key refreshes at one per five minutes.",
       "status": "reviewed",
-      "owner": "infrastructure/identity/oidc/src/options.rs"
+      "owner": "hosting/src/identity/options.rs"
     },
     {
       "id": "hosting/src/objects_s3/artifact.rs::constant:ARTIFACT_CLEANUP_BATCH:0",
