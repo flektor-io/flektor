@@ -14249,6 +14249,108 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::secrets::file::Fi
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::secrets::file::FileSecretProvider
 pub const flektor_host::secrets::file::DEFAULT_SECRET_FILE_MAX_BYTES: usize
 pub const flektor_host::secrets::file::MAX_CONFIGURED_SECRET_FILE_BYTES: usize
+pub mod flektor_host::secrets::vault
+pub enum flektor_host::secrets::vault::VaultAuthentication
+pub flektor_host::secrets::vault::VaultAuthentication::AppRole
+pub flektor_host::secrets::vault::VaultAuthentication::AppRole::mount: alloc::string::String
+pub flektor_host::secrets::vault::VaultAuthentication::AppRole::role_id_handle: alloc::string::String
+pub flektor_host::secrets::vault::VaultAuthentication::AppRole::secret_id_handle: alloc::string::String
+pub flektor_host::secrets::vault::VaultAuthentication::Kubernetes
+pub flektor_host::secrets::vault::VaultAuthentication::Kubernetes::jwt_handle: alloc::string::String
+pub flektor_host::secrets::vault::VaultAuthentication::Kubernetes::mount: alloc::string::String
+pub flektor_host::secrets::vault::VaultAuthentication::Kubernetes::role: alloc::string::String
+pub flektor_host::secrets::vault::VaultAuthentication::Token
+pub flektor_host::secrets::vault::VaultAuthentication::Token::token_handle: alloc::string::String
+impl core::clone::Clone for flektor_host::secrets::vault::VaultAuthentication
+pub fn flektor_host::secrets::vault::VaultAuthentication::clone(&self) -> flektor_host::secrets::vault::VaultAuthentication
+impl core::cmp::Eq for flektor_host::secrets::vault::VaultAuthentication
+impl core::cmp::PartialEq for flektor_host::secrets::vault::VaultAuthentication
+pub fn flektor_host::secrets::vault::VaultAuthentication::eq(&self, &flektor_host::secrets::vault::VaultAuthentication) -> bool
+impl core::fmt::Debug for flektor_host::secrets::vault::VaultAuthentication
+pub fn flektor_host::secrets::vault::VaultAuthentication::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_host::secrets::vault::VaultAuthentication
+impl core::marker::Freeze for flektor_host::secrets::vault::VaultAuthentication
+impl core::marker::Send for flektor_host::secrets::vault::VaultAuthentication
+impl core::marker::Sync for flektor_host::secrets::vault::VaultAuthentication
+impl core::marker::Unpin for flektor_host::secrets::vault::VaultAuthentication
+impl core::marker::UnsafeUnpin for flektor_host::secrets::vault::VaultAuthentication
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::secrets::vault::VaultAuthentication
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::secrets::vault::VaultAuthentication
+pub enum flektor_host::secrets::vault::VaultConfigurationError
+pub flektor_host::secrets::vault::VaultConfigurationError::Invalid
+impl core::clone::Clone for flektor_host::secrets::vault::VaultConfigurationError
+pub fn flektor_host::secrets::vault::VaultConfigurationError::clone(&self) -> flektor_host::secrets::vault::VaultConfigurationError
+impl core::cmp::Eq for flektor_host::secrets::vault::VaultConfigurationError
+impl core::cmp::PartialEq for flektor_host::secrets::vault::VaultConfigurationError
+pub fn flektor_host::secrets::vault::VaultConfigurationError::eq(&self, &flektor_host::secrets::vault::VaultConfigurationError) -> bool
+impl core::error::Error for flektor_host::secrets::vault::VaultConfigurationError
+impl core::fmt::Debug for flektor_host::secrets::vault::VaultConfigurationError
+pub fn flektor_host::secrets::vault::VaultConfigurationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for flektor_host::secrets::vault::VaultConfigurationError
+pub fn flektor_host::secrets::vault::VaultConfigurationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::secrets::vault::VaultConfigurationError
+impl core::marker::StructuralPartialEq for flektor_host::secrets::vault::VaultConfigurationError
+impl core::marker::Freeze for flektor_host::secrets::vault::VaultConfigurationError
+impl core::marker::Send for flektor_host::secrets::vault::VaultConfigurationError
+impl core::marker::Sync for flektor_host::secrets::vault::VaultConfigurationError
+impl core::marker::Unpin for flektor_host::secrets::vault::VaultConfigurationError
+impl core::marker::UnsafeUnpin for flektor_host::secrets::vault::VaultConfigurationError
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::secrets::vault::VaultConfigurationError
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::secrets::vault::VaultConfigurationError
+pub struct flektor_host::secrets::vault::VaultOptions
+pub flektor_host::secrets::vault::VaultOptions::address: url::Url
+pub flektor_host::secrets::vault::VaultOptions::authentication: flektor_host::secrets::vault::VaultAuthentication
+pub flektor_host::secrets::vault::VaultOptions::max_response_bytes: usize
+pub flektor_host::secrets::vault::VaultOptions::max_retries: u8
+pub flektor_host::secrets::vault::VaultOptions::max_secret_bytes: usize
+pub flektor_host::secrets::vault::VaultOptions::mount: alloc::string::String
+pub flektor_host::secrets::vault::VaultOptions::refresh_before_expiry: core::time::Duration
+pub flektor_host::secrets::vault::VaultOptions::request_timeout: core::time::Duration
+impl flektor_host::secrets::vault::VaultOptions
+pub fn flektor_host::secrets::vault::VaultOptions::new(url::Url, impl core::convert::Into<alloc::string::String>, flektor_host::secrets::vault::VaultAuthentication) -> Self
+pub fn flektor_host::secrets::vault::VaultOptions::validate(&self) -> core::result::Result<(), flektor_host::secrets::vault::VaultConfigurationError>
+impl core::clone::Clone for flektor_host::secrets::vault::VaultOptions
+pub fn flektor_host::secrets::vault::VaultOptions::clone(&self) -> flektor_host::secrets::vault::VaultOptions
+impl core::fmt::Debug for flektor_host::secrets::vault::VaultOptions
+pub fn flektor_host::secrets::vault::VaultOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for flektor_host::secrets::vault::VaultOptions
+impl core::marker::Send for flektor_host::secrets::vault::VaultOptions
+impl core::marker::Sync for flektor_host::secrets::vault::VaultOptions
+impl core::marker::Unpin for flektor_host::secrets::vault::VaultOptions
+impl core::marker::UnsafeUnpin for flektor_host::secrets::vault::VaultOptions
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::secrets::vault::VaultOptions
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::secrets::vault::VaultOptions
+pub struct flektor_host::secrets::vault::VaultSecretProvider
+impl flektor_host::secrets::vault::VaultSecretProvider
+pub fn flektor_host::secrets::vault::VaultSecretProvider::new(flektor_host::secrets::vault::VaultOptions, alloc::sync::Arc<dyn flektor_contracts::ports::secrets::SecretProvider>) -> core::result::Result<Self, flektor_host::secrets::vault::VaultConfigurationError>
+impl flektor_contracts::ports::runtime::ResourceLifecycle for flektor_host::secrets::vault::VaultSecretProvider
+pub fn flektor_host::secrets::vault::VaultSecretProvider::health<'life0, 'async_trait>(&'life0 self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::secrets::vault::VaultSecretProvider::name(&self) -> &str
+pub fn flektor_host::secrets::vault::VaultSecretProvider::quiesce(&self)
+impl flektor_contracts::ports::secrets::SecretProvider for flektor_host::secrets::vault::VaultSecretProvider
+pub fn flektor_host::secrets::vault::VaultSecretProvider::resolve<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::runtime::secrets::SecretString, flektor_contracts::domain::runtime::secrets::SecretError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn flektor_host::secrets::vault::VaultSecretProvider::rotation<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::option::Option<flektor_contracts::ports::secrets::RotationWindow>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+impl core::marker::Freeze for flektor_host::secrets::vault::VaultSecretProvider
+impl core::marker::Send for flektor_host::secrets::vault::VaultSecretProvider
+impl core::marker::Sync for flektor_host::secrets::vault::VaultSecretProvider
+impl core::marker::Unpin for flektor_host::secrets::vault::VaultSecretProvider
+impl core::marker::UnsafeUnpin for flektor_host::secrets::vault::VaultSecretProvider
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::secrets::vault::VaultSecretProvider
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::secrets::vault::VaultSecretProvider
+pub struct flektor_host::secrets::vault::VaultSecretStore
+impl flektor_host::secrets::vault::VaultSecretStore
+pub fn flektor_host::secrets::vault::VaultSecretStore::from_provider(&flektor_host::secrets::vault::VaultSecretProvider) -> Self
+pub fn flektor_host::secrets::vault::VaultSecretStore::new(&alloc::sync::Arc<flektor_host::secrets::vault::VaultSecretProvider>) -> Self
+impl flektor_contracts::ports::secrets::SecretStorePort for flektor_host::secrets::vault::VaultSecretStore
+pub fn flektor_host::secrets::vault::VaultSecretStore::put<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 str, flektor_contracts::domain::runtime::secrets::SecretString) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::secrets::SecretRef, flektor_contracts::domain::runtime::secrets::SecretError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn flektor_host::secrets::vault::VaultSecretStore::resolve<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 flektor_contracts::ports::secrets::SecretRef) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::domain::runtime::secrets::SecretString, flektor_contracts::domain::runtime::secrets::SecretError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+impl core::marker::Freeze for flektor_host::secrets::vault::VaultSecretStore
+impl core::marker::Send for flektor_host::secrets::vault::VaultSecretStore
+impl core::marker::Sync for flektor_host::secrets::vault::VaultSecretStore
+impl core::marker::Unpin for flektor_host::secrets::vault::VaultSecretStore
+impl core::marker::UnsafeUnpin for flektor_host::secrets::vault::VaultSecretStore
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::secrets::vault::VaultSecretStore
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::secrets::vault::VaultSecretStore
 pub mod flektor_host::storage_postgres_implementation
 pub use flektor_host::storage_postgres_implementation::ArchiveBlockReason
 pub use flektor_host::storage_postgres_implementation::ArchiveClaim

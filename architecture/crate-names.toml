@@ -188,10 +188,6 @@ name = "flektor-infrastructure-identity-oidc"
 path = "infrastructure/queue/kafka"
 name = "flektor-infrastructure-queue-kafka"
 
-[packages."infrastructure/secrets/vault/Cargo.toml"]
-path = "infrastructure/secrets/vault"
-name = "flektor-infrastructure-secrets-vault"
-
 [packages."infrastructure/telemetry/Cargo.toml"]
 path = "infrastructure/telemetry"
 name = "flektor-infrastructure-telemetry"

@@ -5,8 +5,8 @@ use flektor_contracts::domain::context::NodeContext;
 use flektor_contracts::ports::{SecretError, SecretRef, SecretStorePort, SecretString};
 use sha2::{Digest, Sha256};
 
-use crate::provider::VaultSecretProvider;
-use crate::vault_client::VaultClient;
+use super::provider::VaultSecretProvider;
+use super::vault_client::VaultClient;
 
 pub struct VaultSecretStore {
     client: Arc<VaultClient>,

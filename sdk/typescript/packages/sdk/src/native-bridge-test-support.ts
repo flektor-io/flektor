@@ -185,6 +185,7 @@ export function createPackage(
                         'decision-table',
                         'decimal',
                         'telemetry-otlp',
+                        'adapter-vault',
                       ]
                     : [
                         'graph',

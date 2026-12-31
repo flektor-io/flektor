@@ -111,7 +111,7 @@
 /hosting/src/support/ @flektor-io/maintainers
 /hosting/src/sqlx_facade/ @flektor-io/maintainers
 # infrastructure_secrets
-/infrastructure/secrets/vault/ @flektor-io/maintainers
+/hosting/src/secrets/vault/ @flektor-io/maintainers
 /infrastructure/control/redis/ @flektor-io/maintainers
 /infrastructure/identity/oidc/ @flektor-io/maintainers
 /infrastructure/queue/kafka/ @flektor-io/maintainers

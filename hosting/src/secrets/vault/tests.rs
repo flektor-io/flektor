@@ -17,7 +17,7 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use url::Url;
 
-use crate::{VaultAuthentication, VaultOptions, VaultSecretProvider, VaultSecretStore};
+use super::{VaultAuthentication, VaultOptions, VaultSecretProvider, VaultSecretStore};
 
 #[derive(Default)]
 struct FixtureState {

@@ -157,7 +157,7 @@ the allowlist. Evidence: `connectors/shell/provider/src/{profile,runner}.rs` and
 | Authorization | `AuthorizationPort`, validated resources/permissions, and allow/deny decisions on the operations that explicitly invoke the port. Rust `RuntimeBuilder::with_authorization` installs the optional port; durable `PlanMigration` requires it and authorizes `execution.migrate.plan` against the requested product scope before reading execution state. See the [embedded Control authorization inventory](../security/control-authorization.md) for the exact operation coverage. |
 | Egress | `EgressPolicy`, resolver/authorizer, origin/address; hermetic denial before capability invocation. HTTP uses `url`, GraphQL uses `endpoint`, and S3 uses `endpoint` or `https://{bucket}.s3.{region}.amazonaws.com`. The loopback SDK allows private networks only with the explicit `allowPrivateNetworks` opt-in and `egressOrigins`. The invoker passes egress-approved DNS addresses in internal metadata, and first-party clients connect through `PinnedClientPool`; a DNS hostname without pinning fails closed. IPv4-mapped and common translation/transition IPv6 ranges are denied by default. `AuthorizedUrl` diagnostics show only scheme, host, and port; paths and queries are omitted. |
 | SSH/SFTP | The opt-in Rust Host provider requires both a SHA-256 fingerprint and an exact `knownHosts` key match before authentication. It rejects unknown keys, bypass/TOFU behavior, and unsafe algorithm selections. The Host profile grants exact host/port pairs and approved path roots; SSH egress policy is applied before DNS, then every resolved address is checked before connection. `RUN` shell-quotes structured `argv`; SFTP uses bounded buffers, transfer ceilings, temporary files, and atomic rename. Uncertain outcomes retain their reservation for reconciliation. |
-| Secrets | Handles, `SecretProvider`/store, `SecretString`, rotation metadata, and redaction. Local resolution uses the internal `flektor-infrastructure-secrets-env` and `flektor-infrastructure-secrets-file` packages; production Vault/OpenBao resolution and storage use `flektor-infrastructure-secrets-vault`. These are opt-in SDK modules (`secret_env`, `secret_file`, `secret_vault`), and no backend is installed by default. The S3 connector passes `@secret.NAME`; the `aws-s3` provider resolves the handle after authentication. The SSH Host provider resolves each `@secret.NAME` attempt and zeroizes its temporary credential buffers. |
+| Secrets | Handles, `SecretProvider`/store, `SecretString`, rotation metadata, and redaction. Local resolution uses the internal `flektor-infrastructure-secrets-env` and `flektor-infrastructure-secrets-file` packages; production Vault/OpenBao resolution and storage use the `secret-vault` feature of `flektor-host`, which the SDK exposes as `vault`. These are opt-in SDK modules (`secret_env`, `secret_file`, `secret_vault`), and no backend is installed by default. The S3 connector passes `@secret.NAME`; the `aws-s3` provider resolves the handle after authentication. The SSH Host provider resolves each `@secret.NAME` attempt and zeroizes its temporary credential buffers. |
 | Plugins | Ed25519 index bound to a registry, roots with expiration/revocation, root-certified release keys, a synced anti-rollback ledger, persisted consent by registry/platform/actor/package-major/permission hash, immutable package identity, and an append-only installation transition ledger. Archive extraction caps compressed bytes, total archive entries, file count, and unpacked bytes. The release lane builds target-specific sidecars, packages signed file inventories and licenses, attests CycloneDX SBOMs, and verifies immutable public asset bytes before signing/deploying the index. Uninstall requires an available pin-usage query and rejects active matching digests. The [registry operations guide](../security/plugin-registry-operations.md) covers offline root custody, release-key certification, rotation, and revocation; `hosting/trust-roots/first-party.json` contains active production roots and a certified release key. The Actions release requires its configured secrets and validated candidate; the connector-only manual route uses the certified offline signer without Actions and records its narrower validation evidence. |
 | Sidecars | Loopback, filtered environment, limits, token callbacks; Linux production cgroups/Landlock. |
 | Data | Log/API/persistence redaction, artifact scopes, and input validation. The log, API, and persistence redaction entry points apply one plan derived from the workflow definition at their call sites; it is not encryption at rest (`engine/runtime/src/policy/redaction.rs`). See the [data handling guide](../operations/data-handling.md) for storage, retention, and per-profile purge. |
@@ -467,8 +467,8 @@ and rename it over the configured secret path. An attempt that already received 
 replacement test is `file_secret_rotation_applies_to_next_attempt_and_not_to_inflight` in
 `hosting/src/secrets/file/mod.rs`.
 
-The private `flektor-infrastructure-secrets-vault` package resolves Vault/OpenBao KV v2 values by
-`mount/path#field` for every request; it does not cache secret values. Token, AppRole, and Kubernetes
+The `flektor_host::secrets::vault` module resolves Vault/OpenBao KV v2 values by
+`mount/path#field` for every request; the provider does not cache secret values. Token, AppRole, and Kubernetes
 credentials are read through an injected `SecretProvider`, while only the Vault access token is kept
 until its renewal deadline. Authentication failure is reported through the provider's readiness
 health. `VaultSecretStore` writes beneath a scope- and idempotency-key-derived path with KV v2
@@ -480,8 +480,19 @@ returns version-pinned references in the form `vault:mount/path#field?version=N`
 fetches that KV v2 version per call. The Vault policy therefore needs read access to the matching
 `metadata/` and `data/` paths. Missing or invalid pointer metadata returns no rotation window. The
 source and protocol/service tests live in
-`infrastructure/secrets/vault/src/` and `infrastructure/secrets/vault/tests/vault_conformance.rs`;
+`hosting/src/secrets/vault/` and `hosting/tests/vault_conformance.rs`;
 the service test runs when `FLEKTOR_TEST_SERVICES=1` and Docker is available.
+
+The `secrets` Host section selects this provider. It signs in during startup, so a Host that cannot
+authenticate does not start. Its credentials are `env:` or `file:` references. References that the
+Host reads at startup are kept in zeroizing memory and read again every 30 seconds: a denied or
+missing secret is dropped at once, and any other failure keeps the last value for at most five
+minutes while the Host reports not ready. PostgreSQL reads its connection secret when it connects,
+so rotating it requires a rolling restart.
+
+The provider is also the Host `secrets` port, and its store is `secret_store`. A secret reference in
+a workflow can therefore read every path that the Vault role can read. Give the Host a role that is
+limited to the paths of its own workflows.
 
 The optional `flektor-infrastructure-identity-oidc` package implements the existing
 `RequestIdentityVerifier` contract. It accepts RS256, ES256, and EdDSA keys from a verified HTTPS

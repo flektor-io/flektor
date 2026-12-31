@@ -47,6 +47,12 @@ host-support = [
 ]
 secret-env = ["host"]
 secret-file = ["host", "dep:libc"]
+secret-vault = [
+    "host",
+    "dep:reqwest",
+    "dep:url",
+    "flektor-contracts/tls-provider",
+]
 ingress-http = [
     "dep:async-trait",
     "dep:axum",
@@ -245,7 +251,9 @@ tokio = { workspace = true, optional = true, features = ["io-util", "net", "proc
 libc = { workspace = true, optional = true }
 [dev-dependencies]
 async-trait.workspace = true
+axum.workspace = true
 bytes.workspace = true
+reqwest.workspace = true
 chrono.workspace = true
 proptest.workspace = true
 rustls.workspace = true
@@ -261,9 +269,14 @@ flektor-hosting-testkit = { path = "testkit", default-features = false, features
 tokio-util.workspace = true
 tonic.workspace = true
 tempfile.workspace = true
-testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+testcontainers-modules = { version = "0.15.0", features = ["postgres", "hashicorp_vault"] }
 futures.workspace = true
 sqlx = { workspace = true, features = ["postgres", "chrono", "json", "tls-rustls-ring-webpki"] }
+
+[[test]]
+name = "vault_conformance"
+path = "tests/vault_conformance.rs"
+required-features = ["secret-vault"]
 
 [[test]]
 name = "s3_artifact_store"

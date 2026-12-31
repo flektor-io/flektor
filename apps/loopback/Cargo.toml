@@ -28,6 +28,7 @@ service = [
     "flektor-provider-cache/cache-redis",
     "dep:flektor-provider-http",
     "telemetry-otlp",
+    "flektor-sdk/vault",
 ]
 telemetry-otlp = ["dep:flektor-infrastructure-telemetry", "flektor-infrastructure-telemetry/telemetry-otlp", "flektor-sdk/metrics"]
 test-session = ["flektor-sdk/testing"]

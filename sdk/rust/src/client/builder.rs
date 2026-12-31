@@ -584,6 +584,8 @@ impl FlektorBuilder {
                     adapters = adapters.resource(Arc::new(refresh));
                 }
                 composition = composition.with_configured_durability(adapters)?;
+            } else if let Some(refresh) = refresh {
+                composition = composition.with_resource(Arc::new(refresh));
             }
         }
         composition.validate()?;

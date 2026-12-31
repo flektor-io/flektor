@@ -47,6 +47,7 @@ node-cache-compression = ["flektor-runtime/node-cache-compression"]
 yaml = ["dep:serde_norway", "flektor-contracts/yaml", "flektor-host?/yaml", "flektor-core/yaml"]
 metrics = ["dep:metrics", "flektor-core/metrics", "flektor-contracts/metrics", "flektor-runtime?/metrics"]
 campaign-metrics = ["flektor-contracts/campaign-metrics", "flektor-runtime?/campaign-metrics"]
+vault = ["runtime", "flektor-host/secret-vault"]
 postgres = ["runtime", "flektor-host/postgres", "flektor-host/postgres-promises"]
 memory-diagnostics = ["runtime", "flektor-host/memory-diagnostics"]
 [lib]
@@ -105,7 +106,7 @@ proptest.workspace = true
 reqwest.workspace = true
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 tempfile = "3"
-testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+testcontainers-modules = { version = "0.15.0", features = ["postgres", "hashicorp_vault"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "net"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
 tokio-stream = { workspace = true, features = ["net"] }
@@ -254,3 +255,9 @@ required-features = ["protocol"]
 name = "process_scope"
 path = "tests/process_scope.rs"
 required-features = ["runtime"]
+
+
+[[test]]
+name = "vault_secrets"
+path = "tests/vault_secrets.rs"
+required-features = ["vault", "postgres", "secret-env"]

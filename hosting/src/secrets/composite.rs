@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::fmt::{Debug, Formatter, Result as FmtResult};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use flektor_contracts::domain::error::CoreError;
@@ -55,10 +55,19 @@ impl SecretScheme {
 pub struct CompositeSecretResolver {
     environment: Option<Arc<dyn SecretHandleResolver>>,
     providers: BTreeMap<SecretScheme, Arc<dyn SecretProvider>>,
-    prepared: RwLock<BTreeMap<String, SecretString>>,
+    prepared: RwLock<BTreeMap<String, PreparedSecret>>,
+}
+
+/// The last value of one asynchronous reference. It has no value after it became unusable.
+struct PreparedSecret {
+    value: Option<SecretString>,
+    fetched_at: Instant,
 }
 
 impl CompositeSecretResolver {
+    /// How long a value survives while its source cannot be reached.
+    const MAX_STALENESS: Duration = Duration::from_secs(300);
+
     /// Creates a resolver without sources. Every reference fails until a source is added.
     pub fn new() -> Self {
         Self::default()
@@ -104,7 +113,10 @@ impl CompositeSecretResolver {
         Ok(())
     }
 
-    /// Resolves every prepared reference again. A failed reference keeps its previous value.
+    /// Resolves every prepared reference again.
+    ///
+    /// A source that cannot be reached leaves the previous value in place for at most five
+    /// minutes. A denied or missing secret drops the value at once.
     pub async fn refresh(&self) -> Result<(), SecretError> {
         let references: Vec<String> = self
             .prepared
@@ -117,7 +129,10 @@ impl CompositeSecretResolver {
         for reference in references {
             match self.fetch(&reference).await {
                 Ok(value) => self.store(reference, value),
-                Err(error) => outcome = Err(error),
+                Err(error) => {
+                    self.expire(&reference, &error);
+                    outcome = Err(error);
+                }
             }
         }
         outcome
@@ -146,7 +161,26 @@ impl CompositeSecretResolver {
         self.prepared
             .write()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(reference, value);
+            .insert(
+                reference,
+                PreparedSecret {
+                    value: Some(value),
+                    fetched_at: Instant::now(),
+                },
+            );
+    }
+
+    fn expire(&self, reference: &str, error: &SecretError) {
+        let mut prepared = self
+            .prepared
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(secret) = prepared.get_mut(reference)
+            && (matches!(error, SecretError::Denied | SecretError::NotFound(_))
+                || secret.fetched_at.elapsed() >= Self::MAX_STALENESS)
+        {
+            secret.value = None;
+        }
     }
 
     fn prepared_value(&self, reference: &str) -> Result<Vec<u8>, OperatorError> {
@@ -154,6 +188,7 @@ impl CompositeSecretResolver {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .get(reference)
+            .and_then(|secret| secret.value.as_ref())
             // The neutral resolver transfers ownership of secret bytes to the selected provider.
             .map(|value| value.expose().as_bytes().to_vec())
             .ok_or_else(Self::unauthorized)

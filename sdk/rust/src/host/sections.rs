@@ -18,7 +18,7 @@ pub use event_sources::HostEventSourceOptions;
 pub use http_ingress::HostHttpIngressOptions;
 pub use job_queue::HostJobQueueOptions;
 pub use object_storage::HostObjectStorageOptions;
-pub use secrets::HostSecretsOptions;
+pub use secrets::{HostSecretsOptions, HostVaultAuthentication};
 
 use flektor_contracts::domain::error::CoreError;
 use flektor_host::host::AdapterBundle;

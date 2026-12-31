@@ -3143,23 +3143,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "flektor-infrastructure-secrets-vault"
-version = "0.1.1"
-dependencies = [
- "async-trait",
- "axum",
- "flektor-contracts",
- "hex",
- "reqwest 0.13.5",
- "serde_json",
- "sha2 0.11.3",
- "testcontainers-modules",
- "thiserror",
- "tokio",
- "url",
-]
-
-[[package]]
 name = "flektor-infrastructure-telemetry"
 version = "0.1.1"
 dependencies = [

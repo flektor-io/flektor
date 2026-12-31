@@ -5,3 +5,5 @@ pub mod composite;
 pub mod env;
 #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
 pub mod file;
+#[cfg(all(feature = "secret-vault", not(target_arch = "wasm32")))]
+pub mod vault;

@@ -383,7 +383,7 @@ optional sections. Each one selects a shipped provider by its `backend`.
 | `httpIngress` | none | `adapter-http-ingress` |
 | `businessAudit` | `postgres` | `adapter-audit` |
 
-No section has a provider yet. A Host that receives one does not start: the native Host returns
+Only `secrets` has a provider. A Host that receives another section does not start: the native Host returns
 `CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before it
 starts the runtime. Every section except `secrets` requires `durability.backend = postgres`.
 
@@ -392,6 +392,36 @@ environment, `file:name` reads `FLEKTOR_SECRETS_DIR`, and `vault:` requires the 
 Storage, OTLP headers, and connector profiles receive that resolver. File secrets that the options
 name as a `secret_ref` are read before startup and refreshed every 30 seconds. A secret resolver
 that a Rust application provides replaces the Host resolver and cannot be combined with `secrets`.
+
+### Vault and OpenBao
+
+The `secrets` section needs the `vault` feature in a Rust Host. The `service` native profile and
+`flektor-server` include it.
+
+```ts
+const app = await Flektor.create({
+  scope,
+  secrets: {
+    backend: 'vault',
+    address: 'https://vault.internal:8200',
+    authentication: {
+      method: 'kubernetes',
+      role: 'flektor-payments',
+      jwt: secretRef('file:sa-token'),
+    },
+  },
+  durability: {
+    backend: 'postgres',
+    connection: secretRef('vault:payments/postgres#dsn'),
+  },
+});
+```
+
+`method` is `token` (`token`), `appRole` (`roleId`, `secretId`, `mount`), or `kubernetes` (`role`,
+`jwt`, `mount`). Credentials accept only `env:` and `file:` references. `mount` defaults to
+`secret`. The optional limits are `requestTimeoutMs` (at most 30000), `refreshBeforeExpiryMs` (at
+most 300000), and `maxRetries` (at most 3). References use `vault:path#field`, optionally with
+`?version=N`. See [Security](23-security.md) for rotation and for the paths that workflows can read.
 
 ## Managed TypeScript runtime profiles
 

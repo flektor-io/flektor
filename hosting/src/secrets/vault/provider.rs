@@ -6,8 +6,8 @@ use flektor_contracts::ports::{
     ResourceLifecycle, RotationWindow, SecretError, SecretProvider, SecretRef, SecretString,
 };
 
-use crate::options::{VaultConfigurationError, VaultOptions};
-use crate::vault_client::VaultClient;
+use super::options::{VaultConfigurationError, VaultOptions};
+use super::vault_client::VaultClient;
 
 pub struct VaultSecretProvider {
     pub(crate) client: Arc<VaultClient>,
