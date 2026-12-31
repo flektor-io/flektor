@@ -16,10 +16,10 @@
       "telemetry-otlp",
       "telemetry-stdout",
       "secret-env",
-      "secret-file"
+      "secret-file",
+      "redis"
     ],
     "notAnnounced": [
-      "redis",
       "kafka",
       "objects-s3",
       "vault",

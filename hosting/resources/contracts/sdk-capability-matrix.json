@@ -626,6 +626,10 @@
         "ring": "core"
       },
       {
+        "name": "redis",
+        "ring": "extended"
+      },
+      {
         "name": "remote-url",
         "ring": "core"
       },
