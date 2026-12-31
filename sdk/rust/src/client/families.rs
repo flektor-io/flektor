@@ -13,6 +13,7 @@ use super::{
     PromiseError, PromiseReceipt, PromiseRef, PromiseView, QueryOptions, ReplayExport, Schedules,
     Scope, TimelinePage, Worker, WorkflowRegistration, WorkflowRegistrationSource,
 };
+use flektor_contracts::domain::state::HumanTaskView;
 
 /// Workflow registration operations borrowed from a session.
 #[non_exhaustive]
@@ -110,6 +111,15 @@ impl<'a> Executions<'a> {
     /// Fetches the current snapshot of an execution.
     pub async fn get(&self, execution: ExecutionRef) -> Result<ExecutionSnapshot, FlektorError> {
         self._worker.get_execution(execution).await
+    }
+
+    /// Returns every human task of an execution, whatever its state, ordered by task ID. Complete,
+    /// reject, or cancel an awaiting task through a control action.
+    pub async fn human_tasks(
+        &self,
+        execution: ExecutionRef,
+    ) -> Result<Vec<HumanTaskView>, FlektorError> {
+        self._worker.list_human_tasks(execution).await
     }
 
     /// Returns the pending status of an execution.

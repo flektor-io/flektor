@@ -114,6 +114,7 @@ define_control_routes! {
     backfill_schedule => (control::BackfillScheduleRequest, control::ScheduleOccurrencesReceipt, decode_request::<control::BackfillScheduleRequest>, backfill_schedule);
     publish_event => (control::PublishEventRequest, control::PublishEventResponse, decode_request::<control::PublishEventRequest>, publish_event);
     send_signal => (control::SendSignalRequest, control::SignalReceipt, |value| decode_request_with_defaults::<control::SendSignalRequest>(value, &["execution"], &[("contentType", "application/json")]), send_signal);
+    list_human_tasks => (control::ListHumanTasksRequest, control::ListHumanTasksResponse, |value| decode_request_with_empty_message_fields::<control::ListHumanTasksRequest>(value, &["execution"]), list_human_tasks);
     get_promise => (control::GetPromiseRequest, control::GetPromiseResponse, |value| decode_request_with_empty_message_fields::<control::GetPromiseRequest>(value, &["execution"]), get_promise);
     query_execution => (control::QueryExecutionRequest, control::QueryResponse, |value| decode_request_with_defaults::<control::QueryExecutionRequest>(value, &["execution"], &[("contentType", "application/json")]), query_execution);
     submit_update => (control::SubmitUpdateRequest, control::UpdateReceipt, |value| decode_request_with_defaults::<control::SubmitUpdateRequest>(value, &["execution"], &[("contentType", "application/json")]), submit_update);

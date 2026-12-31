@@ -638,6 +638,13 @@
       ]
     },
     {
+      "name": "flektor.control.v1.ControlService.ListHumanTasks",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": false,
+      "keyFields": []
+    },
+    {
       "name": "flektor.control.v1.ControlService.GetPromise",
       "stability": "experimental",
       "idempotent": true,

@@ -1666,6 +1666,13 @@
       ]
     },
     {
+      "name": "flektor.control.v1.ControlService.ListHumanTasks",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": false,
+      "keyFields": []
+    },
+    {
       "name": "flektor.control.v1.ControlService.GetPromise",
       "stability": "experimental",
       "idempotent": true,
@@ -7358,6 +7365,10 @@
       "keyFields": [
         "idempotency_key"
       ]
+    },
+    "flektor.control.v1.ControlService.ListHumanTasks": {
+      "idempotent": true,
+      "receipt": false
     },
     "flektor.control.v1.ControlService.GetPromise": {
       "idempotent": true,
@@ -33615,6 +33626,13 @@
         "expires_at": 4,
         "value_json": 5,
         "error": 6
+      },
+      "flektor.control.v1.ListHumanTasksRequest": {
+        "scope": 1,
+        "execution": 2
+      },
+      "flektor.control.v1.ListHumanTasksResponse": {
+        "tasks_json": 1
       },
       "flektor.control.v1.Scope": {
         "organization": 1,

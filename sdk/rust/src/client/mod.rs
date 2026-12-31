@@ -186,6 +186,8 @@ mod session;
 mod types;
 #[cfg(feature = "protocol")]
 mod visibility_wire;
+
+pub use flektor_contracts::domain::state::HumanTaskView;
 #[cfg(feature = "protocol")]
 mod waits;
 #[cfg(feature = "protocol")]

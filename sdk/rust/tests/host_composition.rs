@@ -766,10 +766,21 @@ async fn a_postgres_host_with_the_human_tasks_module_resumes_a_workflow_at_the_t
     let result = host.run(registration.workflow_id, json!({})).await;
 
     // Assert
+    let result = result.expect("run past the task deadline");
     assert_eq!(
-        result.expect("run past the task deadline").output,
+        result.output,
         Some(json!({"state": "expired", "timedOut": true}))
     );
+    let tasks = host
+        .executions()
+        .human_tasks(ExecutionRef::new(result.execution_id, result.run_id))
+        .await
+        .expect("list the human tasks of the execution");
+    let listed: Vec<_> = tasks
+        .iter()
+        .map(|task| (task.task_id.as_str(), task.state.as_str()))
+        .collect();
+    assert_eq!(listed, [("approval", "expired")]);
 }
 
 /// Uses state, a retry, and a delay, so it needs every module of the minimal base.

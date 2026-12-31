@@ -1,6 +1,7 @@
 use super::EmbeddedControlHost;
 
 mod common;
+mod human_task;
 mod promise;
 mod query;
 mod signal;

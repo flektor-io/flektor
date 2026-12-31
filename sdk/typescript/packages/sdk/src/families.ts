@@ -2,6 +2,7 @@ import type {
   NegotiatedSession,
   Scope,
   StartNodeTestResponse,
+  HumanTaskView,
 } from '@flektor-io/client';
 import type { JsonObject, JsonValue } from '@flektor-io/types';
 import type {
@@ -111,6 +112,14 @@ export class Executions {
     options?: QueryOptions,
   ): Promise<UpdateResult<R>> {
     return this.runtime.updateResult<R>(execution, updateId, options);
+  }
+
+  /** Returns every human task of an execution, ordered by task ID. */
+  humanTasks(
+    execution: ExecutionReference,
+    scope?: Scope,
+  ): Promise<readonly HumanTaskView[]> {
+    return this.runtime.humanTasks(execution, scope);
   }
 
   pendingStatus(

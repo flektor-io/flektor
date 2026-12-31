@@ -282,6 +282,9 @@ define_gateway_routes! {
     SettlePromise => ("/flektor.control.v1.ControlService/SettlePromise", control::SettlePromiseRequest, control::SettlePromiseResponse, {
                 settle_promise(&state, authorization.as_deref(), value).await
             }),
+    ListHumanTasks => ("/flektor.control.v1.ControlService/ListHumanTasks", control::ListHumanTasksRequest, control::ListHumanTasksResponse, {
+        list_human_tasks(&state, authorization.as_deref(), value).await
+    }),
     GetPromise => ("/flektor.control.v1.ControlService/GetPromise", control::GetPromiseRequest, control::GetPromiseResponse, {
                 get_promise(&state, authorization.as_deref(), value).await
             }),

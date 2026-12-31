@@ -32,7 +32,7 @@ const HELP_GROUPS: &[(&str, &[&str])] = &[
     (
         "Inspect",
         &[
-            "list", "count", "get", "explain", "trace", "timeline", "journal",
+            "list", "count", "get", "explain", "trace", "timeline", "journal", "tasks",
         ],
     ),
     (
@@ -143,6 +143,11 @@ pub enum ExecutionCommand {
         /// Explain only this node
         #[arg(long)]
         node: Option<String>,
+    },
+    /// Show the human tasks of an execution
+    Tasks {
+        /// Execution identifier, or @latest
+        execution_id: String,
     },
     /// Turn the recording of node outputs on or off
     #[command(
@@ -865,6 +870,7 @@ impl ExecutionCommand {
             Self::Get { .. } => "execution get",
             Self::Trace { .. } => "execution trace",
             Self::Explain { .. } => "execution explain",
+            Self::Tasks { .. } => "execution tasks",
             Self::Capture(_) => "execution capture",
             Self::Timeline { .. } => "execution timeline",
             Self::Journal { .. } => "execution journal",
@@ -933,6 +939,11 @@ impl ExecutionCommand {
                         reverse,
                     )
                     .await?
+            }
+            Self::Tasks { execution_id } => {
+                let mut host = ExecutionHost::connect(session).await?;
+                let execution = host.select(session, &execution_id).await?;
+                host.client.list_human_tasks(host.scope, execution).await?
             }
             Self::List(args) => args.execute(session).await?,
             Self::Count {

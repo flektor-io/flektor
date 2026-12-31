@@ -78,6 +78,7 @@ import type {
   TriggerScheduleRequest,
   UpdateScheduleRequest,
   TimelineEntry,
+  HumanTaskView,
 } from '@flektor-io/client';
 import {
   normalizeExecutionStatus,
@@ -172,6 +173,7 @@ import type {
 import { ResultWaitRegistry } from './result-wait-registry.js';
 import type { CodeActivationWorkerManager } from './code-activation-worker.js';
 import { MessageOperations } from './messages.js';
+import { MessageCodec } from './message-codec.js';
 import type {
   MessageOptions,
   QueryOptions,
@@ -693,6 +695,10 @@ export interface Worker {
     updateId: string,
     options?: QueryOptions,
   ): Promise<UpdateResult<R>>;
+  humanTasks(
+    execution: ExecutionReference,
+    scope?: Scope,
+  ): Promise<readonly HumanTaskView[]>;
   pendingStatus(
     execution: ExecutionReference,
     scope?: Scope,
@@ -2230,6 +2236,20 @@ class RemoteRuntime implements Worker {
   ): Promise<UpdateResult<R>> {
     this.ensureOpen();
     return this.messages.updateResult<R>(execution, updateId, options);
+  }
+
+  async humanTasks(
+    execution: ExecutionReference,
+    scope: Scope = this.scope,
+  ): Promise<readonly HumanTaskView[]> {
+    this.ensureOpen();
+    const response = await this.client.listHumanTasks(
+      { scope, execution },
+      this.timeoutMs === undefined ? undefined : { timeoutMs: this.timeoutMs },
+    );
+    return MessageCodec.decode(
+      response.tasksJson ?? '',
+    ) as unknown as HumanTaskView[];
   }
 
   async pendingStatus(

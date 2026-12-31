@@ -36,6 +36,8 @@ import {
   type ExplainReadinessResponse,
   type GetUpdateResultRequest,
   type GetPromiseRequest,
+  type ListHumanTasksRequest,
+  type ListHumanTasksResponse,
   type GetPromiseResponse,
   type QueryExecutionRequest,
   type QueryExecutionResponse,
@@ -630,6 +632,12 @@ export class FlektorControlClient extends ServiceClient {
     options?: CallOptions,
   ): Promise<GetPromiseResponse> {
     return this.unary('GetPromise', request, options);
+  }
+  listHumanTasks(
+    request: ListHumanTasksRequest,
+    options?: CallOptions,
+  ): Promise<ListHumanTasksResponse> {
+    return this.unary('ListHumanTasks', request, options);
   }
   exportReplay(
     request: ExportReplayRequest,

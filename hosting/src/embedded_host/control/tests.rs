@@ -510,6 +510,7 @@ mod control_authentication_inventory_tests {
         "send_signal",
         "settle_promise",
         "get_promise",
+        "list_human_tasks",
         "create_schedule",
         "get_schedule",
         "get_schedule_receipt",
@@ -1222,6 +1223,22 @@ mod control_authentication_inventory_tests {
                     }),
                     name: "inventory-promise".into(),
                     ..pb::GetPromiseRequest::default()
+                }
+            )
+        );
+        assert_authentication_rejection!(
+            host,
+            tested,
+            "list_human_tasks",
+            context,
+            host.list_human_tasks(
+                context,
+                pb::ListHumanTasksRequest {
+                    scope: proto_scope(),
+                    execution: Some(pb::ExecutionRef {
+                        execution_id: "inventory-execution".into(),
+                        run_id: "run-0".into(),
+                    }),
                 }
             )
         );
