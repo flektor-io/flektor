@@ -54,7 +54,7 @@ pub(crate) use sqlx_facade::{
 };
 #[cfg(feature = "archive-s3")]
 pub mod objects_s3;
-#[cfg(feature = "host")]
+#[cfg(any(feature = "host", feature = "secret-env", feature = "secret-file"))]
 pub mod secrets;
 #[cfg(feature = "postgres")]
 pub mod storage_postgres_implementation;

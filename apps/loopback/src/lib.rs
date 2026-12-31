@@ -1014,6 +1014,7 @@ fn bridge_capabilities() -> Vec<&'static str> {
             "decimal",
             "telemetry-otlp",
             "adapter-audit",
+            "adapter-vault",
         ]);
     }
     if cfg!(feature = "kafka") {

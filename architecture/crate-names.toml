@@ -180,9 +180,6 @@ name = "flektor-infrastructure-control-redis"
 path = "infrastructure/identity/oidc"
 name = "flektor-infrastructure-identity-oidc"
 
-[packages."infrastructure/secrets/vault/Cargo.toml"]
-path = "infrastructure/secrets/vault"
-name = "flektor-infrastructure-secrets-vault"
 
 [packages."infrastructure/telemetry/Cargo.toml"]
 path = "infrastructure/telemetry"

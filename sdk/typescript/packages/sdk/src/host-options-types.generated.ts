@@ -31,9 +31,27 @@ export type HostSchemaSchemaHostDurabilityModulesItem = "core" | "state" | "time
 
 export interface HostSecretsOptions {
   readonly backend: HostSchemaSchemaHostSecretsBackend;
+  readonly address: string;
+  readonly mount?: string;
+  readonly authentication: HostSchemaHostVaultAuthentication;
+  readonly requestTimeoutMs?: number;
+  readonly refreshBeforeExpiryMs?: number;
+  readonly maxRetries?: number;
 }
 
 export type HostSchemaSchemaHostSecretsBackend = "vault";
+
+export interface HostSchemaHostVaultAuthentication {
+  readonly method: HostSchemaSchemaHostVaultAuthenticationMethod;
+  readonly token?: HostSchemaSecretRef;
+  readonly roleId?: HostSchemaSecretRef;
+  readonly secretId?: HostSchemaSecretRef;
+  readonly role?: string;
+  readonly jwt?: HostSchemaSecretRef;
+  readonly mount?: string;
+}
+
+export type HostSchemaSchemaHostVaultAuthenticationMethod = "token" | "appRole" | "kubernetes";
 
 export interface HostCoordinationOptions {
   readonly backend: HostSchemaSchemaHostCoordinationBackend;
@@ -534,6 +552,12 @@ export type HostSchemaSchemaCapacityProfileEnforcement = "warn" | "fail";
 
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MINIMUM = 1 as const;
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MAXIMUM = 4294967295 as const;
+export const HOST_OPTIONS_SECRETS_REQUESTTIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_SECRETS_REQUESTTIMEOUTMS_MAXIMUM = 30000 as const;
+export const HOST_OPTIONS_SECRETS_REFRESHBEFOREEXPIRYMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_SECRETS_REFRESHBEFOREEXPIRYMS_MAXIMUM = 300000 as const;
+export const HOST_OPTIONS_SECRETS_MAXRETRIES_MINIMUM = 0 as const;
+export const HOST_OPTIONS_SECRETS_MAXRETRIES_MAXIMUM = 3 as const;
 export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_PARTITIONS_MINIMUM = 1 as const;
 export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_PARTITIONS_MAXIMUM = 1024 as const;
 export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_REPLICATIONFACTOR_MINIMUM = 1 as const;
@@ -860,6 +884,9 @@ export type HostOptionsRangeConstraint = {
 
 export const HOST_OPTIONS_RANGE_CONSTRAINTS: readonly HostOptionsRangeConstraint[] = [
   { path: "hostProfile.version", minimum: 1, maximum: 4294967295, integer: true },
+  { path: "secrets.requestTimeoutMs", minimum: 1, maximum: 30000, integer: true },
+  { path: "secrets.refreshBeforeExpiryMs", minimum: 1, maximum: 300000, integer: true },
+  { path: "secrets.maxRetries", minimum: 0, maximum: 3, integer: true },
   { path: "jobQueue.topology.partitions", minimum: 1, maximum: 1024, integer: true },
   { path: "jobQueue.topology.replicationFactor", minimum: 1, maximum: 10, integer: true },
   { path: "jobQueue.topology.retentionMs", minimum: 1, maximum: 31536000000, integer: true },

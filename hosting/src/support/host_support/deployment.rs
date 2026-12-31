@@ -376,12 +376,13 @@ mod tests {
                 "telemetry-stdout",
                 "secret-env",
                 "secret-file",
-                "audit"
+                "audit",
+                "vault"
             ])
         );
         assert_eq!(
             not_announced,
-            &serde_json::json!(["redis", "kafka", "objects-s3", "vault"])
+            &serde_json::json!(["redis", "kafka", "objects-s3"])
         );
     }
 

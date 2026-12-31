@@ -29,6 +29,7 @@ service = [
     "flektor-provider-cache/cache-redis",
     "dep:flektor-provider-http",
     "telemetry-otlp",
+    "flektor-sdk/vault",
 ]
 # Links librdkafka, OpenSSL, and SASL, so the published artifacts leave it out.
 kafka = ["runtime", "flektor-sdk/kafka"]

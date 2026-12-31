@@ -17,13 +17,13 @@
       "telemetry-stdout",
       "secret-env",
       "secret-file",
-      "audit"
+      "audit",
+      "vault"
     ],
     "notAnnounced": [
       "redis",
       "kafka",
-      "objects-s3",
-      "vault"
+      "objects-s3"
     ]
   },
   "hostProfiles": [

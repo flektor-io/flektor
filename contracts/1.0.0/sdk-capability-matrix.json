@@ -670,6 +670,10 @@
         "ring": "core"
       },
       {
+        "name": "vault",
+        "ring": "extended"
+      },
+      {
         "name": "yaml",
         "ring": "core"
       },

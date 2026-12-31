@@ -10,7 +10,7 @@ use crate::host::HostProfileSelection;
 use crate::host::ObservabilityBundle;
 use crate::host::host_profile::{HostProfile, ProfileAdapters, ProfileError, ProfileProvider};
 use crate::plugins::api::{CapabilityProvider, ConnectorError, ConnectorPackage, OperatorError};
-use flektor_contracts::ports::EgressAuthorizer;
+use flektor_contracts::ports::{EgressAuthorizer, ResourceLifecycle};
 #[cfg(feature = "metrics")]
 use flektor_contracts::telemetry::{DropReason, SinkKind, TelemetryDrops};
 use flektor_core::engine_api::WorkflowExtension;
@@ -306,6 +306,13 @@ impl HostComposition {
             return Err(ProfileError::HostProfileCompositionMismatch { selected, composed }.into());
         }
         Ok(composed)
+    }
+
+    /// Adds a resource that the Host manages for its own options.
+    pub(crate) fn with_resource(mut self, resource: Arc<dyn ResourceLifecycle>) -> Self {
+        let extensions = self.extensions.take().unwrap_or_default();
+        self.extensions = Some(extensions.resource(resource));
+        self
     }
 
     /// Adds ports, observability, packages, and resources to a stateless Host.

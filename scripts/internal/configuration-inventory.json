@@ -10389,15 +10389,15 @@
       "owner": "hosting/src/remote_definition.rs"
     },
     {
-      "id": "hosting/src/secrets/composite.rs::constant:PERIOD:0",
+      "id": "hosting/src/secrets/composite.rs::constant:MAX_STALENESS:0",
       "path": "hosting/src/secrets/composite.rs",
-      "name": "PERIOD",
-      "value": "Duration::from_secs(30)",
-      "class": "C",
-      "perfType": "T3",
+      "name": "MAX_STALENESS",
+      "value": "Duration::from_secs(300)",
+      "class": "S",
+      "perfType": "T2",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: fixes how often the Host refreshes prepared file and vault secret references.",
+      "reason": "Current behavior: bounds how long a secret survives while its source cannot be reached.",
       "status": "reviewed",
       "owner": "hosting/src/secrets/composite.rs"
     },
@@ -10405,12 +10405,25 @@
       "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:0",
       "path": "hosting/src/secrets/composite.rs",
       "name": "Duration::from_secs",
-      "value": "30",
-      "class": "C",
-      "perfType": "T3",
+      "value": "300",
+      "class": "S",
+      "perfType": "T2",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: fixes the secret refresh period unit at seconds.",
+      "reason": "Current behavior: bounds how long a secret survives while its source cannot be reached.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
+    },
+    {
+      "id": "hosting/src/secrets/composite.rs::constant:PERIOD:0",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "PERIOD",
+      "value": "Duration::from_secs(30)",
+      "class": "S",
+      "perfType": "T2",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: sets how often prepared secrets are read again.",
       "status": "reviewed",
       "owner": "hosting/src/secrets/composite.rs"
     },
@@ -10418,12 +10431,25 @@
       "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:1",
       "path": "hosting/src/secrets/composite.rs",
       "name": "Duration::from_secs",
-      "value": "1",
-      "class": "C",
-      "perfType": "T3",
+      "value": "30",
+      "class": "S",
+      "perfType": "T2",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: keeps a caller-provided secret refresh period at one second or more.",
+      "reason": "Current behavior: sets how often prepared secrets are read again.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
+    },
+    {
+      "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:2",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "Duration::from_secs",
+      "value": "1",
+      "class": "S",
+      "perfType": "T2",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: floors the refresh period so the task cannot spin.",
       "status": "reviewed",
       "owner": "hosting/src/secrets/composite.rs"
     },
@@ -12274,8 +12300,8 @@
       "owner": "hosting/src/secrets/file/mod.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_MAX_RESPONSE_BYTES:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_MAX_RESPONSE_BYTES:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_MAX_RESPONSE_BYTES",
       "value": "1_048_576",
       "class": "S",
@@ -12284,11 +12310,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_MAX_RESPONSE_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_MAX_RETRIES:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_MAX_RETRIES:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_MAX_RETRIES",
       "value": "2",
       "class": "S",
@@ -12297,11 +12323,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_MAX_RETRIES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_MAX_SECRET_BYTES:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_MAX_SECRET_BYTES:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_MAX_SECRET_BYTES",
       "value": "262_144",
       "class": "S",
@@ -12310,11 +12336,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_MAX_SECRET_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_REFRESH_BEFORE_EXPIRY:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_REFRESH_BEFORE_EXPIRY:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_REFRESH_BEFORE_EXPIRY",
       "value": "Duration::from_secs(30)",
       "class": "S",
@@ -12323,11 +12349,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_REFRESH_BEFORE_EXPIRY.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::constant:DEFAULT_REQUEST_TIMEOUT:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::constant:DEFAULT_REQUEST_TIMEOUT:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "DEFAULT_REQUEST_TIMEOUT",
       "value": "Duration::from_secs(5)",
       "class": "S",
@@ -12336,11 +12362,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound DEFAULT_REQUEST_TIMEOUT.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::inline:Duration::from_secs:0",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "Duration::from_secs",
       "value": "5",
       "class": "S",
@@ -12349,11 +12375,11 @@
       "key": null,
       "reason": "Current behavior: sets the default Vault request deadline to five seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::inline:Duration::from_secs:1",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "Duration::from_secs",
       "value": "30",
       "class": "S",
@@ -12362,11 +12388,11 @@
       "key": null,
       "reason": "Current behavior: sets the default Vault lease renewal margin to thirty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::inline:Duration::from_secs:2",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::inline:Duration::from_secs:2",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "Duration::from_secs",
       "value": "30",
       "class": "S",
@@ -12375,11 +12401,11 @@
       "key": null,
       "reason": "Current behavior: caps the Vault request timeout at thirty seconds.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/options.rs::inline:Duration::from_secs:3",
-      "path": "infrastructure/secrets/vault/src/options.rs",
+      "id": "hosting/src/secrets/vault/options.rs::inline:Duration::from_secs:3",
+      "path": "hosting/src/secrets/vault/options.rs",
       "name": "Duration::from_secs",
       "value": "300",
       "class": "S",
@@ -12388,11 +12414,11 @@
       "key": null,
       "reason": "Current behavior: caps the Vault lease renewal margin at five minutes.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/options.rs"
+      "owner": "hosting/src/secrets/vault/options.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/vault_client.rs::constant:MAX_AUTH_CREDENTIAL_BYTES:0",
-      "path": "infrastructure/secrets/vault/src/vault_client.rs",
+      "id": "hosting/src/secrets/vault/vault_client.rs::constant:MAX_AUTH_CREDENTIAL_BYTES:0",
+      "path": "hosting/src/secrets/vault/vault_client.rs",
       "name": "MAX_AUTH_CREDENTIAL_BYTES",
       "value": "16_384",
       "class": "S",
@@ -12401,11 +12427,11 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound MAX_AUTH_CREDENTIAL_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/vault_client.rs"
+      "owner": "hosting/src/secrets/vault/vault_client.rs"
     },
     {
-      "id": "infrastructure/secrets/vault/src/vault_client.rs::constant:MAX_AUTH_REQUEST_BYTES:0",
-      "path": "infrastructure/secrets/vault/src/vault_client.rs",
+      "id": "hosting/src/secrets/vault/vault_client.rs::constant:MAX_AUTH_REQUEST_BYTES:0",
+      "path": "hosting/src/secrets/vault/vault_client.rs",
       "name": "MAX_AUTH_REQUEST_BYTES",
       "value": "32_768",
       "class": "S",
@@ -12414,7 +12440,7 @@
       "key": null,
       "reason": "Current behavior: classifies the security and resource bound MAX_AUTH_REQUEST_BYTES.",
       "status": "reviewed",
-      "owner": "infrastructure/secrets/vault/src/vault_client.rs"
+      "owner": "hosting/src/secrets/vault/vault_client.rs"
     },
     {
       "id": "hosting/src/storage_postgres_implementation/activation.rs::constant:MAX_ACTIVATION_RECONCILE:0",

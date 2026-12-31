@@ -53,7 +53,15 @@ impl NormalizedHostConfig {
                 .as_ref()
                 .map(HostJobQueueOptions::topic),
         };
-        let adapters = self.sections.compose(durability.adapters, &context).await?;
+        let adapters = match &self.sections.secrets {
+            Some(section) => {
+                let directory = secrets_directory_from_environment();
+                let bootstrap = Arc::new(SecretSources::local_resolver(directory.as_deref()));
+                section.compose(durability.adapters, bootstrap)?
+            }
+            None => durability.adapters,
+        };
+        let adapters = self.sections.compose(adapters, &context).await?;
         self.grant_audit_readers(&adapters);
         Ok(Some(adapters))
     }
@@ -92,23 +100,12 @@ impl NormalizedHostConfig {
         secrets_directory: Option<&OsStr>,
     ) -> Result<Arc<CompositeSecretResolver>, CoreError> {
         let sources = SecretSources::of(self);
-        let mut resolver = CompositeSecretResolver::new();
-        #[cfg(feature = "secret-env")]
-        {
-            resolver = resolver.with_environment(Arc::new(EnvSecretHandles::default()));
-        }
-        #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
-        if let Some(directory) = secrets_directory {
-            resolver = resolver.with_provider(
-                SecretScheme::File,
-                Arc::new(FileSecretProvider::new(directory)),
-            );
-        }
-        #[cfg(not(all(feature = "secret-file", not(target_arch = "wasm32"))))]
-        let _ = secrets_directory;
+        let mut resolver = SecretSources::local_resolver(secrets_directory);
         if let Some(secrets) = &self.sections.secrets {
             // The bootstrap credentials of the provider are environment and file references.
-            resolver = resolver.with_provider(SecretScheme::Vault, secrets.provider()?);
+            let bootstrap = Arc::new(SecretSources::local_resolver(secrets_directory));
+            resolver =
+                resolver.with_provider(SecretScheme::Vault, secrets.connect(bootstrap).await?);
         }
         sources.require_served_by(&resolver)?;
         resolver
@@ -128,6 +125,24 @@ struct SecretSources {
 }
 
 impl SecretSources {
+    /// Creates the resolver of the sources that need no other service: `env:` and `file:`.
+    fn local_resolver(secrets_directory: Option<&OsStr>) -> CompositeSecretResolver {
+        let resolver = CompositeSecretResolver::new();
+        #[cfg(feature = "secret-env")]
+        let resolver = resolver.with_environment(Arc::new(EnvSecretHandles::default()));
+        #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
+        let resolver = match secrets_directory {
+            Some(directory) => resolver.with_provider(
+                SecretScheme::File,
+                Arc::new(FileSecretProvider::new(directory)),
+            ),
+            None => resolver,
+        };
+        #[cfg(not(all(feature = "secret-file", not(target_arch = "wasm32"))))]
+        let _ = secrets_directory;
+        resolver
+    }
+
     fn of(config: &NormalizedHostConfig) -> Self {
         let mut storage = Vec::new();
         if let HostDurabilityOptions::Postgres {

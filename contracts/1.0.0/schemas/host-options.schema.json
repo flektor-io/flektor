@@ -2328,13 +2328,83 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "backend"
+        "backend",
+        "address",
+        "authentication"
       ],
       "properties": {
         "backend": {
           "enum": [
             "vault"
           ]
+        },
+        "address": {
+          "description": "Origin of the server. Plain HTTP is accepted only for loopback.",
+          "type": "string",
+          "minLength": 1
+        },
+        "mount": {
+          "description": "KV version 2 mount. The default is secret.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authentication": {
+          "$ref": "#/$defs/hostVaultAuthentication"
+        },
+        "requestTimeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30000
+        },
+        "refreshBeforeExpiryMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300000
+        },
+        "maxRetries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      }
+    },
+    "hostVaultAuthentication": {
+      "description": "How a Host signs in. Credentials are env: or file: secret references. token needs token; appRole needs roleId and secretId; kubernetes needs role and jwt.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "token",
+            "appRole",
+            "kubernetes"
+          ]
+        },
+        "token": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "roleId": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "secretId": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "jwt": {
+          "$ref": "#/$defs/secretRef"
+        },
+        "mount": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
         }
       }
     },

@@ -186,6 +186,7 @@ export function createPackage(
                         'decimal',
                         'telemetry-otlp',
                         'adapter-audit',
+                        'adapter-vault',
                       ]
                     : [
                         'graph',

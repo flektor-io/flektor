@@ -101,7 +101,7 @@ pub use sections::{
     HostAdapterSections, HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
     HostCoordinationOptions, HostEventSourceOptions, HostEventSourceScope, HostHttpIngressOptions,
     HostJobQueueOptions, HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity,
-    HostKafkaTopology, HostObjectStorageOptions, HostSecretsOptions,
+    HostKafkaTopology, HostObjectStorageOptions, HostSecretsOptions, HostVaultAuthentication,
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]

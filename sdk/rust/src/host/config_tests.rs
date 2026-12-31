@@ -1543,7 +1543,14 @@ fn adapter_sections_are_kept_and_need_durable_storage() {
         "coordination": { "backend": "redis" }
     });
     let stateless = json!({ "coordination": { "backend": "redis" } });
-    let secrets_only = json!({ "secrets": { "backend": "vault" } });
+    let secrets_only = json!({ "secrets": {
+        "backend": "vault",
+        "address": "https://vault.internal:8200",
+        "authentication": {
+            "method": "token",
+            "token": { "type": "secret_ref", "ref": "env:VAULT_TOKEN" }
+        }
+    } });
 
     // Act
     let normalize = |value: &Value| {

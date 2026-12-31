@@ -385,8 +385,8 @@ optional sections. Each one selects a shipped provider by its `backend`.
 | `visibility` | none, part of PostgreSQL durability | none |
 
 `jobQueue` and `eventSources` have a provider in builds with the `kafka` feature. `visibility` is served
-by every Host with PostgreSQL storage that lists the `visibility` module. The other sections have none
-yet. A Host that cannot serve a section does not start: the native Host returns
+by every Host with PostgreSQL storage that lists the `visibility` module. `secrets` has a provider in
+builds with the `vault` feature. A Host that cannot serve a section does not start: the native Host returns
 `CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before it
 starts the runtime. Every section except `secrets` requires `durability.backend = postgres`.
 
@@ -441,6 +441,36 @@ eventSources: [{
 - To change the queue backend of a database with pending jobs: drain, stop every Host, change the
   setting, and start. All Hosts of one database use the same backend and topic. Roll back the same
   way. No test yet proves that a switch without draining keeps the pending jobs.
+
+### Vault and OpenBao
+
+The `secrets` section needs the `vault` feature in a Rust Host. The `service` native profile and
+`flektor-server` include it.
+
+```ts
+const app = await Flektor.create({
+  scope,
+  secrets: {
+    backend: 'vault',
+    address: 'https://vault.internal:8200',
+    authentication: {
+      method: 'kubernetes',
+      role: 'flektor-payments',
+      jwt: secretRef('file:sa-token'),
+    },
+  },
+  durability: {
+    backend: 'postgres',
+    connection: secretRef('vault:payments/postgres#dsn'),
+  },
+});
+```
+
+`method` is `token` (`token`), `appRole` (`roleId`, `secretId`, `mount`), or `kubernetes` (`role`,
+`jwt`, `mount`). Credentials accept only `env:` and `file:` references. `mount` defaults to
+`secret`. The optional limits are `requestTimeoutMs` (at most 30000), `refreshBeforeExpiryMs` (at
+most 300000), and `maxRetries` (at most 3). References use `vault:path#field`, optionally with
+`?version=N`. See [Security](23-security.md) for rotation and for the paths that workflows can read.
 
 ## Managed TypeScript runtime profiles
 

@@ -9,7 +9,7 @@ use reqwest::{Client, Method, StatusCode};
 use serde_json::{Value, json};
 use tokio::sync::{Mutex, RwLock};
 
-use crate::options::{VaultAuthentication, VaultConfigurationError, VaultOptions};
+use super::options::{VaultAuthentication, VaultConfigurationError, VaultOptions};
 
 const MAX_AUTH_CREDENTIAL_BYTES: usize = 16_384;
 const MAX_AUTH_REQUEST_BYTES: usize = 32_768;

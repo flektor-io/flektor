@@ -5432,6 +5432,14 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostProfile
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostProfile
 #[non_exhaustive] pub enum flektor_sdk::host::HostSecretsOptions
 #[non_exhaustive] pub flektor_sdk::host::HostSecretsOptions::Vault
+pub flektor_sdk::host::HostSecretsOptions::Vault::address: alloc::string::String
+pub flektor_sdk::host::HostSecretsOptions::Vault::authentication: flektor_sdk::host::HostVaultAuthentication
+pub flektor_sdk::host::HostSecretsOptions::Vault::max_retries: core::option::Option<u8>
+pub flektor_sdk::host::HostSecretsOptions::Vault::mount: alloc::string::String
+pub flektor_sdk::host::HostSecretsOptions::Vault::refresh_before_expiry_ms: core::option::Option<u64>
+pub flektor_sdk::host::HostSecretsOptions::Vault::request_timeout_ms: core::option::Option<u64>
+impl flektor_sdk::host::HostSecretsOptions
+pub fn flektor_sdk::host::HostSecretsOptions::vault(impl core::convert::Into<alloc::string::String>, flektor_sdk::host::HostVaultAuthentication) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostSecretsOptions
 pub fn flektor_sdk::host::HostSecretsOptions::clone(&self) -> flektor_sdk::host::HostSecretsOptions
 impl core::cmp::Eq for flektor_sdk::host::HostSecretsOptions
@@ -5572,6 +5580,36 @@ impl core::marker::Unpin for flektor_sdk::host::HostStorageModule
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostStorageModule
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostStorageModule
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostStorageModule
+#[non_exhaustive] pub enum flektor_sdk::host::HostVaultAuthentication
+pub flektor_sdk::host::HostVaultAuthentication::AppRole
+pub flektor_sdk::host::HostVaultAuthentication::AppRole::mount: alloc::string::String
+pub flektor_sdk::host::HostVaultAuthentication::AppRole::role_id: flektor_contracts::ports::secrets::SecretRef
+pub flektor_sdk::host::HostVaultAuthentication::AppRole::secret_id: flektor_contracts::ports::secrets::SecretRef
+pub flektor_sdk::host::HostVaultAuthentication::Kubernetes
+pub flektor_sdk::host::HostVaultAuthentication::Kubernetes::jwt: flektor_contracts::ports::secrets::SecretRef
+pub flektor_sdk::host::HostVaultAuthentication::Kubernetes::mount: alloc::string::String
+pub flektor_sdk::host::HostVaultAuthentication::Kubernetes::role: alloc::string::String
+pub flektor_sdk::host::HostVaultAuthentication::Token
+pub flektor_sdk::host::HostVaultAuthentication::Token::token: flektor_contracts::ports::secrets::SecretRef
+impl core::clone::Clone for flektor_sdk::host::HostVaultAuthentication
+pub fn flektor_sdk::host::HostVaultAuthentication::clone(&self) -> flektor_sdk::host::HostVaultAuthentication
+impl core::cmp::Eq for flektor_sdk::host::HostVaultAuthentication
+impl core::cmp::PartialEq for flektor_sdk::host::HostVaultAuthentication
+pub fn flektor_sdk::host::HostVaultAuthentication::eq(&self, &flektor_sdk::host::HostVaultAuthentication) -> bool
+impl core::fmt::Debug for flektor_sdk::host::HostVaultAuthentication
+pub fn flektor_sdk::host::HostVaultAuthentication::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostVaultAuthentication
+impl serde_core::ser::Serialize for flektor_sdk::host::HostVaultAuthentication
+pub fn flektor_sdk::host::HostVaultAuthentication::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostVaultAuthentication
+pub fn flektor_sdk::host::HostVaultAuthentication::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostVaultAuthentication
+impl core::marker::Send for flektor_sdk::host::HostVaultAuthentication
+impl core::marker::Sync for flektor_sdk::host::HostVaultAuthentication
+impl core::marker::Unpin for flektor_sdk::host::HostVaultAuthentication
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostVaultAuthentication
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostVaultAuthentication
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostVaultAuthentication
 #[non_exhaustive] pub enum flektor_sdk::host::OtlpExportProfile
 pub flektor_sdk::host::OtlpExportProfile::Full
 pub flektor_sdk::host::OtlpExportProfile::Lifecycle

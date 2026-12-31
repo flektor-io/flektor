@@ -24,7 +24,7 @@ pub use kafka::{
     HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology,
 };
 pub use object_storage::HostObjectStorageOptions;
-pub use secrets::HostSecretsOptions;
+pub use secrets::{HostSecretsOptions, HostVaultAuthentication};
 
 use std::collections::BTreeSet;
 
