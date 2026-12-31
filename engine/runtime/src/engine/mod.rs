@@ -18,6 +18,7 @@ mod flow_control;
 mod lanes;
 mod lifecycle;
 mod membership;
+mod node_records;
 mod options;
 mod redaction;
 mod sharded_map;

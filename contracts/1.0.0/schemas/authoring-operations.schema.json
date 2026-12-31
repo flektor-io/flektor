@@ -3113,7 +3113,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.mapping"
+              "const": "core.log"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation034/schema"
@@ -3131,7 +3131,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.match"
+              "const": "core.mapping"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation035/schema"
@@ -3149,7 +3149,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.patch"
+              "const": "core.match"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation036/schema"
@@ -3167,7 +3167,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.promise"
+              "const": "core.patch"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation037/schema"
@@ -3185,7 +3185,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.publish_event"
+              "const": "core.promise"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation038/schema"
@@ -3203,7 +3203,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.set"
+              "const": "core.publish_event"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation039/schema"
@@ -3221,7 +3221,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.signal"
+              "const": "core.set"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation040/schema"
@@ -3239,7 +3239,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.state"
+              "const": "core.signal"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation041/schema"
@@ -3257,7 +3257,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.try"
+              "const": "core.state"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation042/schema"
@@ -3275,7 +3275,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.wait_callback"
+              "const": "core.try"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation043/schema"
@@ -3293,7 +3293,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.wait_event"
+              "const": "core.wait_callback"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation044/schema"
@@ -3311,7 +3311,7 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.while"
+              "const": "core.wait_event"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation045/schema"
@@ -3329,10 +3329,28 @@
           ],
           "properties": {
             "operation": {
-              "const": "core.workflow_call"
+              "const": "core.while"
             },
             "input": {
               "$ref": "#/$defs/authoringOperationInputs/operation046/schema"
+            }
+          },
+          "required": [
+            "operation"
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/authoringNodeBase"
+            }
+          ],
+          "properties": {
+            "operation": {
+              "const": "core.workflow_call"
+            },
+            "input": {
+              "$ref": "#/$defs/authoringOperationInputs/operation047/schema"
             }
           },
           "required": [
@@ -3363,6 +3381,7 @@
             "for_each",
             "human_task",
             "lock",
+            "log",
             "mapping",
             "match",
             "patch",
@@ -7693,11 +7712,33 @@
       "operation034": {
         "$defs": {},
         "schema": {
-          "additionalProperties": true,
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "type": "object"
+            },
+            "level": {
+              "type": "string"
+            },
+            "message": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
           "type": "object"
         }
       },
       "operation035": {
+        "$defs": {},
+        "schema": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "operation036": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -7752,7 +7793,7 @@
           "type": "object"
         }
       },
-      "operation036": {
+      "operation037": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -7774,7 +7815,7 @@
           "type": "object"
         }
       },
-      "operation037": {
+      "operation038": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -7821,7 +7862,7 @@
           "type": "object"
         }
       },
-      "operation038": {
+      "operation039": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -7857,7 +7898,7 @@
           "type": "object"
         }
       },
-      "operation039": {
+      "operation040": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -7876,7 +7917,7 @@
           "type": "object"
         }
       },
-      "operation040": {
+      "operation041": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -7905,7 +7946,7 @@
           "type": "object"
         }
       },
-      "operation041": {
+      "operation042": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -7971,7 +8012,7 @@
           "type": "object"
         }
       },
-      "operation042": {
+      "operation043": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -8009,7 +8050,7 @@
           "type": "object"
         }
       },
-      "operation043": {
+      "operation044": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -8026,7 +8067,7 @@
           "type": "object"
         }
       },
-      "operation044": {
+      "operation045": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -8060,7 +8101,7 @@
           "type": "object"
         }
       },
-      "operation045": {
+      "operation046": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -8097,7 +8138,7 @@
           "type": "object"
         }
       },
-      "operation046": {
+      "operation047": {
         "$defs": {},
         "schema": {
           "additionalProperties": false,
@@ -8194,6 +8235,6 @@
       }
     }
   },
-  "x-flektor-catalog-digest": "sha256:c99b4f595e2194e6c3874ecc18745ddfd2fa8e9056a13fcc2ef8077c9a2efe77",
+  "x-flektor-catalog-digest": "sha256:f9006d70a2e656a985e26e728cdae95b847e3d81ede5f85e1580b61cd126fc3e",
   "x-flektor-missing-input-schema-count": 0
 }

@@ -83,7 +83,7 @@ mod tests {
 
         // Assert
         assert!(package.validate().is_ok());
-        assert_eq!(package.operators().len(), 22);
+        assert_eq!(package.operators().len(), 23);
         assert!(package.catalog_fingerprint().starts_with("sha256:"));
         assert_eq!(
             package.catalog_fingerprint(),

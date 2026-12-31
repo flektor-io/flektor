@@ -19,7 +19,7 @@ use crate::domain::extension::{
     AppendOnlyHistory, WorkflowExtensionJournal, WorkflowExtensionJournalPatch,
 };
 use crate::domain::node::{
-    ExtensionStatePatch, ExtensionStatePatches, FlowControl, NodeDefinition, Output,
+    ExtensionStatePatch, ExtensionStatePatches, FlowControl, NodeDefinition, Operation, Output,
     PromiseCombinator, PromiseRef, RunOutcome, SingletonMode, SuspendRequest, WakeReason,
 };
 use crate::domain::runtime::{Idempotency, IdempotencyKey, invocation_effect_key};
@@ -95,6 +95,9 @@ pub(crate) fn serialized_json_size(value: &impl Serialize) -> usize {
         usize::MAX
     }
 }
+
+/// Operator metadata that carries the log level and redaction of the workflow.
+const LOG_POLICY_METADATA_KEY: &str = "flektor.logPolicy";
 
 struct InputTraceCaptureContext<'a> {
     view: &'a ExecutionView,
@@ -772,6 +775,30 @@ impl<'engine, 'context> GraphExecution<'engine, 'context> {
         boxed(|| self.complete(attempt)).await
     }
 
+    /// Tells an operator that logs outside the engine which level the Host keeps and which
+    /// fields the workflow declares as sensitive.
+    fn operator_context(&self) -> BorrowCow<'_, NodeContext> {
+        let logs = matches!(self.node.operation, Operation::Custom(_))
+            && self
+                .engine
+                .telemetry_ports()
+                .ok()
+                .is_some_and(|ports| ports.log_sink().is_some());
+        if !logs {
+            return BorrowCow::Borrowed(&self.node_context);
+        }
+        let mut policy = CompiledRedaction::for_view(&self.claimed).log_policy();
+        if let Some(level) = self.runtime.ports.minimum_log_level {
+            policy["minimumLevel"] = json!(level);
+        }
+        let mut context = self.node_context.clone();
+        context
+            .execution
+            .metadata
+            .insert(LOG_POLICY_METADATA_KEY.into(), policy);
+        BorrowCow::Owned(context)
+    }
+
     async fn execute_attempt(&self) -> NodeRunAttempt {
         let node_for_resolver = Arc::new(self.node.clone());
         let delivery = SecretDelivery::from_ports(&self.engine.ports, &self.claimed.pins);
@@ -813,8 +840,9 @@ impl<'engine, 'context> GraphExecution<'engine, 'context> {
         let explicit_input_capture = input_trace_capture_requested(&input_trace_capture);
         let input_trace_policy = input_trace_policy(&input_trace_capture).cloned();
         let redaction_plan = CompiledRedaction::for_view(&self.claimed);
+        let operator_context = self.operator_context();
         let resilience_context =
-            ResilienceContext::new(&self.node_context, &self.node, &self.runtime);
+            ResilienceContext::new(&operator_context, &self.node, &self.runtime);
         let (outcome, mut attempt, run_err, expression_function_results) =
             Box::pin(execute_with_resilience_resolving_with_functions(
                 &resilience_context,

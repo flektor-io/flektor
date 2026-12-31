@@ -1,6 +1,6 @@
 use crate::domain::workflow::WorkflowDocument;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashSet};
 use std::mem::take as MemTake;
@@ -53,6 +53,16 @@ impl RedactionPlan {
         Arc::clone(
             PLAN.get_or_init(|| Arc::new(Self::for_definition(default_definition_map().as_ref()))),
         )
+    }
+
+    /// The sensitive names and paths of the definition, for a sink that runs outside the engine.
+    pub(crate) fn log_policy(&self) -> Value {
+        let mut field_names = self.field_names.iter().collect::<Vec<_>>();
+        field_names.sort_unstable();
+        json!({
+            "redactedFields": field_names,
+            "redactedPaths": self.paths.iter().map(|path| &path.0).collect::<Vec<_>>(),
+        })
     }
 
     pub(crate) fn redact_cow<'value>(&self, value: &'value Value) -> Cow<'value, Value> {
