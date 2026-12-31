@@ -555,6 +555,62 @@ async fn wait_for_end(host: &Flektor, execution: &ExecutionRef) -> TestResult<Ex
     .await?
 }
 
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn a_postgres_host_with_the_locks_module_acquires_a_fenced_lock() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let durability = HostDurabilityOptions::Postgres {
+        connection: SecretRef::new("postgres/test-host-dsn"),
+        schema: Some("flektor_host_locks".into()),
+        base: None,
+        modules: vec![HostStorageModule::Locks],
+        promise_escrow_key: None,
+    };
+    let options = HostOptions::builder()
+        .storage(StorageOptions::default().with_durability(
+            durability.clone(),
+            HostWorkerOptions::default(),
+            HostExecutionOptions::default(),
+        ))
+        .build()
+        .expect("valid Host durability options");
+    HostStorage::migrate(&durability, Some(resolver.as_ref()))
+        .await
+        .expect("apply PostgreSQL migrations explicitly");
+    let host = Flektor::builder(Scope::new("test-org", "test-project", "test"))
+        .options(options)
+        .secret_handle_resolver(resolver)
+        .build()
+        .await
+        .expect("build PostgreSQL Host with locks");
+    let registration = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "postgres-locks", "entry": ["acquire"]},
+            "nodes": [
+                {"id": "acquire", "operation": "core.lock", "input": {"key": "report"}},
+                {"id": "finish", "operation": "core.end", "input": {
+                    "acquired": "@node.acquire.output.acquired"
+                }}
+            ],
+            "edges": [{"from": "acquire", "to": "finish"}]
+        }))
+        .await
+        .expect("register a workflow that uses a lock");
+
+    // Act
+    let result = host.run(registration.workflow_id, json!({})).await;
+
+    // Assert
+    assert_eq!(
+        result.expect("run with a lock").output,
+        Some(json!({"acquired": true}))
+    );
+}
+
 /// Uses state, a retry, and a delay, so it needs every module of the minimal base.
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 #[tokio::test]
