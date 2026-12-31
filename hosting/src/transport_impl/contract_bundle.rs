@@ -2,7 +2,7 @@
 pub const CONTRACT_VERSION: &str = "1.0.0";
 /// SHA-256 digest of the versioned protocol contract bundle.
 pub const CONTRACT_DIGEST: &str =
-    "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4";
+    "sha256:b2c7a630f7a3a805ef066c9cfbfdd0a2f98d36a2d4feccb352197c729eec29ac";
 pub const COMPATIBLE_CONTRACT_DIGESTS: &[&str] =
     &["sha256:4920ce31cf1cd4b2b219c356b189dcd303a0702a782c8df1b702727d1d0d0d0b"];
 pub const CLIENT_CAPABILITIES: &[&str] = &[

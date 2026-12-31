@@ -20280,6 +20280,58 @@
       "reason": "Authoring default: a for_each runs one item at a time unless the workflow sets maxConcurrency.",
       "status": "reviewed",
       "owner": "engine/core/src/application/plan/control_flow/types.rs"
+    },
+    {
+      "id": "hosting/src/coordination_redis/options.rs::constant:MAX_REDIS_SECRET_REFERENCE_BYTES:0",
+      "path": "hosting/src/coordination_redis/options.rs",
+      "name": "MAX_REDIS_SECRET_REFERENCE_BYTES",
+      "value": "1024",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds the secret reference of the Redis password.",
+      "status": "reviewed",
+      "owner": "hosting/src/coordination_redis/options.rs"
+    },
+    {
+      "id": "hosting/src/secrets/composite.rs::constant:PERIOD:0",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "PERIOD",
+      "value": "Duration::from_secs(30)",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: refreshes prepared file and vault secrets every 30 seconds.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
+    },
+    {
+      "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "Duration::from_secs",
+      "value": "30",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: refresh period of prepared secrets.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
+    },
+    {
+      "id": "hosting/src/secrets/composite.rs::inline:Duration::from_secs:1",
+      "path": "hosting/src/secrets/composite.rs",
+      "name": "Duration::from_secs",
+      "value": "1",
+      "class": "S",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: the refresh period is at least one second.",
+      "status": "reviewed",
+      "owner": "hosting/src/secrets/composite.rs"
     }
   ]
 }

@@ -12,7 +12,7 @@ use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_host::secrets::file::FileSecretProvider;
 use serde_json::Value;
 
-use crate::host::durability::{compose_durability, secrets_directory_from_environment};
+use crate::host::durability::{DurabilityComposer, secrets_directory_from_environment};
 use crate::host::sections::SectionContext;
 use crate::host::{HostDurabilityOptions, HostProfile, NormalizedHostConfig};
 use crate::plugins::api::SecretHandleResolver;
@@ -34,7 +34,7 @@ impl NormalizedHostConfig {
             .as_ref()
             .filter(|coordination| coordination.holds_flow_control())
             .map(|_| "redis");
-        let Some(durability) = compose_durability(
+        let Some(durability) = DurabilityComposer::compose(
             &self.durability,
             &self.engine_runtime.promises,
             Some(secrets),

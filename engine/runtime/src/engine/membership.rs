@@ -155,15 +155,15 @@ pub(super) struct EngineMembership {
 }
 
 fn membership_error(error: EngineMembershipError) -> CoreError {
-    // This conflict carries no data and tells the operator what to do.
-    if matches!(&error, EngineMembershipError::Conflict(reason) if reason == FLOW_CONTROL_BACKEND_MISMATCH)
-    {
-        return CoreError::Store {
-            reason: format!("engine membership: {FLOW_CONTROL_BACKEND_MISMATCH}"),
-        };
-    }
+    let detail = match error {
+        // This conflict carries no data and tells the operator what to do.
+        EngineMembershipError::Conflict(reason) if reason == FLOW_CONTROL_BACKEND_MISMATCH => {
+            reason
+        }
+        _ => "<redacted>".into(),
+    };
     CoreError::Store {
-        reason: format!("engine membership: {error}", error = "<redacted>"),
+        reason: format!("engine membership: {detail}"),
     }
 }
 
