@@ -611,6 +611,64 @@ async fn a_postgres_host_with_the_locks_module_acquires_a_fenced_lock() {
     );
 }
 
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn a_postgres_host_with_the_human_tasks_module_resumes_a_workflow_at_the_task_deadline() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let durability = HostDurabilityOptions::Postgres {
+        connection: SecretRef::new("postgres/test-host-dsn"),
+        schema: Some("flektor_host_tasks".into()),
+        base: None,
+        modules: vec![HostStorageModule::HumanTasks],
+        promise_escrow_key: None,
+    };
+    let options = HostOptions::builder()
+        .storage(StorageOptions::default().with_durability(
+            durability.clone(),
+            HostWorkerOptions::default(),
+            HostExecutionOptions::default(),
+        ))
+        .build()
+        .expect("valid Host durability options");
+    HostStorage::migrate(&durability, Some(resolver.as_ref()))
+        .await
+        .expect("apply PostgreSQL migrations explicitly");
+    let host = Flektor::builder(Scope::new("test-org", "test-project", "test"))
+        .options(options)
+        .secret_handle_resolver(resolver)
+        .build()
+        .await
+        .expect("build PostgreSQL Host with human tasks");
+    let registration = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "postgres-human-tasks", "entry": ["approve"]},
+            "nodes": [
+                {"id": "approve", "operation": "core.human_task", "input": {
+                    "taskId": "approval", "title": "Approve the report", "timeoutMs": 500
+                }},
+                {"id": "finish", "operation": "core.end", "input": {
+                    "resumed": true
+                }}
+            ],
+            "edges": [{"from": "approve", "to": "finish"}]
+        }))
+        .await
+        .expect("register a workflow that awaits a task");
+
+    // Act
+    let result = host.run(registration.workflow_id, json!({})).await;
+
+    // Assert
+    assert_eq!(
+        result.expect("run past the task deadline").output,
+        Some(json!({"resumed": true}))
+    );
+}
+
 /// Uses state, a retry, and a delay, so it needs every module of the minimal base.
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 #[tokio::test]

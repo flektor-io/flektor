@@ -14774,6 +14774,8 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresEntityStore
 pub struct flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
 impl flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
+pub async fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::expire_overdue(&self, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::result::Result<u64, flektor_contracts::domain::error::core::CoreError>
+pub fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::expiry_resource(&self) -> alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ResourceLifecycle>
 pub fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
 pub fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresHumanTaskStore

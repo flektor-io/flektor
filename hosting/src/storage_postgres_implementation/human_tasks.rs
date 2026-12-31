@@ -1,26 +1,35 @@
 //! PostgreSQL persistence for human-task records and their idempotent decisions.
 
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
 use crate::storage_postgres_implementation::PostgresModule;
 use crate::storage_postgres_implementation::PostgresStorageError;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use flektor_contracts::domain::{
-    context::{ExecutionRef, NodeContext},
+    context::{ExecutionRef, NodeContext, ProductScope},
     error::CoreError,
     state::{
         DEFAULT_MAX_HUMAN_TASKS, HumanTaskCompletion, HumanTaskReceipt, HumanTaskRef,
         HumanTaskSpec, HumanTaskView,
     },
 };
-use flektor_contracts::ports::HumanTaskPort;
+use flektor_contracts::ports::{HumanTaskPort, ResourceLifecycle};
 use flektor_contracts::telemetry::Metrics;
 use serde_json::Value;
 use sqlx::{PgConnection, Postgres, QueryBuilder, Row, types::Json};
+use tokio::task::JoinHandle;
+use tokio::time::{MissedTickBehavior, interval};
 
 use crate::storage_postgres_implementation::PostgresStorage;
 use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 pub const MAX_POSTGRES_HUMAN_TASKS: usize = 4_096;
+const EXPIRY_BATCH: i64 = 256;
+const EXPIRY_PERIOD: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
 pub struct PostgresHumanTaskStore {
@@ -31,6 +40,63 @@ impl PostgresHumanTaskStore {
     pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
         storage.require_module(PostgresModule::HumanTasks)?;
         Ok(Self { storage })
+    }
+
+    /// Returns the Host resource that expires tasks whose deadline passed, once a second.
+    #[must_use]
+    pub fn expiry_resource(&self) -> Arc<dyn ResourceLifecycle> {
+        Arc::new(PostgresHumanTaskExpiry {
+            store: self.clone(),
+            task: Mutex::new(None),
+        })
+    }
+
+    /// Marks awaiting tasks with a deadline at or before `now` as expired.
+    pub async fn expire_overdue(&self, now: DateTime<Utc>) -> Result<u64, CoreError> {
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(PostgresStorage::core_sqlx)?;
+        let rows = sqlx::query(
+            "SELECT organization_id, project_id, environment, task_json
+             FROM flektor_human_tasks
+             WHERE state = 'awaiting' AND deadline_at <= $1
+             ORDER BY deadline_at
+             LIMIT $2
+             FOR UPDATE SKIP LOCKED",
+        )
+        .bind(now)
+        .bind(EXPIRY_BATCH)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(PostgresStorage::core_sqlx)?;
+        let mut expired = Vec::with_capacity(rows.len());
+        for row in rows {
+            let column = |name| {
+                row.try_get::<String, _>(name)
+                    .map_err(PostgresStorage::core_sqlx)
+            };
+            let scope = ProductScope {
+                organization_id: column("organization_id")?,
+                project_id: column("project_id")?,
+                environment: column("environment")?,
+            };
+            let value = row
+                .try_get::<Json<Value>, _>("task_json")
+                .map_err(PostgresStorage::core_sqlx)?
+                .0;
+            let mut task: HumanTaskRef = PostgresStorage::decode(value)?;
+            let receipt = task.expire(now)?;
+            Self::save_on(&mut tx, &scope, &task, now).await?;
+            expired.push((task, receipt));
+        }
+        tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
+        for (task, receipt) in &expired {
+            Metrics::human_task_settled(task, receipt, now);
+        }
+        Ok(expired.len() as u64)
     }
 
     async fn load_on(
@@ -76,7 +142,7 @@ impl PostgresHumanTaskStore {
 
     async fn save_on(
         connection: &mut PgConnection,
-        context: &NodeContext,
+        scope: &ProductScope,
         task: &HumanTaskRef,
         updated_at: DateTime<Utc>,
     ) -> Result<(), CoreError> {
@@ -102,7 +168,7 @@ impl PostgresHumanTaskStore {
         .bind(task.deadline_at)
         .bind(task_json)
         .bind(updated_at)
-        .bind_scope(&context.execution.scope)
+        .bind_scope(scope)
         .bind_execution(&task.execution)
         .bind(&task.task_id)
         .execute(connection)
@@ -132,10 +198,49 @@ impl PostgresHumanTaskStore {
             .await?
             .ok_or(CoreError::HumanTaskNotFound)?;
         let receipt = transition(&mut task, now)?;
-        Self::save_on(&mut tx, context, &task, now).await?;
+        Self::save_on(&mut tx, &context.execution.scope, &task, now).await?;
         tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
         Metrics::human_task_settled(&task, &receipt, now);
         Ok(receipt)
+    }
+}
+
+struct PostgresHumanTaskExpiry {
+    store: PostgresHumanTaskStore,
+    task: Mutex<Option<JoinHandle<()>>>,
+}
+
+#[async_trait]
+impl ResourceLifecycle for PostgresHumanTaskExpiry {
+    fn start(&self) -> Result<(), CoreError> {
+        let mut task = self.task.lock().map_err(|_| CoreError::ExecutionConflict)?;
+        if task.is_none() {
+            let store = self.store.clone();
+            *task = Some(tokio::spawn(async move {
+                let mut ticks = interval(EXPIRY_PERIOD);
+                ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+                loop {
+                    ticks.tick().await;
+                    if store.expire_overdue(Utc::now()).await.is_err() {
+                        tracing::warn!("human task expiry failed; retrying later");
+                    }
+                }
+            }));
+        }
+        Ok(())
+    }
+
+    fn name(&self) -> &str {
+        "human_task_expiry"
+    }
+
+    fn quiesce(&self) {
+        // Each sweep is one transaction, so stopping it rolls back without losing work.
+        if let Ok(mut task) = self.task.lock()
+            && let Some(task) = task.take()
+        {
+            task.abort();
+        }
     }
 }
 

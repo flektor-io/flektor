@@ -12,8 +12,9 @@ use crate::plugins::api::SecretHandleResolver;
 use flektor_contracts::domain::error::CoreError;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
-    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, LockPort, QuarantineStorePort,
-    SCHEDULE_STORE_PORT_NAME, ScheduleStorePort, SchedulerAdapter, SecretRef, TimerPort,
+    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, HumanTaskPort, LockPort,
+    QuarantineStorePort, SCHEDULE_STORE_PORT_NAME, ScheduleStorePort, SchedulerAdapter, SecretRef,
+    TimerPort,
 };
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{EngineMembershipConfig, EngineMembershipPort};
@@ -22,10 +23,11 @@ use flektor_host::host::AdapterBundle;
 use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::{
-    DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresDurableActivationStore, PostgresJobQueue,
-    PostgresLockPort, PostgresMembership, PostgresModule, PostgresOptions, PostgresQuarantineStore,
-    PostgresScheduleControlStore, PostgresScheduleDispatcher, PostgresScheduler,
-    PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer, PromiseEscrowKey,
+    DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresDurableActivationStore, PostgresHumanTaskStore,
+    PostgresJobQueue, PostgresLockPort, PostgresMembership, PostgresModule, PostgresOptions,
+    PostgresQuarantineStore, PostgresScheduleControlStore, PostgresScheduleDispatcher,
+    PostgresScheduler, PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer,
+    PromiseEscrowKey,
 };
 use flektor_runtime::internal::PromiseLimitsConfig;
 
@@ -145,6 +147,13 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     )
                     .await?;
                     adapters = adapters.postgres_promises(storage.clone(), key, promises)?;
+                }
+                if modules.contains(PostgresModule::HumanTasks) {
+                    let tasks = PostgresHumanTaskStore::new(storage.clone())
+                        .map_err(DurabilityComposer::storage_error)?;
+                    adapters = adapters.resource(tasks.expiry_resource());
+                    let tasks: Arc<dyn HumanTaskPort> = Arc::new(tasks);
+                    adapters = adapters.port("human_tasks", tasks);
                 }
                 if modules.contains(PostgresModule::Locks) {
                     let locks: Arc<dyn LockPort> = Arc::new(

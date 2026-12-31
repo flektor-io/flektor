@@ -216,3 +216,49 @@ async fn human_task_decision_is_idempotent_and_scoped() {
         Err(CoreError::HumanTaskNotFound)
     ));
 }
+
+#[tokio::test]
+async fn expiry_marks_only_overdue_awaiting_tasks() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let tasks = PostgresHumanTaskStore::new(storage.clone()).expect("selected schema module");
+    let scope = ProductScope::new("org-a", "project", "production").expect("scope");
+    let execution = ExecutionRef::new("human-task-expiry", "run-0").expect("execution");
+    let context = context(&scope, &execution);
+    insert_execution(&storage, &scope, &execution).await;
+    let created = tasks
+        .create_task(
+            &context,
+            execution.clone(),
+            "review",
+            &task_spec("approval"),
+        )
+        .await
+        .expect("create task");
+    let deadline = created.deadline_at.expect("task has a deadline");
+
+    // Act
+    let before = tasks
+        .expire_overdue(deadline - chrono::Duration::seconds(1))
+        .await
+        .expect("sweep before the deadline");
+    let at = tasks
+        .expire_overdue(deadline)
+        .await
+        .expect("sweep at the deadline");
+    let again = tasks
+        .expire_overdue(deadline)
+        .await
+        .expect("repeat the sweep");
+    let saved = tasks
+        .peek_task(&context, &execution, "approval")
+        .await
+        .expect("read task")
+        .expect("task exists");
+
+    // Assert
+    assert_eq!((before, at, again), (0, 1, 0));
+    assert_eq!(saved.state, "expired");
+}

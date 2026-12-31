@@ -10428,6 +10428,45 @@
       "owner": "hosting/src/storage_postgres_implementation/definition_cache.rs"
     },
     {
+      "id": "hosting/src/storage_postgres_implementation/human_tasks.rs::constant:EXPIRY_BATCH:0",
+      "path": "hosting/src/storage_postgres_implementation/human_tasks.rs",
+      "name": "EXPIRY_BATCH",
+      "value": "256",
+      "class": "S",
+      "perfType": "T2",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: bounds each overdue human-task sweep to limit database work.",
+      "status": "reviewed",
+      "owner": "hosting/src/storage_postgres_implementation/human_tasks.rs"
+    },
+    {
+      "id": "hosting/src/storage_postgres_implementation/human_tasks.rs::constant:EXPIRY_PERIOD:0",
+      "path": "hosting/src/storage_postgres_implementation/human_tasks.rs",
+      "name": "EXPIRY_PERIOD",
+      "value": "Duration::from_secs(1)",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: expires overdue human tasks once a second.",
+      "status": "reviewed",
+      "owner": "hosting/src/storage_postgres_implementation/human_tasks.rs"
+    },
+    {
+      "id": "hosting/src/storage_postgres_implementation/human_tasks.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/storage_postgres_implementation/human_tasks.rs",
+      "name": "Duration::from_secs",
+      "value": "1",
+      "class": "S",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: expires overdue human tasks once a second.",
+      "status": "reviewed",
+      "owner": "hosting/src/storage_postgres_implementation/human_tasks.rs"
+    },
+    {
       "id": "hosting/src/storage_postgres_implementation/job_outbox.rs::constant:MAX_TRANSITION_JOB_BYTES:0",
       "path": "hosting/src/storage_postgres_implementation/job_outbox.rs",
       "name": "MAX_TRANSITION_JOB_BYTES",
