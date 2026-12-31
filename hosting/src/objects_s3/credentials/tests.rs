@@ -3,12 +3,13 @@ use std::fs::write;
 use tempfile::tempdir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
 use url::Url;
 
 use super::{S3CredentialProvider, S3WorkloadIdentityCredentials};
 
 /// Answers each request with the next body and returns the requests that arrived.
-async fn credential_endpoint(bodies: Vec<String>) -> (Url, tokio::task::JoinHandle<Vec<String>>) {
+async fn credential_endpoint(bodies: Vec<String>) -> (Url, JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("listener");
     let url = Url::parse(&format!(
         "http://{}/credentials",

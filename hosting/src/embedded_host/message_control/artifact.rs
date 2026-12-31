@@ -89,8 +89,8 @@ impl ArtifactCall {
         })
     }
 
-    fn failure(error: CoreError) -> ControlError {
-        ControlError::from_core(&error, ErrorPhase::Dispatch)
+    fn failure(error: &CoreError) -> ControlError {
+        ControlError::from_core(error, ErrorPhase::Dispatch)
     }
 
     /// A caller reaches only the artifacts of the scope that it was authorized for.
@@ -118,7 +118,7 @@ impl ArtifactCall {
                 let handle = store
                     .begin_write(context, metadata)
                     .await
-                    .map_err(Self::failure)?;
+                    .map_err(|error| Self::failure(&error))?;
                 Self::output(&handle)
             }
             "writePart" => {
@@ -127,7 +127,7 @@ impl ArtifactCall {
                 let part = store
                     .write_part(context, &handle, data)
                     .await
-                    .map_err(Self::failure)?;
+                    .map_err(|error| Self::failure(&error))?;
                 Self::output(&part)
             }
             "finishWrite" => {
@@ -136,7 +136,7 @@ impl ArtifactCall {
                 let reference = store
                     .finish_write(context, &handle, manifest)
                     .await
-                    .map_err(Self::failure)?;
+                    .map_err(|error| Self::failure(&error))?;
                 Self::output(&reference)
             }
             "cancelWrite" => {
@@ -145,7 +145,7 @@ impl ArtifactCall {
                 store
                     .cancel_write(context, &handle)
                     .await
-                    .map_err(Self::failure)?;
+                    .map_err(|error| Self::failure(&error))?;
                 Self::output(&())
             }
             "describe" => {
@@ -154,7 +154,7 @@ impl ArtifactCall {
                 let described = store
                     .describe(context, &reference)
                     .await
-                    .map_err(Self::failure)?;
+                    .map_err(|error| Self::failure(&error))?;
                 Self::output(&described)
             }
             "read" => {
@@ -176,10 +176,10 @@ impl ArtifactCall {
                         MAX_READ_BYTES as usize,
                     )
                     .await
-                    .map_err(Self::failure)?;
+                    .map_err(|error| Self::failure(&error))?;
                 let mut bytes = Vec::new();
                 while let Some(chunk) = stream.next().await {
-                    bytes.extend(chunk.map_err(Self::failure)?);
+                    bytes.extend(chunk.map_err(|error| Self::failure(&error))?);
                 }
                 Ok(pb::ArtifactResponse {
                     output_json: String::new(),
@@ -194,7 +194,7 @@ impl ArtifactCall {
                 } else {
                     store.release(context, &reference, owner).await
                 }
-                .map_err(Self::failure)?;
+                .map_err(|error| Self::failure(&error))?;
                 Self::output(&())
             }
             _ => Err(ControlError::invalid("artifact operation is unknown")),
@@ -249,7 +249,7 @@ impl EmbeddedControlHost {
                 store,
                 context,
                 scope: ArtifactScope::new(scope.organization, scope.namespace)
-                    .map_err(ArtifactCall::failure)?,
+                    .map_err(|error| ArtifactCall::failure(&error))?,
             };
             call.run(&request.operation, &request.input_json, request.data)
                 .await
