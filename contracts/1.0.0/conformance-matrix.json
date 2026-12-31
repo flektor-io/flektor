@@ -27,6 +27,7 @@
   "lanes": [
     {
       "name": "rust-fixtures",
+      "timeoutSeconds": 900,
       "command": [
         "cargo",
         "test",
