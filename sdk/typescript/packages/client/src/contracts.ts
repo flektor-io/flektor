@@ -1113,6 +1113,25 @@ export type SettlePromiseResponse = {
   readonly state: number | string;
   readonly waiterCount?: number | string;
 } & JsonObject;
+export type ArtifactCommandRequest = {
+  readonly scope: Scope;
+  readonly operation:
+    | 'beginWrite'
+    | 'writePart'
+    | 'finishWrite'
+    | 'cancelWrite'
+    | 'describe'
+    | 'read'
+    | 'pin'
+    | 'release';
+  readonly inputJson: string;
+  readonly data?: Uint8Array;
+  readonly deadlineMs?: number;
+} & JsonObject;
+export type ArtifactCommandResponse = {
+  readonly outputJson?: string;
+  readonly data?: Uint8Array;
+} & JsonObject;
 export type GetPromiseRequest = {
   readonly scope: Scope;
   readonly execution: ControlExecutionRef;

@@ -124,6 +124,8 @@ export type {
   RepinExecutionRequest,
   GetExecutionRequest,
   GetUpdateResultRequest,
+  ArtifactCommandRequest,
+  ArtifactCommandResponse,
   GetPromiseRequest,
   GetPromiseResponse,
   GetExecutionTraceRequest,

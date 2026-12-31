@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "contractVersion": "1.0.0",
-  "protoDigest": "sha256:3bc3df7928b6a7a5d7aba7798511c06dae5a97335b51e82d13a0d5bc67211fec",
-  "publicSurfaceDigest": "sha256:cd82111b7798d8b1a96dabb4bc9d6502a1d7feee6af0a17f53f491617ea7d7b4",
+  "protoDigest": "sha256:e98cf7c3ae2d4a84dc0577651cdc635ab68cd5ef8c704abedd477161354a20ac",
+  "publicSurfaceDigest": "sha256:b621f32f40637ad5d4f1df0b609643e1e8fba241b22445d33fb58da85b4171f5",
   "authoringSchemaDigest": "sha256:e7e3b102758ccd178bb61786982ae19dab538a353ee397a6a530aee5d6d767ce",
   "authoringSource": "contracts/1.0.0/schemas/authoring.schema.json",
   "contractDigests": {
@@ -14,7 +14,7 @@
     "operations": "sha256:b68d3d433c3d4cb81e91411251a2d9428cca425ba89d0450ed7a063004993eff",
     "errors": "sha256:d6d0502abb29769b0e36a284c0d42532005687d9cd39a49e88655091dafe8fbf",
     "retryCatalog": "sha256:c8efacd878e88d2b920113170c071e9e82172bc6cc18537d6afaf000acf66355",
-    "proto": "sha256:3bc3df7928b6a7a5d7aba7798511c06dae5a97335b51e82d13a0d5bc67211fec",
+    "proto": "sha256:e98cf7c3ae2d4a84dc0577651cdc635ab68cd5ef8c704abedd477161354a20ac",
     "bundle": "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4",
     "bundleSchema": "sha256:ac6a0505fa8b80cceb17682da5e37b07b04ff311d8444628a3b9ba21a6dce7ac",
     "bundleBaseline": "sha256:373b65e961ec770a1eb6285cfa893338cdbeaefa3a0aa19f8568a63e21033cf0",
