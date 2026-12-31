@@ -85,8 +85,11 @@ fn universal_bridge_reports_artifact_capabilities_and_runtime_profile_selection_
         "decision-table",
         "decimal",
         "telemetry-otlp",
-        "testing-session",
     ]);
+    if cfg!(feature = "kafka") {
+        expected.push("adapter-kafka");
+    }
+    expected.push("testing-session");
     assert_eq!(bridge_capabilities(), expected);
 }
 
