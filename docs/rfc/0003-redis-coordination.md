@@ -1,7 +1,7 @@
 # RFC 0003: Redis coordination
 
 - **Status:** Draft
-- **Target:** 0.2.0
+- **Target:** 0.1.3
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md)
 
 ## Summary
@@ -80,4 +80,4 @@ two Hosts sharing quota, mismatched-backend refusal, and drain and rollback.
 
 ## Open questions
 
-- Is the membership check needed for 0.2.0, or is a documented procedure enough?
+- Is the membership check needed for 0.1.3, or is a documented procedure enough?

@@ -1,7 +1,7 @@
 # RFC 0004: Kafka job queue and event ingress
 
 - **Status:** Draft
-- **Target:** 0.2.0
+- **Target:** 0.1.3
 - **Depends on:** [RFC 0001](0001-adapter-exposure-model.md), the `quarantine` module for ingress
 
 ## Summary
