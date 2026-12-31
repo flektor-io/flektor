@@ -96,6 +96,39 @@ impl Engine {
         Ok((receipt, self.require_view(context, execution).await?))
     }
 
+    /// Expires the task that a node awaits and returns the event that wakes it, or `None` when the
+    /// task was already decided.
+    pub(crate) async fn expire_human_task_at_deadline(
+        &self,
+        context: &NodeContext,
+        current: &ExecutionView,
+        node_id: &str,
+    ) -> Result<Option<JsonMap>, CoreError> {
+        let Some(task_id) =
+            current
+                .state
+                .subscriptions()
+                .active_for(node_id)
+                .and_then(|subscription| match &subscription.kind {
+                    SubscriptionKind::HumanTask { task_id } => Some(task_id.clone()),
+                    _ => None,
+                })
+        else {
+            return Ok(None);
+        };
+        let port = self.human_task_port()?;
+        let execution = context.execution.execution_ref()?;
+        let decided = port
+            .peek_task(context, &execution, &task_id)
+            .await?
+            .is_some_and(|task| !matches!(task.state.as_str(), "awaiting" | "expired"));
+        if decided {
+            return Ok(None);
+        }
+        let receipt = port.expire_task(context, &execution, &task_id).await?;
+        Ok(Some(human_task_wake_event(&task_id, &receipt)))
+    }
+
     pub(super) async fn wake_human_task_waiters(
         &self,
         context: &NodeContext,

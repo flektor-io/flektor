@@ -240,6 +240,28 @@ impl Engine {
         if reason == WakeReason::Lock {
             return self.requeue_lock_wake(&wake_context, job).await;
         }
+        let (reason, payload) = if reason == WakeReason::Timer
+            && payload
+                .event
+                .get("humanTaskDeadline")
+                .and_then(Value::as_bool)
+                == Some(true)
+        {
+            match self
+                .expire_human_task_at_deadline(&wake_context, &claimed, &job.node.id)
+                .await?
+            {
+                Some(event) => (WakeReason::HumanTask, WakePayload { event, ..payload }),
+                // A decision settled the task first, and its own wake completes the node.
+                None => {
+                    self.release_claim(context, &claimed, &job.invocation_id)
+                        .await?;
+                    return Ok(());
+                }
+            }
+        } else {
+            (reason, payload)
+        };
 
         self.apply_node_wake(&wake_context, job, reason, payload, claimed)
             .await
