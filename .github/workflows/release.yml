@@ -757,6 +757,8 @@ jobs:
       - name: Check publishable Rust SDKs
         if: inputs.confirm == 'VALIDATE'
         run: |
+          # The npm tarball check builds its conformance Host offline.
+          cargo +1.100.1 fetch --locked
           for package in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk flektor-connector-http flektor-connector-s3 flektor-connector-decision-table flektor-infrastructure-identity-oidc flektor-connector-http-provider flektor-connector-s3-provider flektor-cli; do
             cargo +1.100.1 check -p "$package" --lib --all-features --locked
             cargo +1.100.1 package -p "$package" --list --locked >/dev/null
