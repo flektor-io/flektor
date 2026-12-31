@@ -225,7 +225,7 @@ pub use membership::{
     EngineDrainRequest, EngineHeartbeat, EngineLease, EngineMembershipConfig,
     EngineMembershipConnectorKey, EngineMembershipError, EngineMembershipPort,
     EngineMembershipQuery, EngineMembershipState, EngineRegistration, EngineTermination,
-    ExpiredEngineLease, MAX_ENGINE_LIST_LIMIT,
+    ExpiredEngineLease, FLOW_CONTROL_BACKEND_MISMATCH, MAX_ENGINE_LIST_LIMIT,
 };
 pub use node::{
     Connector, Error, NamedNode, NodeFactory, NodeOperator, NodeRuntime, OperatorConfig,

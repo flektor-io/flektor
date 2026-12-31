@@ -8,7 +8,8 @@ Configuration lives in `EngineRuntimeConfig`, `HostConfig`, `RuntimePorts`, and 
 contracts. The host chooses values, secrets, infrastructure, listeners, and ports.
 
 The first-release deployment catalog supports PostgreSQL as its only durable database, plus OIDC, OTLP/stdout telemetry, and
-environment- or file-backed secrets. Redis, Kafka, objects-S3, Vault, and business audit are
+environment- or file-backed secrets. Redis coordination is available through the
+[`coordination` section](#redis-coordination). Kafka, objects-S3, Vault, and business audit are
 internal options, not announced or selected by first-release profiles. The signed 1.0 plugin index
 contains no Wasm components or component runner; that implementation is retained for an additive
 1.x release.
@@ -385,7 +386,7 @@ optional sections. Each one selects a shipped provider by its `backend`.
 | `visibility` | none, part of PostgreSQL durability | none |
 | `identity` | none | `adapter-oidc` |
 
-`jobQueue` and `eventSources` have a provider in builds with the `kafka` feature. `visibility` is served
+`coordination` has a provider in builds with the `redis` feature. `jobQueue` and `eventSources` have a provider in builds with the `kafka` feature. `visibility` is served
 by every Host with PostgreSQL storage that lists the `visibility` module. `secrets` has a provider in
 builds with the `vault` feature. [`identity`](#caller-identity) has a provider, and so does
 `objectStorage`, described in [Object storage](#object-storage). A Host that cannot serve a section does not start: the native Host returns
@@ -501,11 +502,55 @@ formats are `parquet`, `arrow_ipc`, and `snapshot_json`.
 Snapshot storage and the S3 archive are not connected: no Host operation writes snapshots yet, and
 the archive needs the business audit and the `retention` module.
 
+### Redis coordination
+
+The `coordination` section keeps data that several Hosts share in Redis 7.0 or later. PostgreSQL
+stays the authority for executions, the journal, flow-control release obligations, and
+circuit-breaker decisions. In TypeScript it needs the `service` runtime profile. In Rust it needs
+the `redis` feature of `flektor-sdk`.
+
+```ts
+const app = await Flektor.create({
+  scope,
+  runtime: { profile: 'service' },
+  durability: { backend: 'postgres', connection: { type: 'secret_ref', ref: 'env:DATABASE_URL' } },
+  coordination: {
+    backend: 'redis',
+    endpoint: 'rediss://redis-payments:6379/0',
+    username: 'flektor',
+    password: { type: 'secret_ref', ref: 'env:REDIS_PASSWORD' },
+    namespace: 'payments',
+  },
+});
+```
+
+`namespace` is required and separates the keys of deployments that share a server. `components`
+selects `flowControl`, `cache`, `circuitBreaker`, and `workflowCircuitBreaker`, and defaults to all
+of them. `poolSize` (1 to 256, default 16), `connectTimeoutMs` (up to 60000, default 3000), and
+`commandTimeoutMs` (up to 30000, default 2000) bound the client.
+
+`redis://` is accepted only for a loopback endpoint. An explicit `durable-production`
+`hostProfile` also requires `rediss://` and a password reference. TLS uses public root
+certificates, so a server with a private certificate authority cannot be used. Authentication is by
+password, not IAM.
+
+- **Standalone only.** Redis Cluster is not supported.
+- **Failover.** Replication is asynchronous, so a failover can lose recent admissions, cache
+  entries, or breaker counters. A lost admission can let a policy exceed its limit until the lease
+  expires, a lost cache entry runs the node again, and a lost counter delays a breaker from opening.
+- **Outage.** Admission fails closed with a retryable error, a cache outage follows the node cache
+  policy, and no other store takes over.
+- **Changing the flow-control store.** Stop admitting work, drain the executions that hold quota,
+  stop every Host of the database, and start them all with the same setting. A Host of a schema with
+  the `cluster` module refuses to start while a live member uses a different store. Rollback follows
+  the same steps.
+
 ## Managed TypeScript runtime profiles
 
 The default `runtime` profile provides Graph and Code, component hosting, PostgreSQL, and the local
 secret adapters. The opt-in `service` profile also compiles the HTTP, Redis Cache, Data Validation,
-and Decision Table providers in-process, enables decimal expressions, and includes OTLP. Providers
+and Decision Table providers in-process, enables decimal expressions, includes OTLP, and serves
+Redis coordination. Providers
 use the existing connector profile and egress options. Choose a profile with `runtime.profile` in
 the component project or `bootstrap.profile` at managed creation. If both are supplied, they must
 match. Prepare an offline cache with `flektor runtime prepare --profile service`. Redis uses a

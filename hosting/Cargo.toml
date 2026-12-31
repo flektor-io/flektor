@@ -154,6 +154,7 @@ queue-kafka = [
     "rdkafka/ssl-vendored",
     "rdkafka/sasl",
 ]
+coordination-redis = ["host", "dep:redis", "dep:url", "dep:zeroize"]
 protocol = [
     "host",
     "dep:axum",
@@ -245,6 +246,7 @@ rdkafka = { workspace = true, optional = true }
 rdkafka-sys = { version = "4.11.0", default-features = false, optional = true }
 sasl2-sys = { workspace = true, optional = true }
 prost = { workspace = true, optional = true }
+redis = { workspace = true, optional = true, features = ["cluster-async", "connection-manager", "script", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
 reqwest = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -309,7 +311,7 @@ flektor-hosting-testkit = { path = "testkit", default-features = false, features
 tokio-util.workspace = true
 tonic.workspace = true
 tempfile.workspace = true
-testcontainers-modules = { version = "0.15.0", features = ["kafka", "postgres", "hashicorp_vault"] }
+testcontainers-modules = { version = "0.15.0", features = ["kafka", "postgres", "hashicorp_vault", "redis"] }
 futures.workspace = true
 sqlx = { workspace = true, features = ["postgres", "chrono", "json", "tls-rustls-ring-webpki"] }
 
@@ -332,6 +334,11 @@ required-features = ["queue-kafka"]
 name = "kafka_ingress"
 path = "tests/kafka_ingress.rs"
 required-features = ["queue-kafka"]
+
+[[test]]
+name = "redis_control"
+path = "tests/redis_control.rs"
+required-features = ["coordination-redis"]
 
 [[test]]
 name = "s3_compatibility"

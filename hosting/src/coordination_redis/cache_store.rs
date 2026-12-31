@@ -14,7 +14,7 @@ use flektor_contracts::telemetry::{
 use redis::Script;
 use sha2::{Digest, Sha256};
 
-use crate::{RedisControlError, RedisControlPlane};
+use crate::coordination_redis::{RedisControlError, RedisControlPlane};
 
 pub const MAX_REDIS_CACHE_VALUE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_REDIS_CACHE_TTL_MS: i64 = 365 * 24 * 60 * 60 * 1_000;

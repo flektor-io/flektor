@@ -99,13 +99,13 @@ pub use host_profile::{
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use sections::{
     HostAdapterSections, HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
-    HostCallerOptions, HostCoordinationOptions, HostEventSourceOptions, HostEventSourceScope,
-    HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation, HostHttpIngressLimits,
-    HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute, HostHttpIngressScope,
-    HostHttpIngressSecret, HostHttpIngressSecrets, HostIdentityOptions, HostJobQueueOptions,
-    HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology,
-    HostObjectStorageComponent, HostObjectStorageOptions, HostS3Addressing, HostS3Encryption,
-    HostS3ObjectStorageOptions, HostSecretsOptions, HostVaultAuthentication,
+    HostCallerOptions, HostCoordinationComponent, HostCoordinationOptions, HostEventSourceOptions,
+    HostEventSourceScope, HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation,
+    HostHttpIngressLimits, HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute,
+    HostHttpIngressScope, HostHttpIngressSecret, HostHttpIngressSecrets, HostIdentityOptions,
+    HostJobQueueOptions, HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity,
+    HostKafkaTopology, HostObjectStorageComponent, HostObjectStorageOptions, HostS3Addressing,
+    HostS3Encryption, HostS3ObjectStorageOptions, HostSecretsOptions, HostVaultAuthentication,
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]

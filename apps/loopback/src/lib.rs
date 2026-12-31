@@ -1039,6 +1039,7 @@ fn bridge_capabilities() -> Vec<&'static str> {
             "adapter-vault",
             "adapter-oidc",
             "adapter-s3",
+            "adapter-redis",
         ]);
     }
     if cfg!(feature = "kafka") {

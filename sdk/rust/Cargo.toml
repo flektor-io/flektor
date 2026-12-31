@@ -54,6 +54,7 @@ s3 = ["postgres", "flektor-host/archive-s3"]
 memory-diagnostics = ["runtime", "flektor-host/memory-diagnostics"]
 kafka = ["postgres", "flektor-host/queue-kafka"]
 audit = ["postgres", "flektor-host/audit", "flektor-host/host-support"]
+redis = ["postgres", "flektor-host/coordination-redis"]
 [lib]
 name = "flektor_sdk"
 crate-type = ["rlib", "cdylib"]

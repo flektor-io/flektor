@@ -377,13 +377,11 @@ mod tests {
                 "secret-env",
                 "secret-file",
                 "audit",
-                "vault"
+                "vault",
+                "redis"
             ])
         );
-        assert_eq!(
-            not_announced,
-            &serde_json::json!(["redis", "kafka", "objects-s3"])
-        );
+        assert_eq!(not_announced, &serde_json::json!(["kafka", "objects-s3"]));
     }
 
     #[test]

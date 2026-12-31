@@ -15,7 +15,7 @@ use flektor_contracts::telemetry::Metrics;
 use redis::Script;
 use serde::Deserialize;
 
-use crate::{RedisControlError, RedisControlPlane};
+use crate::coordination_redis::{RedisControlError, RedisControlPlane};
 
 const MAX_SAFE_LUA_INTEGER: u64 = 9_007_199_254_740_991;
 

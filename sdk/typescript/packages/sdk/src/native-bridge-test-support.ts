@@ -190,6 +190,7 @@ export function createPackage(
                         'adapter-vault',
                         'adapter-oidc',
                         'adapter-s3',
+                        'adapter-redis',
                       ]
                     : [
                         'graph',

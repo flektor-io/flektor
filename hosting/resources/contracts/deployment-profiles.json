@@ -17,12 +17,12 @@
       "telemetry-stdout",
       "secret-env",
       "secret-file",
-      "vault"
+      "redis"
     ],
     "notAnnounced": [
-      "redis",
       "kafka",
       "objects-s3",
+      "vault",
       "audit"
     ]
   },

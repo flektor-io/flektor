@@ -5232,8 +5232,45 @@ impl core::marker::Unpin for flektor_sdk::host::HostConfigError
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostConfigError
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostConfigError
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostConfigError
+#[non_exhaustive] pub enum flektor_sdk::host::HostCoordinationComponent
+pub flektor_sdk::host::HostCoordinationComponent::Cache
+pub flektor_sdk::host::HostCoordinationComponent::CircuitBreaker
+pub flektor_sdk::host::HostCoordinationComponent::FlowControl
+pub flektor_sdk::host::HostCoordinationComponent::WorkflowCircuitBreaker
+impl core::clone::Clone for flektor_sdk::host::HostCoordinationComponent
+pub fn flektor_sdk::host::HostCoordinationComponent::clone(&self) -> flektor_sdk::host::HostCoordinationComponent
+impl core::cmp::Eq for flektor_sdk::host::HostCoordinationComponent
+impl core::cmp::Ord for flektor_sdk::host::HostCoordinationComponent
+pub fn flektor_sdk::host::HostCoordinationComponent::cmp(&self, &flektor_sdk::host::HostCoordinationComponent) -> core::cmp::Ordering
+impl core::cmp::PartialEq for flektor_sdk::host::HostCoordinationComponent
+pub fn flektor_sdk::host::HostCoordinationComponent::eq(&self, &flektor_sdk::host::HostCoordinationComponent) -> bool
+impl core::cmp::PartialOrd for flektor_sdk::host::HostCoordinationComponent
+pub fn flektor_sdk::host::HostCoordinationComponent::partial_cmp(&self, &flektor_sdk::host::HostCoordinationComponent) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for flektor_sdk::host::HostCoordinationComponent
+pub fn flektor_sdk::host::HostCoordinationComponent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_sdk::host::HostCoordinationComponent
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostCoordinationComponent
+impl serde_core::ser::Serialize for flektor_sdk::host::HostCoordinationComponent
+pub fn flektor_sdk::host::HostCoordinationComponent::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostCoordinationComponent
+pub fn flektor_sdk::host::HostCoordinationComponent::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostCoordinationComponent
+impl core::marker::Send for flektor_sdk::host::HostCoordinationComponent
+impl core::marker::Sync for flektor_sdk::host::HostCoordinationComponent
+impl core::marker::Unpin for flektor_sdk::host::HostCoordinationComponent
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostCoordinationComponent
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostCoordinationComponent
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostCoordinationComponent
 #[non_exhaustive] pub enum flektor_sdk::host::HostCoordinationOptions
 #[non_exhaustive] pub flektor_sdk::host::HostCoordinationOptions::Redis
+pub flektor_sdk::host::HostCoordinationOptions::Redis::command_timeout_ms: core::option::Option<u64>
+pub flektor_sdk::host::HostCoordinationOptions::Redis::components: alloc::collections::btree::set::BTreeSet<flektor_sdk::host::HostCoordinationComponent>
+pub flektor_sdk::host::HostCoordinationOptions::Redis::connect_timeout_ms: core::option::Option<u64>
+pub flektor_sdk::host::HostCoordinationOptions::Redis::endpoint: alloc::string::String
+pub flektor_sdk::host::HostCoordinationOptions::Redis::namespace: alloc::string::String
+pub flektor_sdk::host::HostCoordinationOptions::Redis::password: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
+pub flektor_sdk::host::HostCoordinationOptions::Redis::pool_size: core::option::Option<usize>
+pub flektor_sdk::host::HostCoordinationOptions::Redis::username: core::option::Option<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::host::HostCoordinationOptions
 pub fn flektor_sdk::host::HostCoordinationOptions::clone(&self) -> flektor_sdk::host::HostCoordinationOptions
 impl core::cmp::Eq for flektor_sdk::host::HostCoordinationOptions

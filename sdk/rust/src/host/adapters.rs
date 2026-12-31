@@ -82,12 +82,19 @@ impl NormalizedHostConfig {
         &self,
         secrets: Arc<dyn SecretHandleResolver>,
     ) -> Result<Option<AdapterBundle>, CoreError> {
+        let flow_control_backend = self
+            .sections
+            .coordination
+            .as_ref()
+            .filter(|coordination| coordination.holds_flow_control())
+            .map(|_| "redis");
         let Some(durability) = DurabilityComposer::compose(
             &self.durability,
             self.sections.visibility.as_ref(),
             &self.engine_runtime.promises,
             Some(secrets.as_ref()),
             None,
+            flow_control_backend,
         )
         .await?
         else {
@@ -101,6 +108,7 @@ impl NormalizedHostConfig {
             #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
             storage: Some(durability.storage),
             quarantine: durability.quarantine,
+            decisions: durability.decisions,
             jobs_topic: self
                 .sections
                 .job_queue

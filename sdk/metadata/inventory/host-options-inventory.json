@@ -75,7 +75,18 @@
     ],
     "coordination": [
       "coordination",
-      "coordination.backend"
+      "coordination.backend",
+      "coordination.endpoint",
+      "coordination.username",
+      "coordination.password",
+      "coordination.password.type",
+      "coordination.password.ref",
+      "coordination.namespace",
+      "coordination.components",
+      "coordination.components[]",
+      "coordination.poolSize",
+      "coordination.connectTimeoutMs",
+      "coordination.commandTimeoutMs"
     ],
     "jobQueue": [
       "jobQueue",
@@ -666,6 +677,7 @@
     "secrets.authentication.roleId.ref",
     "secrets.authentication.secretId.ref",
     "secrets.authentication.jwt.ref",
+    "coordination.password.ref",
     "jobQueue.security.username.ref",
     "jobQueue.security.password.ref",
     "jobQueue.security.ca.ref",
@@ -806,7 +818,18 @@
       ],
       "coordination": [
         "coordination",
-        "coordination.backend"
+        "coordination.backend",
+        "coordination.endpoint",
+        "coordination.username",
+        "coordination.password",
+        "coordination.password.type",
+        "coordination.password.ref",
+        "coordination.namespace",
+        "coordination.components",
+        "coordination.components[]",
+        "coordination.poolSize",
+        "coordination.connectTimeoutMs",
+        "coordination.commandTimeoutMs"
       ],
       "jobQueue": [
         "jobQueue",

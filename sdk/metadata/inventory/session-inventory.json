@@ -26848,6 +26848,78 @@
       ],
       [
         "rust",
+        "type",
+        "",
+        "pub enum flektor_sdk::host::HostCoordinationComponent",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.858da971d1deb34d"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationComponent::clone(&self) -> flektor_sdk::host::HostCoordinationComponent",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.1fb49be2993cc11a"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationComponent::cmp(&self, &flektor_sdk::host::HostCoordinationComponent) -> core::cmp::Ordering",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.62b618a6db3e5429"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationComponent::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.b90a18232f906f43"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationComponent::eq(&self, &flektor_sdk::host::HostCoordinationComponent) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.4b2e35bd31ee50e7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationComponent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.bb4bc04fbbb39d4e"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationComponent::partial_cmp(&self, &flektor_sdk::host::HostCoordinationComponent) -> core::option::Option<core::cmp::Ordering>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.10c8964cd7ef13d2"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationComponent::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.f8aa941e5404ba3e"
+      ],
+      [
+        "rust",
         "method",
         "",
         "pub async fn flektor_sdk::Events<'a>::register_source_binding(&self, flektor_contracts::domain::workflow::source::SourceBinding) -> core::result::Result<serde_json::value::Value, flektor_sdk::client::FlektorError>",

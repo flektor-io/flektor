@@ -18,10 +18,10 @@
       "secret-env",
       "secret-file",
       "audit",
-      "vault"
+      "vault",
+      "redis"
     ],
     "notAnnounced": [
-      "redis",
       "kafka",
       "objects-s3"
     ]

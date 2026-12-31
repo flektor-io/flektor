@@ -55,9 +55,19 @@ export type HostSchemaSchemaHostVaultAuthenticationMethod = "token" | "appRole" 
 
 export interface HostCoordinationOptions {
   readonly backend: HostSchemaSchemaHostCoordinationBackend;
+  readonly endpoint: string;
+  readonly username?: string;
+  readonly password?: HostSchemaSecretRef;
+  readonly namespace: string;
+  readonly components?: readonly HostSchemaSchemaHostCoordinationComponentsItem[];
+  readonly poolSize?: number;
+  readonly connectTimeoutMs?: number;
+  readonly commandTimeoutMs?: number;
 }
 
 export type HostSchemaSchemaHostCoordinationBackend = "redis";
+
+export type HostSchemaSchemaHostCoordinationComponentsItem = "flowControl" | "cache" | "circuitBreaker" | "workflowCircuitBreaker";
 
 export interface HostJobQueueOptions {
   readonly backend: HostSchemaSchemaHostJobQueueBackend;
@@ -668,6 +678,12 @@ export const HOST_OPTIONS_SECRETS_REFRESHBEFOREEXPIRYMS_MINIMUM = 1 as const;
 export const HOST_OPTIONS_SECRETS_REFRESHBEFOREEXPIRYMS_MAXIMUM = 300000 as const;
 export const HOST_OPTIONS_SECRETS_MAXRETRIES_MINIMUM = 0 as const;
 export const HOST_OPTIONS_SECRETS_MAXRETRIES_MAXIMUM = 3 as const;
+export const HOST_OPTIONS_COORDINATION_POOLSIZE_MINIMUM = 1 as const;
+export const HOST_OPTIONS_COORDINATION_POOLSIZE_MAXIMUM = 256 as const;
+export const HOST_OPTIONS_COORDINATION_CONNECTTIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_COORDINATION_CONNECTTIMEOUTMS_MAXIMUM = 60000 as const;
+export const HOST_OPTIONS_COORDINATION_COMMANDTIMEOUTMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_COORDINATION_COMMANDTIMEOUTMS_MAXIMUM = 30000 as const;
 export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_PARTITIONS_MINIMUM = 1 as const;
 export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_PARTITIONS_MAXIMUM = 1024 as const;
 export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_REPLICATIONFACTOR_MINIMUM = 1 as const;
@@ -1011,6 +1027,9 @@ export const HOST_OPTIONS_RANGE_CONSTRAINTS: readonly HostOptionsRangeConstraint
   { path: "secrets.requestTimeoutMs", minimum: 1, maximum: 30000, integer: true },
   { path: "secrets.refreshBeforeExpiryMs", minimum: 1, maximum: 300000, integer: true },
   { path: "secrets.maxRetries", minimum: 0, maximum: 3, integer: true },
+  { path: "coordination.poolSize", minimum: 1, maximum: 256, integer: true },
+  { path: "coordination.connectTimeoutMs", minimum: 1, maximum: 60000, integer: true },
+  { path: "coordination.commandTimeoutMs", minimum: 1, maximum: 30000, integer: true },
   { path: "jobQueue.topology.partitions", minimum: 1, maximum: 1024, integer: true },
   { path: "jobQueue.topology.replicationFactor", minimum: 1, maximum: 10, integer: true },
   { path: "jobQueue.topology.retentionMs", minimum: 1, maximum: 31536000000, integer: true },

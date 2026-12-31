@@ -65,6 +65,7 @@ export const PROFILE_CAPABILITIES = {
     'adapter-vault',
     'adapter-oidc',
     'adapter-s3',
+    'adapter-redis',
   ],
 } as const;
 export const NATIVE_BRIDGE_ARTIFACT_CAPABILITIES = [
@@ -80,6 +81,7 @@ export const NATIVE_BRIDGE_ARTIFACT_CAPABILITIES = [
   'adapter-vault',
   'adapter-oidc',
   'adapter-s3',
+  'adapter-redis',
   'testing-session',
 ] as const;
 

@@ -8,7 +8,7 @@ use flektor_contracts::ports::{
     EngineActivation, EngineDescriptor, EngineDrainRequest, EngineHeartbeat, EngineLease,
     EngineMembershipConfig, EngineMembershipError, EngineMembershipPort, EngineMembershipQuery,
     EngineMembershipState, EngineRegistration, EngineTermination, ExpiredEngineLease,
-    MAX_ENGINE_LIST_LIMIT,
+    FLOW_CONTROL_BACKEND_MISMATCH, MAX_ENGINE_LIST_LIMIT,
 };
 use serde_json::Value;
 use sqlx::postgres::PgRow as PostgresPgRow;
@@ -18,11 +18,16 @@ use std::fmt::Display;
 use crate::storage_postgres_implementation::PostgresStorage;
 
 const MEMBERSHIP_REGISTER_LOCK_ID: i64 = 0x464c_454b_4d45_4d42;
+const FLOW_CONTROL_CAPABILITY_PREFIX: &str = "flow-control:";
+const LIVE_MEMBERS: &str = "SELECT registration_json FROM flektor_engine_membership
+     WHERE state IN ('starting', 'active', 'draining') AND expires_at > clock_timestamp()
+       AND instance_id <> $1";
 
 #[derive(Clone)]
 pub struct PostgresMembership {
     storage: PostgresStorage,
     config: EngineMembershipConfig,
+    flow_control_backend: Option<String>,
 }
 
 struct Member {
@@ -47,7 +52,76 @@ impl PostgresMembership {
             .require_module(PostgresModule::Cluster)
             .map_err(|error| EngineMembershipError::Validation(error.to_string()))?;
         config.validate()?;
-        Ok(Self { storage, config })
+        Ok(Self {
+            storage,
+            config,
+            flow_control_backend: None,
+        })
+    }
+
+    /// Records that `backend`, and not this storage, holds the flow-control admissions of the Host.
+    ///
+    /// Registration fails while a live member of the database uses a different one, because the
+    /// two would count the same quota in different places.
+    #[must_use]
+    pub fn with_flow_control_backend(mut self, backend: impl Into<String>) -> Self {
+        self.flow_control_backend = Some(backend.into());
+        self
+    }
+
+    /// Fails when a live member counts flow-control quota somewhere else.
+    ///
+    /// A Host calls it before it serves. Registration repeats the check under its lock.
+    pub async fn require_compatible_flow_control(&self) -> Result<(), EngineMembershipError> {
+        let others: Vec<Json<EngineRegistration>> = sqlx::query_scalar(LIVE_MEMBERS)
+            .bind("")
+            .fetch_all(&self.storage.pool)
+            .await
+            .map_err(Self::unavailable)?;
+        let own = self.flow_control_capability_name();
+        Self::require_flow_control(own.as_deref(), &others)
+    }
+
+    fn flow_control_capability_name(&self) -> Option<String> {
+        self.flow_control_backend
+            .as_ref()
+            .map(|backend| format!("{FLOW_CONTROL_CAPABILITY_PREFIX}{backend}"))
+    }
+
+    fn require_flow_control(
+        own: Option<&str>,
+        others: &[Json<EngineRegistration>],
+    ) -> Result<(), EngineMembershipError> {
+        if others
+            .iter()
+            .any(|Json(other)| Self::flow_control_capability(other) != own)
+        {
+            return Err(EngineMembershipError::Conflict(
+                FLOW_CONTROL_BACKEND_MISMATCH.into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn flow_control_capability(registration: &EngineRegistration) -> Option<&str> {
+        registration
+            .capabilities
+            .iter()
+            .find(|capability| capability.starts_with(FLOW_CONTROL_CAPABILITY_PREFIX))
+            .map(String::as_str)
+    }
+
+    /// The caller holds the registration lock, so two Hosts cannot both pass.
+    async fn require_same_flow_control_backend(
+        connection: &mut PgConnection,
+        registration: &EngineRegistration,
+    ) -> Result<(), EngineMembershipError> {
+        let others: Vec<Json<EngineRegistration>> = sqlx::query_scalar(LIVE_MEMBERS)
+            .bind(&registration.instance_id)
+            .fetch_all(connection)
+            .await
+            .map_err(Self::unavailable)?;
+        Self::require_flow_control(Self::flow_control_capability(registration), &others)
     }
 
     fn unavailable(error: impl Display) -> EngineMembershipError {
@@ -287,8 +361,11 @@ impl EngineMembershipPort for PostgresMembership {
     async fn register(
         &self,
         _context: &NodeContext,
-        registration: EngineRegistration,
+        mut registration: EngineRegistration,
     ) -> Result<EngineLease, EngineMembershipError> {
+        registration
+            .capabilities
+            .extend(self.flow_control_capability_name());
         registration.validate()?;
         let mut tx = self.storage.pool.begin().await.map_err(Self::unavailable)?;
         let now = Self::database_now(&mut tx).await?;
@@ -298,6 +375,7 @@ impl EngineMembershipPort for PostgresMembership {
             .await
             .map_err(Self::unavailable)?;
         Self::expire_on(&mut tx, now).await?;
+        Self::require_same_flow_control_backend(&mut tx, &registration).await?;
         if let Some(member) = Self::member_on(&mut tx, &registration.instance_id, true).await? {
             if member.registration != registration {
                 return Err(EngineMembershipError::Conflict(

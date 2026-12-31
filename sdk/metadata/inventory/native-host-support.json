@@ -40,7 +40,8 @@
       "adapter-audit",
       "adapter-vault",
       "adapter-oidc",
-      "adapter-s3"
+      "adapter-s3",
+      "adapter-redis"
     ]
   },
   "artifact": {
@@ -63,6 +64,7 @@
       "adapter-vault",
       "adapter-oidc",
       "adapter-s3",
+      "adapter-redis",
       "testing-session"
     ]
   },

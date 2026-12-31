@@ -17,7 +17,7 @@ use flektor_contracts::ports::{
     FlowControlAdmission, FlowControlAdmissionRequest, FlowControlDirective, FlowControlStorePort,
     ReleaseFlowControl, StartRequest, TransitionDelta,
 };
-use flektor_control_redis::{
+use flektor_host::coordination_redis::{
     RedisCircuitBreakerStore, RedisControlPlane, RedisFlowControlStore, RedisOptions,
 };
 use flektor_host::storage_postgres_implementation::{

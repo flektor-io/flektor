@@ -46,7 +46,6 @@ members = [
     "engine/runtime",
     "engine/host-api",
     "plugins/api",
-    "infrastructure/control/redis",
     "infrastructure/telemetry",
     "hosting",
     "hosting/testkit",
@@ -76,7 +75,6 @@ flektor-runtime = { path = "engine/runtime", version = "0.1.2", default-features
 flektor-plugin-sdk = { path = "plugins/api", version = "0.1.2", default-features = false }
 flektor-host = { path = "hosting", version = "0.1.2", default-features = false }
 flektor-hosting-testkit = { path = "hosting/testkit", version = "0.1.0", default-features = false }
-flektor-control-redis = { package = "flektor-infrastructure-control-redis", path = "infrastructure/control/redis", version = "0.1.0", default-features = false }
 flektor-infrastructure-telemetry = { path = "infrastructure/telemetry", version = "0.1.0", default-features = false }
 flektor-cache = { package = "flektor-connector-cache", path = "connectors/cache", version = "0.1.0" }
 flektor-data-plane = { package = "flektor-connector-data-plane", path = "connectors/data-plane", version = "0.1.0" }
@@ -172,7 +170,7 @@ tar = "0.4"
 tempfile = "3"
 thiserror = "2.0.18"
 tracing = "0.1.41"
-tokio = { version = "1.45.0", default-features = false, features = ["sync", "time", "macros", "rt"] }
+tokio = { version = "1.51.0", default-features = false, features = ["sync", "time", "macros", "rt"] }
 tokio-stream = "0.1.16"
 tokio-util = "0.7.12"
 tower = { version = "0.5.3", features = ["util"] }

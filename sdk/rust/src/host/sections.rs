@@ -17,7 +17,7 @@ mod secrets;
 pub use business_audit::{
     HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
 };
-pub use coordination::HostCoordinationOptions;
+pub use coordination::{HostCoordinationComponent, HostCoordinationOptions};
 pub use event_sources::{HostEventSourceOptions, HostEventSourceScope};
 pub use http_ingress::{
     HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation, HostHttpIngressLimits,
@@ -40,6 +40,7 @@ use std::sync::Arc;
 
 use crate::host::HostVisibilityOptions;
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::ports::CircuitBreakerDecisionStore;
 use flektor_host::host::AdapterBundle;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::PostgresStorage;
@@ -48,7 +49,10 @@ use serde::{Deserialize, Serialize};
 use crate::plugins::api::SecretHandleResolver;
 
 /// What the composition of a section reads from the rest of the Host.
-#[cfg_attr(not(any(feature = "kafka", feature = "s3")), allow(dead_code))]
+#[cfg_attr(
+    not(any(feature = "kafka", feature = "s3", feature = "redis")),
+    allow(dead_code)
+)]
 pub(crate) struct SectionContext<'a> {
     /// The only resolver that adapters receive.
     pub(crate) secrets: Arc<dyn SecretHandleResolver>,
@@ -59,6 +63,8 @@ pub(crate) struct SectionContext<'a> {
     pub(crate) storage: Option<PostgresStorage>,
     /// Whether the storage has the `quarantine` module.
     pub(crate) quarantine: bool,
+    /// The durable record of circuit-breaker decisions.
+    pub(crate) decisions: Option<Arc<dyn CircuitBreakerDecisionStore>>,
     /// The topic of the Kafka job queue, when the options select it.
     pub(crate) jobs_topic: Option<&'a str>,
 }
@@ -136,7 +142,7 @@ impl HostAdapterSections {
         context: &SectionContext<'_>,
     ) -> Result<AdapterBundle, CoreError> {
         if let Some(coordination) = &self.coordination {
-            adapters = coordination.compose(adapters)?;
+            adapters = coordination.compose(adapters, context).await?;
         }
         if let Some(job_queue) = &self.job_queue {
             adapters = job_queue.compose(adapters, context).await?;
@@ -170,50 +176,59 @@ impl HostAdapterSections {
 
 #[cfg(test)]
 mod tests {
-    use flektor_contracts::domain::error::CoreError;
-    use flektor_host::host::AdapterBundle;
     use serde_json::json;
 
-    use std::sync::Arc;
+    use super::HostAdapterSections;
 
-    use super::{HostAdapterSections, SectionContext};
-    use crate::plugins::api::{OperatorError, SecretHandleResolver};
+    /// Every section has a provider when all features are on, so this needs a build without Redis.
+    #[cfg(not(feature = "redis"))]
+    mod without_redis {
+        use std::sync::Arc;
 
-    struct NoSecrets;
+        use flektor_contracts::domain::error::CoreError;
+        use flektor_host::host::AdapterBundle;
+        use serde_json::json;
 
-    impl SecretHandleResolver for NoSecrets {
-        fn resolve(&self, _handle: &str) -> Result<Vec<u8>, OperatorError> {
-            Err(OperatorError::capability_unauthorized("secret handle"))
+        use super::super::{HostAdapterSections, SectionContext};
+        use crate::plugins::api::{OperatorError, SecretHandleResolver};
+
+        struct NoSecrets;
+
+        impl SecretHandleResolver for NoSecrets {
+            fn resolve(&self, _handle: &str) -> Result<Vec<u8>, OperatorError> {
+                Err(OperatorError::capability_unauthorized("secret handle"))
+            }
         }
-    }
 
-    fn context() -> SectionContext<'static> {
-        SectionContext {
-            secrets: Arc::new(NoSecrets),
-            production: false,
-            #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-            storage: None,
-            quarantine: false,
-            jobs_topic: None,
+        #[tokio::test]
+        async fn a_section_that_the_binary_cannot_serve_names_its_capability() {
+            // Arrange
+            let sections: HostAdapterSections = serde_json::from_value(json!({ "coordination": {
+                "backend": "redis",
+                "endpoint": "redis://127.0.0.1:6379",
+                "namespace": "flektor"
+            } }))
+            .expect("sections");
+            let context = SectionContext {
+                secrets: Arc::new(NoSecrets),
+                production: false,
+                #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+                storage: None,
+                quarantine: false,
+                jobs_topic: None,
+                decisions: None,
+            };
+
+            // Act
+            let result = sections.compose(AdapterBundle::new(), &context).await;
+
+            // Assert
+            assert!(matches!(
+                result,
+                Err(CoreError::CapabilityUnavailable { capability })
+                    if capability == "redis coordination"
+            ));
         }
-    }
-
-    #[tokio::test]
-    async fn a_section_that_the_binary_cannot_serve_names_its_capability() {
-        // Arrange
-        let sections: HostAdapterSections =
-            serde_json::from_value(json!({ "coordination": { "backend": "redis" } }))
-                .expect("sections");
-
-        // Act
-        let result = sections.compose(AdapterBundle::new(), &context()).await;
-
-        // Assert
-        assert!(matches!(
-            result,
-            Err(CoreError::CapabilityUnavailable { capability })
-                if capability == "redis coordination"
-        ));
     }
 
     #[test]

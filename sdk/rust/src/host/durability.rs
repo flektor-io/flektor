@@ -2,7 +2,6 @@
 use std::env;
 use std::ffi::OsStr;
 use std::ffi::OsString;
-#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use std::sync::Arc;
 
 use crate::host::HostDurabilityOptions;
@@ -11,6 +10,7 @@ use crate::host::HostVisibilityOptions;
 use crate::host::secret_resolution::{DefaultHostSecretResolver, HostSecretResolutionError};
 use crate::plugins::api::SecretHandleResolver;
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::ports::CircuitBreakerDecisionStore;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
     DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, HumanTaskPort, LockPort,
@@ -18,7 +18,10 @@ use flektor_contracts::ports::{
     TimerPort,
 };
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-use flektor_contracts::ports::{EngineMembershipConfig, EngineMembershipPort};
+use flektor_contracts::ports::{
+    EngineMembershipConfig, EngineMembershipError, EngineMembershipPort,
+    FLOW_CONTROL_BACKEND_MISMATCH,
+};
 use flektor_host::host::AdapterBundle;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::host::{PersistenceBundle, QueueBundle};
@@ -62,15 +65,23 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
     secrets: Option<&dyn SecretHandleResolver>,
     secrets_directory: Option<&OsStr>,
 ) -> Result<Option<AdapterBundle>, CoreError> {
-    let composed =
-        DurabilityComposer::compose(durability, visibility, promises, secrets, secrets_directory)
-            .await?;
+    let composed = DurabilityComposer::compose(
+        durability,
+        visibility,
+        promises,
+        secrets,
+        secrets_directory,
+        None,
+    )
+    .await?;
     Ok(composed.map(|composed| composed.adapters))
 }
 
 /// The storage adapters, and what the adapter sections reuse from them.
 pub(crate) struct ComposedDurability {
     pub(crate) adapters: AdapterBundle,
+    /// The durable record of circuit-breaker decisions.
+    pub(crate) decisions: Option<Arc<dyn CircuitBreakerDecisionStore>>,
     #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
     pub(crate) storage: PostgresStorage,
     /// Whether the storage has the `quarantine` module.
@@ -100,6 +111,7 @@ impl DurabilityComposer {
         promises: &PromiseLimitsConfig,
         secrets: Option<&dyn SecretHandleResolver>,
         secrets_directory: Option<&OsStr>,
+        flow_control_backend: Option<&str>,
     ) -> Result<Option<ComposedDurability>, CoreError> {
         match durability {
             HostDurabilityOptions::Stateless => Ok(None),
@@ -170,14 +182,21 @@ impl DurabilityComposer {
                         .resource(Arc::new(storage.readiness_resource()))
                         .resource(schedule_dispatcher)
                         .postgres_storage(storage.clone());
+                    let decisions: Arc<dyn CircuitBreakerDecisionStore> = Arc::new(storage.clone());
                     if modules.contains(PostgresModule::Cluster) {
-                        let membership: Arc<dyn EngineMembershipPort> = Arc::new(
-                            PostgresMembership::new(
-                                storage.clone(),
-                                EngineMembershipConfig::default(),
-                            )
-                            .map_err(|_| DurabilityComposer::unavailable("engine membership"))?,
-                        );
+                        let mut membership = PostgresMembership::new(
+                            storage.clone(),
+                            EngineMembershipConfig::default(),
+                        )
+                        .map_err(|_| DurabilityComposer::unavailable("engine membership"))?;
+                        if let Some(backend) = flow_control_backend {
+                            membership = membership.with_flow_control_backend(backend);
+                        }
+                        membership
+                            .require_compatible_flow_control()
+                            .await
+                            .map_err(|error| DurabilityComposer::membership_error(&error))?;
+                        let membership: Arc<dyn EngineMembershipPort> = Arc::new(membership);
                         let activation: Arc<dyn DurableActivationPort> = Arc::new(
                             PostgresDurableActivationStore::new(storage.clone())
                                 .map_err(DurabilityComposer::storage_error)?,
@@ -236,6 +255,7 @@ impl DurabilityComposer {
                     }
                     Ok(Some(ComposedDurability {
                         adapters,
+                        decisions: Some(decisions),
                         quarantine: modules.contains(PostgresModule::Quarantine),
                         #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
                         storage,
@@ -275,6 +295,18 @@ impl DurabilityComposer {
             _ => CoreError::Store {
                 reason: "durable storage initialization failed".into(),
             },
+        }
+    }
+
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+    fn membership_error(error: &EngineMembershipError) -> CoreError {
+        let detail = match error {
+            // The only conflict of this check, and it tells the operator what to do.
+            EngineMembershipError::Conflict(_) => FLOW_CONTROL_BACKEND_MISMATCH,
+            _ => "the membership authority is unavailable",
+        };
+        CoreError::Store {
+            reason: format!("engine membership: {detail}"),
         }
     }
 

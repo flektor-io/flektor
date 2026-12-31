@@ -1,11 +1,11 @@
 # Redis control provider
 
-`flektor-infrastructure-control-redis` is the private, opt-in provider for distributed flow control, the
+The `coordination-redis` feature of `flektor-host` is the opt-in provider for distributed flow control, the
 Host-internal cache and cache controls, and circuit-breaker state. It implements the neutral ports
 owned by `engine/ports`; workflow policy, execution journal, receipts, locks, and fencing remain
 owned by their existing layers.
 
-Enable the SDK `redis` feature to include the provider. The default SDK and stateless profile do not
+Enable the SDK `redis` feature and select the `coordination` section of the Host options to use the provider. The default SDK and stateless profile do not
 open Redis connections. Durable-production composition must register a `RedisControlPlane` as a
 `ResourceLifecycle` resource so readiness can verify connectivity, the minimum Redis version, and
 the loaded script hashes before dependent starts are admitted.
@@ -39,7 +39,7 @@ workflow effect, and replay reads that result before querying Redis. The workflo
 journaled workflow admission record.
 
 Real-service conformance tests live in `tests/redis_control.rs`; run them with
-`FLEKTOR_TEST_SERVICES=1 cargo test -p flektor-infrastructure-control-redis --features redis --test redis_control`.
+`FLEKTOR_TEST_SERVICES=1 cargo test -p flektor-host --features coordination-redis,testing --test redis_control`.
 They require Docker and otherwise report an explicit skip. The cross-layer PostgreSQL/Redis
 release and replay scenario is `apps/playground/tests/redis_postgres_release.rs`. Unit
 evidence is in the owner modules under `src/`.

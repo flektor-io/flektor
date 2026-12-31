@@ -25,6 +25,7 @@ service = [
     "flektor-sdk/decimal",
     "flektor-sdk/identity-oidc",
     "flektor-sdk/server",
+    "flektor-sdk/redis",
     "dep:flektor-data-validation",
     "dep:flektor-decision-table",
     "dep:flektor-provider-cache",

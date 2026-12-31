@@ -43,7 +43,6 @@
     "flektor-core": 417,
     "flektor-host": 570,
     "flektor-hosting-testkit": 0,
-    "flektor-infrastructure-control-redis": 0,
     "flektor-infrastructure-telemetry": 1,
     "flektor-operation-catalog-exporter": 0,
     "flektor-plugin-sdk": 43,

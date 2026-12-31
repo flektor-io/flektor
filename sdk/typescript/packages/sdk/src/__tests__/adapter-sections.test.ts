@@ -20,7 +20,13 @@ describe('Host adapter sections', () => {
 
   test('names the capability that the runtime lacks', () => {
     // Arrange
-    const options = { coordination: { backend: 'redis' as const } };
+    const options = {
+      coordination: {
+        backend: 'redis' as const,
+        endpoint: 'rediss://redis:6379/0',
+        namespace: 'payments',
+      },
+    };
 
     // Act
     const check = () => requireAdapterCapabilities(options, ['graph']);
@@ -31,7 +37,13 @@ describe('Host adapter sections', () => {
 
   test('accepts a section that the runtime declares', () => {
     // Arrange
-    const options = { coordination: { backend: 'redis' as const } };
+    const options = {
+      coordination: {
+        backend: 'redis' as const,
+        endpoint: 'rediss://redis:6379/0',
+        namespace: 'payments',
+      },
+    };
 
     // Act
     const check = () => requireAdapterCapabilities(options, ['adapter-redis']);
