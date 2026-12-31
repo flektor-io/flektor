@@ -12,7 +12,9 @@ use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_host::secrets::file::FileSecretProvider;
 use serde_json::Value;
 
-use crate::host::durability::{configured_durability_adapters, secrets_directory_from_environment};
+use crate::host::durability::{
+    configured_durability_adapters_with_secrets_directory, secrets_directory_from_environment,
+};
 use crate::host::{HostDurabilityOptions, NormalizedHostConfig};
 use crate::plugins::api::SecretHandleResolver;
 
@@ -27,10 +29,12 @@ impl NormalizedHostConfig {
         &self,
         secrets: &dyn SecretHandleResolver,
     ) -> Result<Option<AdapterBundle>, CoreError> {
-        configured_durability_adapters(
+        configured_durability_adapters_with_secrets_directory(
             &self.durability,
+            self.sections.visibility.as_ref(),
             &self.engine_runtime.promises,
             Some(secrets),
+            None,
         )
         .await?
         .map(|adapters| self.sections.compose(adapters))
@@ -99,6 +103,15 @@ impl SecretSources {
         {
             storage.push(connection.reference.clone());
             storage.extend(promise_escrow_key.iter().map(|key| key.reference.clone()));
+        }
+        if let Some(visibility) = &config.sections.visibility {
+            storage.push(visibility.cursor_key.reference.clone());
+            storage.extend(
+                visibility
+                    .previous_cursor_key
+                    .iter()
+                    .map(|key| key.reference.clone()),
+            );
         }
         let mut references = storage.clone();
         if let Some(otlp) = &config.otlp {

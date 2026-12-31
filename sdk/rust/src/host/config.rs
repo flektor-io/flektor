@@ -31,7 +31,7 @@ use crate::host::internal::HostServerOptions;
 use crate::host::{
     CapacityFindingSeverity, HostAdapterSections, HostBusinessAuditOptions,
     HostCoordinationOptions, HostEventSourceOptions, HostHttpIngressOptions, HostJobQueueOptions,
-    HostObjectStorageOptions, HostProfileSelection, HostSecretsOptions,
+    HostObjectStorageOptions, HostProfileSelection, HostSecretsOptions, HostVisibilityOptions,
 };
 use crate::plugins::api::ConnectorProfile;
 use crate::runtime::{RemoteAuxiliaryPort, RuntimeConfig, WorkflowRegistryLimits};
@@ -591,6 +591,7 @@ impl HostStorageModule {
                 | Self::Quarantine
                 | Self::Locks
                 | Self::HumanTasks
+                | Self::Visibility
         )
     }
 }
@@ -639,6 +640,12 @@ impl HostDurabilityOptions {
                 Ok(())
             }
         }
+    }
+
+    /// Reports whether PostgreSQL durability lists the `visibility` module.
+    fn selects_visibility(&self) -> bool {
+        matches!(self, Self::Postgres { modules, .. }
+            if modules.contains(&HostStorageModule::Visibility))
     }
 
     /// Returns whether this configuration keeps workflow state in memory only.
@@ -1104,6 +1111,7 @@ pub struct HostConfigEnvelope {
     object_storage: Option<HostObjectStorageOptions>,
     http_ingress: Option<HostHttpIngressOptions>,
     business_audit: Option<HostBusinessAuditOptions>,
+    visibility: Option<HostVisibilityOptions>,
     runtime: Option<RuntimeConfig>,
     workflow_call_poll_interval_ms: Option<u64>,
     worker: Option<HostWorkerOptions>,
@@ -1317,6 +1325,7 @@ impl HostConfigEnvelope {
             object_storage: options.storage.adapter_sections.object_storage.clone(),
             http_ingress: options.storage.adapter_sections.http_ingress.clone(),
             business_audit: options.storage.adapter_sections.business_audit.clone(),
+            visibility: options.storage.adapter_sections.visibility.clone(),
             runtime: Some(options.storage.runtime.clone()),
             workflow_call_poll_interval_ms: options.limits.workflow_call_poll_interval_ms,
             worker: Some(options.storage.worker.clone()),
@@ -1356,6 +1365,7 @@ impl HostConfigEnvelope {
             object_storage: self.object_storage.take(),
             http_ingress: self.http_ingress.take(),
             business_audit: self.business_audit.take(),
+            visibility: self.visibility.take(),
         }
     }
 
@@ -1965,6 +1975,11 @@ impl HostConfigNormalizer {
         {
             return Err(HostConfigError::invalid(format!("hostConfig.{section}")));
         }
+        if let Some(visibility) = &sections.visibility
+            && !(visibility.is_valid() && envelope.durability.selects_visibility())
+        {
+            return Err(HostConfigError::invalid("hostConfig.visibility"));
+        }
         if envelope.listener.probe_endpoints == Some(true)
             && !envelope.listener.http_bind.ip().is_loopback()
             && !envelope.listener.allow_non_loopback
@@ -2017,12 +2032,16 @@ impl HostConfigNormalizer {
         let tenant_quota_defaults = envelope.tenant_quotas.clone();
         let engine_membership_adapter_configured =
             envelope.adapters.contains_key("engineMembership");
+        let mut engine_runtime = host_runtime.config;
+        if sections.visibility.is_some() {
+            engine_runtime.visibility.enabled = true;
+        }
         Ok(NormalizedHostConfig {
             host_profile,
             durability: envelope.durability,
             sections,
             runtime,
-            engine_runtime: host_runtime.config,
+            engine_runtime,
             workflow_registry_limits,
             worker_concurrency_host_option: host_runtime.worker_concurrency_host_option,
             worker_concurrency_environment: host_runtime.worker_concurrency_environment,

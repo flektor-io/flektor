@@ -185,6 +185,8 @@ mod session;
 #[cfg(feature = "protocol")]
 mod types;
 #[cfg(feature = "protocol")]
+mod visibility_wire;
+#[cfg(feature = "protocol")]
 mod waits;
 #[cfg(feature = "protocol")]
 mod worker;

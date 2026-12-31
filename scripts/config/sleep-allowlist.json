@@ -113,8 +113,8 @@
     },
     {
       "path": "sdk/rust/tests/host_composition.rs",
-      "count": 1,
-      "reason": "PostgreSQL runs in a separate container and schedules the delay with its own clock. The test polls the execution of the reopened Host under a bounded timeout; Tokio virtual time cannot advance that container."
+      "count": 2,
+      "reason": "PostgreSQL runs in a separate container, so Tokio virtual time cannot advance it. One test polls the execution of the reopened Host under a bounded timeout. The other polls the execution search while the indexer catches up, at most 40 times and 500 ms apart, to stay within the query quota of the Host."
     }
   ]
 }

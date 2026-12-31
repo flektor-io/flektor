@@ -81,6 +81,7 @@ use workflow_handlers::WorkflowRoute;
 
 pub(crate) mod json_codec;
 mod proto_json;
+mod visibility_json;
 
 pub const MAX_REQUEST_BYTES: usize = DEFAULT_MAX_REQUEST_BYTES as usize;
 pub const CONNECT_JSON_BODY_READ_TIMEOUT: Duration =
@@ -762,6 +763,7 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
             Err(error) => return error_response(StatusCode::BAD_REQUEST, &error.to_string()),
         }
     };
+    let value = visibility_json::canonical_search_request(&path, value);
     if let Err((status, message)) = proto_json::validate_request(&path, &value) {
         return error_response(status, &message);
     }

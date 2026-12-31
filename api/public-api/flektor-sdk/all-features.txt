@@ -5858,6 +5858,7 @@ pub flektor_sdk::host::HostAdapterSections::http_ingress: core::option::Option<f
 pub flektor_sdk::host::HostAdapterSections::job_queue: core::option::Option<flektor_sdk::host::HostJobQueueOptions>
 pub flektor_sdk::host::HostAdapterSections::object_storage: core::option::Option<flektor_sdk::host::HostObjectStorageOptions>
 pub flektor_sdk::host::HostAdapterSections::secrets: core::option::Option<flektor_sdk::host::HostSecretsOptions>
+pub flektor_sdk::host::HostAdapterSections::visibility: core::option::Option<flektor_sdk::host::HostVisibilityOptions>
 impl core::clone::Clone for flektor_sdk::host::HostAdapterSections
 pub fn flektor_sdk::host::HostAdapterSections::clone(&self) -> flektor_sdk::host::HostAdapterSections
 impl core::cmp::Eq for flektor_sdk::host::HostAdapterSections
@@ -6194,6 +6195,52 @@ impl core::marker::Unpin for flektor_sdk::host::HostStorageModuleVersion
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostStorageModuleVersion
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostStorageModuleVersion
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostStorageModuleVersion
+#[non_exhaustive] pub struct flektor_sdk::host::HostVisibilityOptions
+pub flektor_sdk::host::HostVisibilityOptions::cursor_key: flektor_contracts::ports::secrets::SecretRef
+pub flektor_sdk::host::HostVisibilityOptions::previous_cursor_key: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
+pub flektor_sdk::host::HostVisibilityOptions::scopes: alloc::vec::Vec<flektor_sdk::host::HostVisibilityScope>
+impl core::clone::Clone for flektor_sdk::host::HostVisibilityOptions
+pub fn flektor_sdk::host::HostVisibilityOptions::clone(&self) -> flektor_sdk::host::HostVisibilityOptions
+impl core::cmp::Eq for flektor_sdk::host::HostVisibilityOptions
+impl core::cmp::PartialEq for flektor_sdk::host::HostVisibilityOptions
+pub fn flektor_sdk::host::HostVisibilityOptions::eq(&self, &flektor_sdk::host::HostVisibilityOptions) -> bool
+impl core::fmt::Debug for flektor_sdk::host::HostVisibilityOptions
+pub fn flektor_sdk::host::HostVisibilityOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostVisibilityOptions
+impl serde_core::ser::Serialize for flektor_sdk::host::HostVisibilityOptions
+pub fn flektor_sdk::host::HostVisibilityOptions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostVisibilityOptions
+pub fn flektor_sdk::host::HostVisibilityOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostVisibilityOptions
+impl core::marker::Send for flektor_sdk::host::HostVisibilityOptions
+impl core::marker::Sync for flektor_sdk::host::HostVisibilityOptions
+impl core::marker::Unpin for flektor_sdk::host::HostVisibilityOptions
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostVisibilityOptions
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostVisibilityOptions
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostVisibilityOptions
+#[non_exhaustive] pub struct flektor_sdk::host::HostVisibilityScope
+pub flektor_sdk::host::HostVisibilityScope::environment: alloc::string::String
+pub flektor_sdk::host::HostVisibilityScope::namespace: alloc::string::String
+pub flektor_sdk::host::HostVisibilityScope::organization: alloc::string::String
+impl core::clone::Clone for flektor_sdk::host::HostVisibilityScope
+pub fn flektor_sdk::host::HostVisibilityScope::clone(&self) -> flektor_sdk::host::HostVisibilityScope
+impl core::cmp::Eq for flektor_sdk::host::HostVisibilityScope
+impl core::cmp::PartialEq for flektor_sdk::host::HostVisibilityScope
+pub fn flektor_sdk::host::HostVisibilityScope::eq(&self, &flektor_sdk::host::HostVisibilityScope) -> bool
+impl core::fmt::Debug for flektor_sdk::host::HostVisibilityScope
+pub fn flektor_sdk::host::HostVisibilityScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_sdk::host::HostVisibilityScope
+impl serde_core::ser::Serialize for flektor_sdk::host::HostVisibilityScope
+pub fn flektor_sdk::host::HostVisibilityScope::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::host::HostVisibilityScope
+pub fn flektor_sdk::host::HostVisibilityScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for flektor_sdk::host::HostVisibilityScope
+impl core::marker::Send for flektor_sdk::host::HostVisibilityScope
+impl core::marker::Sync for flektor_sdk::host::HostVisibilityScope
+impl core::marker::Unpin for flektor_sdk::host::HostVisibilityScope
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostVisibilityScope
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostVisibilityScope
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostVisibilityScope
 #[non_exhaustive] pub struct flektor_sdk::host::HostWorkerOptions
 pub flektor_sdk::host::HostWorkerOptions::claim_lease_ms: core::option::Option<u64>
 pub flektor_sdk::host::HostWorkerOptions::concurrency: core::option::Option<usize>

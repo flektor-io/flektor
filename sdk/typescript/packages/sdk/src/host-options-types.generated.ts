@@ -69,6 +69,18 @@ export interface HostBusinessAuditOptions {
 
 export type HostSchemaSchemaHostBusinessAuditBackend = "postgres";
 
+export interface HostVisibilityOptions {
+  readonly cursorKey: HostSchemaSecretRef;
+  readonly previousCursorKey?: HostSchemaSecretRef;
+  readonly scopes: readonly HostSchemaHostVisibilityScope[];
+}
+
+export interface HostSchemaHostVisibilityScope {
+  readonly organization: string;
+  readonly namespace: string;
+  readonly environment: string;
+}
+
 export interface HostRuntimeOptions {
   readonly profile?: HostSchemaSchemaRuntimeConfigProfile;
   readonly host?: HostSchemaRuntimeHost;

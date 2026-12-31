@@ -382,8 +382,10 @@ optional sections. Each one selects a shipped provider by its `backend`.
 | `objectStorage` | `s3` | `adapter-s3` |
 | `httpIngress` | none | `adapter-http-ingress` |
 | `businessAudit` | `postgres` | `adapter-audit` |
+| `visibility` | none, part of PostgreSQL durability | none |
 
-No section has a provider yet. A Host that receives one does not start: the native Host returns
+`visibility` is served by every Host with PostgreSQL storage that lists the `visibility` module. The
+other sections have no provider yet. A Host that receives one does not start: the native Host returns
 `CapabilityUnavailable` with the name of the capability, and the TypeScript SDK fails before it
 starts the runtime. Every section except `secrets` requires `durability.backend = postgres`.
 

@@ -317,7 +317,9 @@ fn serde_request_message(
         if result.contains_key(name)
             || field.proto3_optional == Some(true)
             || field.oneof_index.is_some()
-            || field.r#type() == Type::Message
+            // A singular message stays absent. A repeated one is an empty list.
+            || (field.r#type() == Type::Message
+                && field.label() != FieldDescriptorProtoLabel::Repeated)
         {
             continue;
         }

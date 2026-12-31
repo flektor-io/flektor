@@ -18,7 +18,7 @@ use tokio::{task::yield_now, time::sleep};
 
 use async_trait::async_trait;
 use flektor_contracts::domain::error::ErrorCode;
-use flektor_contracts::ports::SecretRef;
+use flektor_contracts::ports::{SecretRef, VisibilityFilter, VisibilityOrder, VisibilityQuery};
 #[cfg(all(
     feature = "postgres",
     feature = "protocol",
@@ -47,7 +47,9 @@ use flektor_sdk::host::{
     HostDurabilityOptions, HostExecutionOptions, HostWorkerOptions, WorkflowExtension,
 };
 #[cfg(feature = "postgres")]
-use flektor_sdk::host::{HostStorage, HostStorageBase, HostStorageModule};
+use flektor_sdk::host::{
+    HostAdapterSections, HostStorage, HostStorageBase, HostStorageModule, HostVisibilityOptions,
+};
 use flektor_sdk::plugins::api::{
     CAPABILITY_PROVIDER_FAILED, CapabilityInvoker, ConnectorPackage, ConnectorPackagePin,
     ConnectorProfile, EffectClass, EffectDeclaration, HTTP_REQUEST_CAPABILITY, Invocation,
@@ -279,6 +281,7 @@ impl SecretHandleResolver for PostgresHostSecretResolver {
         match handle {
             "postgres/test-host-dsn" => Ok(self.0.as_bytes().to_vec()),
             "promises/test-escrow-key" => Ok("5a".repeat(32).into_bytes()),
+            "visibility/test-cursor-key" => Ok("7b".repeat(32).into_bytes()),
             _ => Err(OperatorError::new(
                 "secret.not_found",
                 "secret is unavailable",
@@ -555,6 +558,99 @@ async fn wait_for_end(host: &Flektor, execution: &ExecutionRef) -> TestResult<Ex
         }
     })
     .await?
+}
+
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+fn test_visibility() -> Result<HostVisibilityOptions, serde_json::Error> {
+    serde_json::from_value(json!({
+        "cursorKey": {"type": "secret_ref", "ref": "visibility/test-cursor-key"},
+        "scopes": [{"organization": "test-org", "namespace": "test-project", "environment": "test"}]
+    }))
+}
+
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+#[tokio::test]
+async fn a_postgres_host_with_the_visibility_module_searches_a_completed_execution() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let durability = HostDurabilityOptions::Postgres {
+        connection: SecretRef::new("postgres/test-host-dsn"),
+        schema: Some("flektor_host_search".into()),
+        base: None,
+        modules: vec![HostStorageModule::Visibility],
+        promise_escrow_key: None,
+    };
+    let mut sections = HostAdapterSections::default();
+    sections.visibility = Some(test_visibility().expect("visibility options"));
+    let options = HostOptions::builder()
+        .storage(
+            StorageOptions::default()
+                .with_durability(
+                    durability.clone(),
+                    HostWorkerOptions::default(),
+                    HostExecutionOptions::default(),
+                )
+                .with_adapter_sections(sections),
+        )
+        .build()
+        .expect("valid Host durability options");
+    HostStorage::migrate(&durability, Some(resolver.as_ref()))
+        .await
+        .expect("apply PostgreSQL migrations explicitly");
+    let host = Flektor::builder(Scope::new("test-org", "test-project", "test"))
+        .options(options)
+        .secret_handle_resolver(resolver)
+        .build()
+        .await
+        .expect("build PostgreSQL Host with search");
+    let registration = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "postgres-search", "entry": ["finish"]},
+            "nodes": [{"id": "finish", "operation": "core.end", "input": {}}],
+            "edges": []
+        }))
+        .await
+        .expect("register a workflow");
+    host.run(registration.workflow_id, json!({}))
+        .await
+        .expect("run the workflow");
+
+    // Act
+    let filter = VisibilityFilter {
+        workflow_ids: vec!["postgres-search".to_owned()],
+        ..VisibilityFilter::default()
+    };
+    let mut matches = 0;
+    // The Host limits the queries per minute, so the test polls slowly and only a few times.
+    for _ in 0..40 {
+        let page = host
+            .executions()
+            .search(VisibilityQuery {
+                filter: filter.clone(),
+                page_size: 10,
+                order: VisibilityOrder::default(),
+                cursor: None,
+            })
+            .await
+            .expect("search executions");
+        matches = page.executions.len();
+        if matches == 1 {
+            break;
+        }
+        sleep(Duration::from_millis(500)).await;
+    }
+
+    // Assert
+    let count = host
+        .executions()
+        .count(filter)
+        .await
+        .expect("count executions");
+    assert_eq!(matches, 1);
+    assert_eq!(count.count, 1);
 }
 
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
@@ -1326,6 +1422,11 @@ impl ModuleHost {
         let promise_escrow_key = modules
             .contains(&HostStorageModule::Promises)
             .then(|| SecretRef::new("promises/test-escrow-key"));
+        let mut sections = HostAdapterSections::default();
+        sections.visibility = modules
+            .contains(&HostStorageModule::Visibility)
+            .then(test_visibility)
+            .transpose()?;
         let durability = HostDurabilityOptions::Postgres {
             connection: SecretRef::new("postgres/test-host-dsn"),
             schema: None,
@@ -1335,11 +1436,15 @@ impl ModuleHost {
         };
         HostStorage::migrate(&durability, Some(resolver.as_ref())).await?;
         let options = HostOptions::builder()
-            .storage(StorageOptions::default().with_durability(
-                durability,
-                HostWorkerOptions::default(),
-                HostExecutionOptions::default(),
-            ))
+            .storage(
+                StorageOptions::default()
+                    .with_durability(
+                        durability,
+                        HostWorkerOptions::default(),
+                        HostExecutionOptions::default(),
+                    )
+                    .with_adapter_sections(sections),
+            )
             .build()?;
         Ok(Self { options, resolver })
     }
