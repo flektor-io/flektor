@@ -119,6 +119,8 @@ impl Default for HostBuilder {
     fn default() -> Self {
         Self {
             state: HostState {
+                #[cfg(feature = "ingress-http")]
+                http_ingress: None,
                 mode: HostMode::Production,
                 engine_identity: EngineIdentityOptions::default(),
                 ports: RuntimePorts::default(),

@@ -65,6 +65,8 @@ import type {
   PreviewRestartResponse,
   PublishEventRequest,
   PublishEventResponse,
+  RegisterSourceBindingResponse,
+  SourceBinding,
   RestartAsNewRequest,
   RestartReceipt,
   ResetToPointRequest,
@@ -516,6 +518,16 @@ export type EventPublishOptions = Omit<PublishEventRequest, 'scope'> & {
   readonly scope?: Scope;
 };
 
+export type SourceBindingOptions = Omit<
+  SourceBinding,
+  'sourceKind' | 'revision' | 'enabled'
+> & {
+  readonly scope?: Scope;
+  readonly sourceKind?: string;
+  readonly revision?: number;
+  readonly enabled?: boolean;
+};
+
 export type ExecutionStatusSnapshot = {
   readonly executionId: string;
   readonly status: ExecutionStatus;
@@ -724,6 +736,9 @@ export interface Worker {
     scope?: Scope,
   ): Promise<CommandReceiptResult>;
   publishEvent(options: EventPublishOptions): Promise<PublishEventResponse>;
+  registerSourceBinding(
+    options: SourceBindingOptions,
+  ): Promise<RegisterSourceBindingResponse>;
   settlePromise(
     token: string,
     outcome: { readonly value: JsonValue } | { readonly error: PromiseError },
@@ -2339,6 +2354,26 @@ class RemoteRuntime implements Worker {
     this.ensureOpen();
     return this.client.publishEvent(
       { ...options, scope: options.scope ?? this.scope },
+      this.timeoutMs === undefined ? undefined : { timeoutMs: this.timeoutMs },
+    );
+  }
+
+  async registerSourceBinding(
+    options: SourceBindingOptions,
+  ): Promise<RegisterSourceBindingResponse> {
+    this.ensureOpen();
+    const {
+      scope,
+      sourceKind = 'http',
+      revision = 1,
+      enabled = true,
+      ...binding
+    } = options;
+    return this.client.registerSourceBinding(
+      {
+        scope: scope ?? this.scope,
+        binding: { ...binding, sourceKind, revision, enabled },
+      },
       this.timeoutMs === undefined ? undefined : { timeoutMs: this.timeoutMs },
     );
   }

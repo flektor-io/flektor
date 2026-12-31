@@ -1619,6 +1619,8 @@ impl FlektorRuntime {
         );
         bind_quarantine_source(&host);
         attach_event_consumers(&host)?;
+        #[cfg(feature = "ingress-http")]
+        host.install_http_ingress()?;
         Ok(Self {
             host,
             decimal_expressions_enabled,

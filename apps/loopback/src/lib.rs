@@ -1029,6 +1029,7 @@ fn bridge_capabilities() -> Vec<&'static str> {
     if cfg!(feature = "service") {
         capabilities.extend([
             "http",
+            "adapter-http-ingress",
             "cache-redis",
             "data-validation",
             "decision-table",

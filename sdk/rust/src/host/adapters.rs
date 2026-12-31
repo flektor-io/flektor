@@ -234,6 +234,9 @@ impl SecretSources {
         {
             Self::collect(&object_storage, &mut references);
         }
+        if let Some(http_ingress) = &config.sections.http_ingress {
+            references.extend(http_ingress.secret_references().map(str::to_owned));
+        }
         Self {
             storage,
             references,

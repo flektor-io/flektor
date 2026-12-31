@@ -80,6 +80,7 @@ fn universal_bridge_reports_artifact_capabilities_and_runtime_profile_selection_
     }
     expected.extend([
         "http",
+        "adapter-http-ingress",
         "cache-redis",
         "data-validation",
         "decision-table",

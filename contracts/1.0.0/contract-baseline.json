@@ -2,8 +2,7 @@
   "schemaVersion": 1,
   "contractVersion": "1.0.0",
   "compatibleWith": [
-    "sha256:4920ce31cf1cd4b2b219c356b189dcd303a0702a782c8df1b702727d1d0d0d0b",
-    "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4"
+    "sha256:4920ce31cf1cd4b2b219c356b189dcd303a0702a782c8df1b702727d1d0d0d0b"
   ],
   "abi": {
     "primitives": [
@@ -1425,17 +1424,6 @@
       "auditPolicy": "required",
       "nature": [
         "local",
-        "remote"
-      ]
-    },
-    {
-      "name": "host.ingress.quarantine.list",
-      "permission": "ingress.reprocess",
-      "stability": "experimental",
-      "changeClass": "read_only",
-      "rollback": "not_applicable",
-      "auditPolicy": "best_effort",
-      "nature": [
         "remote"
       ]
     },
@@ -7348,6 +7336,10 @@
       "keyFields": [
         "event_id"
       ]
+    },
+    "flektor.control.v1.ControlService.RegisterSourceBinding": {
+      "idempotent": true,
+      "receipt": false
     },
     "flektor.control.v1.ControlService.GetHostStatus": {
       "idempotent": true,
@@ -25928,9 +25920,6 @@
             "businessAudit": {
               "$ref": "#/$defs/hostBusinessAudit"
             },
-            "visibility": {
-              "$ref": "#/$defs/hostVisibility"
-            },
             "durability": {
               "$ref": "#/$defs/hostDurability"
             },
@@ -26263,147 +26252,18 @@
             }
           }
         },
-        "hostKafkaSecurity": {
-          "description": "Transport security of a Kafka cluster. The default is plaintext, accepted only for loopback outside the durable-production profile. saslTls requires mechanism, username, and password.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "protocol"
-          ],
-          "properties": {
-            "protocol": {
-              "enum": [
-                "plaintext",
-                "tls",
-                "saslTls"
-              ]
-            },
-            "mechanism": {
-              "enum": [
-                "PLAIN",
-                "SCRAM-SHA-256",
-                "SCRAM-SHA-512"
-              ]
-            },
-            "username": {
-              "$ref": "#/$defs/secretRef"
-            },
-            "password": {
-              "$ref": "#/$defs/secretRef"
-            },
-            "ca": {
-              "$ref": "#/$defs/secretRef"
-            }
-          }
-        },
-        "hostKafkaTopology": {
-          "description": "Topology of a topic that the Host creates or verifies.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "partitions",
-            "replicationFactor",
-            "retentionMs"
-          ],
-          "properties": {
-            "partitions": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1024
-            },
-            "replicationFactor": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 10
-            },
-            "retentionMs": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 31536000000
-            }
-          }
-        },
-        "hostEventSourceScope": {
-          "description": "Scope of the source binding of an event source.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "organization",
-            "project",
-            "environment"
-          ],
-          "properties": {
-            "organization": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "project": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "environment": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            }
-          }
-        },
         "hostJobQueue": {
           "description": "Job queue that replaces the queue of the storage.",
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "backend",
-            "bootstrapServers",
-            "topic",
-            "groupId"
+            "backend"
           ],
           "properties": {
             "backend": {
               "enum": [
                 "kafka"
               ]
-            },
-            "bootstrapServers": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 1024,
-              "description": "Comma-separated host:port pairs."
-            },
-            "topic": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 249,
-              "pattern": "^[A-Za-z0-9._-]+$"
-            },
-            "groupId": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128,
-              "pattern": "^[A-Za-z0-9._-]+$"
-            },
-            "topology": {
-              "$ref": "#/$defs/hostKafkaTopology"
-            },
-            "security": {
-              "$ref": "#/$defs/hostKafkaSecurity"
-            },
-            "maxMessageBytes": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 16777216
-            },
-            "maxInFlight": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 4096
-            },
-            "maxInFlightBytes": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 67108864
             }
           }
         },
@@ -26412,62 +26272,13 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "backend",
-            "name",
-            "bootstrapServers",
-            "topic",
-            "groupId",
-            "scope"
+            "backend"
           ],
           "properties": {
             "backend": {
               "enum": [
                 "kafka"
               ]
-            },
-            "name": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "pattern": "^[A-Za-z0-9._-]+$"
-            },
-            "bootstrapServers": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 1024,
-              "description": "Comma-separated host:port pairs."
-            },
-            "topic": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 249,
-              "pattern": "^[A-Za-z0-9._-]+$"
-            },
-            "groupId": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128,
-              "pattern": "^[A-Za-z0-9._-]+$"
-            },
-            "scope": {
-              "$ref": "#/$defs/hostEventSourceScope"
-            },
-            "bindingId": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128,
-              "description": "Source binding that receives the events. The default is name."
-            },
-            "topology": {
-              "$ref": "#/$defs/hostKafkaTopology"
-            },
-            "security": {
-              "$ref": "#/$defs/hostKafkaSecurity"
-            },
-            "maxMessageBytes": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 16777216
             }
           }
         },
@@ -26490,7 +26301,266 @@
           "description": "HTTP listener that receives events.",
           "type": "object",
           "additionalProperties": false,
-          "properties": {}
+          "required": [
+            "listen",
+            "routes"
+          ],
+          "properties": {
+            "listen": {
+              "type": "string",
+              "minLength": 1
+            },
+            "globalConcurrency": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxConnections": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "routes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/hostHttpIngressRoute"
+              }
+            }
+          }
+        },
+        "hostHttpIngressRoute": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "scope",
+            "bindingId",
+            "principal"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "scope": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "organization",
+                "project",
+                "environment"
+              ],
+              "properties": {
+                "organization": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "project": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "environment": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "bindingId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "principal": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "subject",
+                "kind"
+              ],
+              "properties": {
+                "subject": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "enum": [
+                    "system",
+                    "user",
+                    "service",
+                    "delegated"
+                  ]
+                },
+                "onBehalfOf": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "profile": {
+              "$ref": "#/$defs/hostHttpIngressProfile"
+            },
+            "bearer": {
+              "$ref": "#/$defs/hostHttpIngressSecrets"
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxBodyBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "requestDeadlineMs": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "requestsPerSecond": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "maxConcurrency": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "allowedRemoteIps": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "hostHttpIngressProfile": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "cloudEvents"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "secrets",
+                "source",
+                "events"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "github"
+                  ]
+                },
+                "secrets": {
+                  "$ref": "#/$defs/hostHttpIngressSecrets"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "installation": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "jsonPointer",
+                    "allowedIds"
+                  ],
+                  "properties": {
+                    "jsonPointer": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "allowedIds": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "events": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "required"
+                    ],
+                    "properties": {
+                      "required": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "identity": {
+                        "enum": [
+                          "payloadDigest",
+                          "deliveryGuid"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "hostHttpIngressSecrets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "current"
+          ],
+          "properties": {
+            "current": {
+              "$ref": "#/$defs/hostHttpIngressSecret"
+            },
+            "next": {
+              "$ref": "#/$defs/hostHttpIngressSecret"
+            }
+          }
+        },
+        "hostHttpIngressSecret": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "secret",
+            "notBefore",
+            "notAfter"
+          ],
+          "properties": {
+            "secret": {
+              "$ref": "#/$defs/secretRef"
+            },
+            "notBefore": {
+              "type": "string",
+              "minLength": 1
+            },
+            "notAfter": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         },
         "hostBusinessAudit": {
           "description": "Append-only business audit store.",
@@ -26541,7 +26611,7 @@
               ]
             },
             "modules": {
-              "description": "Schema modules to add to the base. The modules that they require are added too. Only promises, schedules, quarantine, locks, human-tasks and visibility add an SDK feature beyond the base; the other optional modules only create their tables.",
+              "description": "Schema modules to add to the base. The modules that they require are added too. Only promises and schedules add an SDK feature beyond the base; the other optional modules only create their tables.",
               "type": "array",
               "uniqueItems": true,
               "items": {
@@ -26619,59 +26689,6 @@
               }
             }
           ]
-        },
-        "hostVisibility": {
-          "description": "Execution search. It requires the visibility module of PostgreSQL durability.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "cursorKey",
-            "scopes"
-          ],
-          "properties": {
-            "cursorKey": {
-              "description": "Secret with 64 hexadecimal characters that signs page cursors. Every Host of the database must use the same one.",
-              "$ref": "#/$defs/secretRef"
-            },
-            "previousCursorKey": {
-              "description": "The previous cursor key, valid for pages that are open during a key change.",
-              "$ref": "#/$defs/secretRef"
-            },
-            "scopes": {
-              "description": "Scopes that the Host indexes.",
-              "type": "array",
-              "minItems": 1,
-              "items": {
-                "$ref": "#/$defs/hostVisibilityScope"
-              }
-            }
-          }
-        },
-        "hostVisibilityScope": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "organization",
-            "namespace",
-            "environment"
-          ],
-          "properties": {
-            "organization": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Organization of the scope."
-            },
-            "namespace": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Namespace of the scope."
-            },
-            "environment": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Environment of the scope."
-            }
-          }
         },
         "secretRef": {
           "type": "object",
@@ -32982,34 +32999,6 @@
         "quarantine_ids": 3,
         "expected_state": 4
       },
-      "flektor.admin.v1.ListQuarantinedRequest": {
-        "scope": 1,
-        "state": 2,
-        "page_size": 3,
-        "page_token": 4
-      },
-      "flektor.admin.v1.QuarantinedRecord": {
-        "quarantine_id": 1,
-        "organization_id": 2,
-        "project_id": 3,
-        "environment": 4,
-        "binding_id": 5,
-        "binding_revision": 6,
-        "topic": 7,
-        "partition": 8,
-        "offset": 9,
-        "poison_code": 10,
-        "payload_size": 11,
-        "payload_available": 12,
-        "state": 13,
-        "revision": 14,
-        "failure_code": 15,
-        "quarantined_at_unix_ms": 16
-      },
-      "flektor.admin.v1.ListQuarantinedResponse": {
-        "items": 1,
-        "next_page_token": 2
-      },
       "flektor.admin.v1.AdminConfigRejection": {
         "code": 1,
         "keys": 2
@@ -34571,6 +34560,14 @@
         "delivered_waits": 2,
         "duplicate": 3
       },
+      "flektor.control.v1.RegisterSourceBindingRequest": {
+        "scope": 1,
+        "binding_json": 2
+      },
+      "flektor.control.v1.RegisterSourceBindingResponse": {
+        "binding_id": 1,
+        "revision": 2
+      },
       "flektor.control.v1.ExportReplayRequest": {
         "scope": 1,
         "execution": 2
@@ -34792,17 +34789,6 @@
         "failed": 7,
         "pin_count": 8,
         "pins_available": 9
-      },
-      "flektor.control.v1.ArtifactRequest": {
-        "scope": 1,
-        "operation": 2,
-        "input_json": 3,
-        "data": 4,
-        "deadline_ms": 5
-      },
-      "flektor.control.v1.ArtifactResponse": {
-        "output_json": 1,
-        "data": 2
       }
     },
     "crates/hosts/protocol/proto/flektor_port_bridge_v1.proto": {

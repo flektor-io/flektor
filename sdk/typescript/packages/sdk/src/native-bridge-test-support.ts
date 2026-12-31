@@ -180,6 +180,7 @@ export function createPackage(
                         'postgres',
                         'workflow-circuit-breaker-control',
                         'http',
+                        'adapter-http-ingress',
                         'cache-redis',
                         'data-validation',
                         'decision-table',

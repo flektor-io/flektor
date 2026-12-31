@@ -113,6 +113,7 @@ define_control_routes! {
     get_schedule_receipt => (control::GetScheduleReceiptRequest, control::GetScheduleReceiptResponse, decode_request::<control::GetScheduleReceiptRequest>, get_schedule_receipt);
     backfill_schedule => (control::BackfillScheduleRequest, control::ScheduleOccurrencesReceipt, decode_request::<control::BackfillScheduleRequest>, backfill_schedule);
     publish_event => (control::PublishEventRequest, control::PublishEventResponse, decode_request::<control::PublishEventRequest>, publish_event);
+    register_source_binding => (control::RegisterSourceBindingRequest, control::RegisterSourceBindingResponse, decode_request::<control::RegisterSourceBindingRequest>, register_source_binding);
     send_signal => (control::SendSignalRequest, control::SignalReceipt, |value| decode_request_with_defaults::<control::SendSignalRequest>(value, &["execution"], &[("contentType", "application/json")]), send_signal);
     get_promise => (control::GetPromiseRequest, control::GetPromiseResponse, |value| decode_request_with_empty_message_fields::<control::GetPromiseRequest>(value, &["execution"]), get_promise);
     invoke_artifact => (control::ArtifactRequest, control::ArtifactResponse, decode_request::<control::ArtifactRequest>, invoke_artifact);

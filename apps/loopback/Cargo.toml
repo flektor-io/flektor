@@ -24,6 +24,7 @@ service = [
     "alloc-jemalloc",
     "flektor-sdk/decimal",
     "flektor-sdk/identity-oidc",
+    "flektor-sdk/server",
     "dep:flektor-data-validation",
     "dep:flektor-decision-table",
     "dep:flektor-provider-cache",

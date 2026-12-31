@@ -28,6 +28,8 @@ use crate::engine_core::host::builder::HostBuilder;
 use crate::engine_core::host::observability::ObservabilityBundle;
 use crate::engine_core::host::persistence::PersistenceBundle;
 use crate::engine_core::host::queue::QueueBundle;
+#[cfg(feature = "ingress-http")]
+use crate::ingress_http::HttpIngressSettings;
 #[cfg(feature = "postgres")]
 use crate::storage_postgres_implementation::PostgresStorage;
 use async_trait::async_trait;
@@ -152,6 +154,8 @@ pub struct AdapterBundle {
     postgres_storage: Option<PostgresStorage>,
     #[cfg(feature = "audit")]
     business_audit: Option<BusinessAudit>,
+    #[cfg(feature = "ingress-http")]
+    pub(super) http_ingress: Option<HttpIngressSettings>,
 }
 
 pub(super) struct BoundedExecutionAuditPort {
@@ -371,6 +375,13 @@ impl AdapterBundle {
         self.resource(consumer)
     }
 
+    /// Adds the HTTP ingress listener that the Host runtime opens when it starts.
+    #[cfg(feature = "ingress-http")]
+    pub fn http_ingress(mut self, settings: HttpIngressSettings) -> Self {
+        self.http_ingress = Some(settings);
+        self
+    }
+
     /// Registers a resource that is closed during runtime shutdown.
     pub fn resource(mut self, resource: Arc<dyn ResourceLifecycle>) -> Self {
         if !self
@@ -420,6 +431,10 @@ impl AdapterBundle {
         self.capabilities.append(&mut extensions.capabilities);
         self.port_names.append(&mut extensions.port_names);
         self.packages.append(&mut extensions.packages);
+        #[cfg(feature = "ingress-http")]
+        {
+            self.http_ingress = self.http_ingress.take().or(extensions.http_ingress.take());
+        }
         for resource in extensions.resources {
             if !self
                 .resources

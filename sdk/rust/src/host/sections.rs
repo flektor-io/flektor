@@ -19,7 +19,11 @@ pub use business_audit::{
 };
 pub use coordination::HostCoordinationOptions;
 pub use event_sources::{HostEventSourceOptions, HostEventSourceScope};
-pub use http_ingress::HostHttpIngressOptions;
+pub use http_ingress::{
+    HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation, HostHttpIngressLimits,
+    HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute, HostHttpIngressScope,
+    HostHttpIngressSecret, HostHttpIngressSecrets,
+};
 pub use identity::{HostCallerOptions, HostIdentityOptions};
 pub use job_queue::HostJobQueueOptions;
 pub use kafka::{
@@ -149,7 +153,7 @@ impl HostAdapterSections {
             adapters = business_audit.compose(adapters, context.secrets.as_ref())?;
         }
         if let Some(http_ingress) = &self.http_ingress {
-            adapters = http_ingress.compose(adapters)?;
+            adapters = http_ingress.compose(adapters, context.secrets.as_ref())?;
         }
         let mut names = BTreeSet::new();
         for event_source in &self.event_sources {

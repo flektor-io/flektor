@@ -31,6 +31,8 @@ import {
   GetControlReceiptRequestSchema,
   PublishEventRequestSchema,
   PublishEventResponseSchema,
+  RegisterSourceBindingRequestSchema,
+  RegisterSourceBindingResponseSchema,
   ExportReplayRequestSchema,
   ExportReplayResponseSchema,
   EvaluatePolicyBatchRequestSchema,
@@ -157,6 +159,12 @@ export function registerFlektorControlServices(
       'PublishEvent',
       PublishEventRequestSchema,
       PublishEventResponseSchema,
+    ),
+    registerSourceBinding: unary(
+      handler,
+      'RegisterSourceBinding',
+      RegisterSourceBindingRequestSchema,
+      RegisterSourceBindingResponseSchema,
     ),
     exportReplay: unary(
       handler,

@@ -29,6 +29,8 @@ use crate::engine_core::host::diagnostics::{
     HostDiagnostic, HostDiagnosticCode, ReadinessDiagnostic,
 };
 use crate::engine_core::internal::FunctionResolver;
+#[cfg(feature = "ingress-http")]
+use crate::ingress_http::HttpIngressSettings;
 
 pub use crate::contracts::host::HostMode;
 
@@ -169,6 +171,9 @@ pub struct Bindings {
 }
 
 pub struct HostState {
+    /// Listener that the product runtime opens with its event source and binding registry.
+    #[cfg(feature = "ingress-http")]
+    pub(crate) http_ingress: Option<HttpIngressSettings>,
     pub mode: HostMode,
     pub engine_identity: EngineIdentityOptions,
     pub ports: RuntimePorts,

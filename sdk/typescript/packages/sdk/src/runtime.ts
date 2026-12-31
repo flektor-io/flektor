@@ -263,6 +263,7 @@ export type {
   ExecutionQuery,
   ExecutionControlAction,
   EventPublishOptions,
+  SourceBindingOptions,
   ReplayExport,
   ControlAction,
 } from './runtime-api.js';
