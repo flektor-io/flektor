@@ -873,6 +873,31 @@ fn bind_quarantine_source(host: &Host) {
     }
 }
 
+/// Gives every event intake the event source that the Host composed.
+fn attach_event_consumers(host: &Host) -> Result<(), CoreError> {
+    if host.event_consumers().is_empty() {
+        return Ok(());
+    }
+    let ports = host.ports();
+    let (Some(source), Some(bindings), Some(quarantine)) = (
+        &ports.event_source,
+        &ports.source_bindings,
+        &ports.quarantine,
+    ) else {
+        return Err(CoreError::CapabilityUnavailable {
+            capability: "event ingress".into(),
+        });
+    };
+    for consumer in host.event_consumers() {
+        consumer.attach(
+            Arc::clone(source),
+            Arc::clone(bindings),
+            Arc::clone(quarantine),
+        )?;
+    }
+    Ok(())
+}
+
 fn install_local_entity_invocation(host: &mut Host) {
     if host.ports().entity_invocation.is_some() {
         return;
@@ -1593,6 +1618,7 @@ impl FlektorRuntime {
             &workflow_registry_ledger,
         );
         bind_quarantine_source(&host);
+        attach_event_consumers(&host)?;
         Ok(Self {
             host,
             decimal_expressions_enabled,

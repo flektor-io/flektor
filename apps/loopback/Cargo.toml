@@ -29,6 +29,8 @@ service = [
     "dep:flektor-provider-http",
     "telemetry-otlp",
 ]
+# Links librdkafka, OpenSSL, and SASL, so the published artifacts leave it out.
+kafka = ["runtime", "flektor-sdk/kafka"]
 telemetry-otlp = ["dep:flektor-infrastructure-telemetry", "flektor-infrastructure-telemetry/telemetry-otlp", "flektor-sdk/metrics"]
 test-session = ["flektor-sdk/testing"]
 testing = ["runtime", "test-session"]

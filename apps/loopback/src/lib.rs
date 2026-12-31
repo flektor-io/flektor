@@ -1015,6 +1015,9 @@ fn bridge_capabilities() -> Vec<&'static str> {
             "telemetry-otlp",
         ]);
     }
+    if cfg!(feature = "kafka") {
+        capabilities.push("adapter-kafka");
+    }
     if cfg!(feature = "test-session") {
         capabilities.push("testing-session");
     }

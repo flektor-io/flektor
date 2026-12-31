@@ -28,6 +28,7 @@ impl HostBuilder {
             self = self.connector_port::<ExecutionAuditConnectorKey>(audit);
         }
         self.packages.extend(adapters.packages);
+        self.state.event_consumers.extend(adapters.event_consumers);
         for resource in adapters.resources {
             self = self.resource(resource);
         }

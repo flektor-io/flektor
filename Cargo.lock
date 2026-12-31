@@ -2315,7 +2315,6 @@ dependencies = [
  "flektor-host",
  "flektor-hosting-testkit",
  "flektor-infrastructure-control-redis",
- "flektor-infrastructure-queue-kafka",
  "flektor-plugin-sdk",
  "flektor-runtime",
  "serde_json",
@@ -2442,7 +2441,6 @@ dependencies = [
  "flektor-hosting-testkit",
  "flektor-infrastructure-control-redis",
  "flektor-infrastructure-identity-oidc",
- "flektor-infrastructure-queue-kafka",
  "flektor-infrastructure-telemetry",
  "flektor-plugin-sdk",
  "flektor-runtime",
@@ -3018,9 +3016,12 @@ dependencies = [
  "proptest",
  "prost",
  "prost-types",
+ "rdkafka",
+ "rdkafka-sys",
  "reqwest 0.13.5",
  "ring",
  "rustls",
+ "sasl2-sys",
  "semver",
  "serde",
  "serde_json",
@@ -3116,30 +3117,6 @@ dependencies = [
  "thiserror",
  "tokio",
  "url",
-]
-
-[[package]]
-name = "flektor-infrastructure-queue-kafka"
-version = "0.1.2"
-dependencies = [
- "async-trait",
- "chrono",
- "flektor-contracts",
- "flektor-host",
- "flektor-plugin-sdk",
- "hex",
- "rdkafka",
- "rdkafka-sys",
- "sasl2-sys",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "sqlx",
- "testcontainers-modules",
- "thiserror",
- "tokio",
- "tokio-util",
- "zeroize",
 ]
 
 [[package]]

@@ -43,15 +43,56 @@ export type HostSchemaSchemaHostCoordinationBackend = "redis";
 
 export interface HostJobQueueOptions {
   readonly backend: HostSchemaSchemaHostJobQueueBackend;
+  readonly bootstrapServers: string;
+  readonly topic: string;
+  readonly groupId: string;
+  readonly topology?: HostKafkaTopology;
+  readonly security?: HostKafkaSecurity;
+  readonly maxMessageBytes?: number;
+  readonly maxInFlight?: number;
+  readonly maxInFlightBytes?: number;
 }
 
 export type HostSchemaSchemaHostJobQueueBackend = "kafka";
 
+export interface HostKafkaTopology {
+  readonly partitions: number;
+  readonly replicationFactor: number;
+  readonly retentionMs: number;
+}
+
+export interface HostKafkaSecurity {
+  readonly protocol: HostSchemaSchemaHostKafkaSecurityProtocol;
+  readonly mechanism?: HostSchemaSchemaHostKafkaSecurityMechanism;
+  readonly username?: HostSchemaSecretRef;
+  readonly password?: HostSchemaSecretRef;
+  readonly ca?: HostSchemaSecretRef;
+}
+
+export type HostSchemaSchemaHostKafkaSecurityProtocol = "plaintext" | "tls" | "saslTls";
+
+export type HostSchemaSchemaHostKafkaSecurityMechanism = "PLAIN" | "SCRAM-SHA-256" | "SCRAM-SHA-512";
+
 export interface HostSchemaHostEventSource {
   readonly backend: HostSchemaSchemaHostEventSourceBackend;
+  readonly name: string;
+  readonly bootstrapServers: string;
+  readonly topic: string;
+  readonly groupId: string;
+  readonly scope: HostEventSourceScope;
+  readonly bindingId?: string;
+  readonly topology?: HostKafkaTopology;
+  readonly security?: HostKafkaSecurity;
+  readonly maxMessageBytes?: number;
 }
 
 export type HostSchemaSchemaHostEventSourceBackend = "kafka";
+
+export interface HostEventSourceScope {
+  readonly organization: string;
+  readonly project: string;
+  readonly environment: string;
+}
 
 export interface HostObjectStorageOptions {
   readonly backend: HostSchemaSchemaHostObjectStorageBackend;
@@ -481,6 +522,26 @@ export type HostSchemaSchemaCapacityProfileEnforcement = "warn" | "fail";
 
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MINIMUM = 1 as const;
 export const HOST_OPTIONS_HOSTPROFILE_VERSION_MAXIMUM = 4294967295 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_PARTITIONS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_PARTITIONS_MAXIMUM = 1024 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_REPLICATIONFACTOR_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_REPLICATIONFACTOR_MAXIMUM = 10 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_RETENTIONMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_TOPOLOGY_RETENTIONMS_MAXIMUM = 31536000000 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXMESSAGEBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXMESSAGEBYTES_MAXIMUM = 16777216 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXINFLIGHT_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXINFLIGHT_MAXIMUM = 4096 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXINFLIGHTBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_JOBQUEUE_MAXINFLIGHTBYTES_MAXIMUM = 67108864 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_PARTITIONS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_PARTITIONS_MAXIMUM = 1024 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_REPLICATIONFACTOR_MINIMUM = 1 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_REPLICATIONFACTOR_MAXIMUM = 10 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_RETENTIONMS_MINIMUM = 1 as const;
+export const HOST_OPTIONS_EVENTSOURCES_TOPOLOGY_RETENTIONMS_MAXIMUM = 31536000000 as const;
+export const HOST_OPTIONS_EVENTSOURCES_MAXMESSAGEBYTES_MINIMUM = 1 as const;
+export const HOST_OPTIONS_EVENTSOURCES_MAXMESSAGEBYTES_MAXIMUM = 16777216 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_PROFILES_VERSION_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_MAXCONCURRENT_MINIMUM = 0 as const;
 export const HOST_OPTIONS_RUNTIME_HOST_LANES_LIMITS_MAXTIMERMS_MINIMUM = 1 as const;
@@ -787,6 +848,16 @@ export type HostOptionsRangeConstraint = {
 
 export const HOST_OPTIONS_RANGE_CONSTRAINTS: readonly HostOptionsRangeConstraint[] = [
   { path: "hostProfile.version", minimum: 1, maximum: 4294967295, integer: true },
+  { path: "jobQueue.topology.partitions", minimum: 1, maximum: 1024, integer: true },
+  { path: "jobQueue.topology.replicationFactor", minimum: 1, maximum: 10, integer: true },
+  { path: "jobQueue.topology.retentionMs", minimum: 1, maximum: 31536000000, integer: true },
+  { path: "jobQueue.maxMessageBytes", minimum: 1, maximum: 16777216, integer: true },
+  { path: "jobQueue.maxInFlight", minimum: 1, maximum: 4096, integer: true },
+  { path: "jobQueue.maxInFlightBytes", minimum: 1, maximum: 67108864, integer: true },
+  { path: "eventSources[].topology.partitions", minimum: 1, maximum: 1024, integer: true },
+  { path: "eventSources[].topology.replicationFactor", minimum: 1, maximum: 10, integer: true },
+  { path: "eventSources[].topology.retentionMs", minimum: 1, maximum: 31536000000, integer: true },
+  { path: "eventSources[].maxMessageBytes", minimum: 1, maximum: 16777216, integer: true },
   { path: "runtime.host.profiles[].version", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].maxConcurrent", minimum: 0, integer: false },
   { path: "runtime.host.lanes[].limits.maxTimerMs", minimum: 1, maximum: 31536000000, integer: true },

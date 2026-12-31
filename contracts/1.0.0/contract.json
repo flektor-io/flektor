@@ -8767,6 +8767,10 @@
       "publicSurface": {
         "rustFeatures": [
           {
+            "name": "kafka",
+            "ring": "extended"
+          },
+          {
             "name": "authoring",
             "ring": "core"
           },

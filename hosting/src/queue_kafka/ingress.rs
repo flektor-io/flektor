@@ -1,7 +1,10 @@
 use std::{
     collections::HashMap,
     future::pending,
-    sync::{Arc, Mutex as StdMutex},
+    sync::{
+        Arc, Mutex as StdMutex, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 use tokio::runtime::Handle as RuntimeHandle;
@@ -11,8 +14,8 @@ use async_trait::async_trait;
 use flektor_contracts::domain::{context::NodeContext, error::CoreError};
 use flektor_contracts::ports::{
     EventEnvelope, IngestReceipt, IngressEnvelope, IngressError, IngressPoisonCode, QuarantinePort,
-    QuarantineReceipt, QuarantinedIngress, ResourceLifecycle, RuntimeEventSource, SourceBinding,
-    SourceBindingRef, SourceBindingRegistryPort,
+    QuarantineReceipt, QuarantineStorePort, QuarantinedIngress, ResourceLifecycle,
+    RuntimeEventSource, SourceBinding, SourceBindingRef, SourceBindingRegistryPort,
 };
 use flektor_contracts::telemetry::Metrics;
 use flektor_plugin_sdk::SecretHandleResolver;
@@ -28,11 +31,14 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::{
+use crate::host::EventSourceConsumer;
+use crate::queue_kafka::{
     adapter::{KafkaConsumerContext, KafkaJobConsumer, KafkaQueueBundle},
     options::KafkaOptions,
 };
 
+const INGRESS_BATCH_LIMIT: usize = 32;
+const INGRESS_FAILURE_BACKOFF: Duration = Duration::from_secs(1);
 const BASE_RETRY_DELAY: Duration = Duration::from_millis(100);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(30);
 const MAX_RETRY_EXPONENT: u32 = 8;
@@ -63,24 +69,46 @@ pub struct KafkaEventSource {
 impl KafkaEventSource {
     pub async fn connect(
         options: KafkaOptions,
-        internal_jobs_topic: &str,
+        internal_jobs_topic: Option<&str>,
         source: Arc<dyn RuntimeEventSource>,
         bindings: Arc<dyn SourceBindingRegistryPort>,
         quarantine: Arc<dyn QuarantinePort>,
         secrets: &dyn SecretHandleResolver,
     ) -> Result<Self, CoreError> {
+        let (consumer, options) =
+            Self::open_consumer(options, internal_jobs_topic, secrets).await?;
+        Ok(Self::from_consumer(
+            consumer, options, source, bindings, quarantine,
+        ))
+    }
+
+    async fn open_consumer(
+        options: KafkaOptions,
+        internal_jobs_topic: Option<&str>,
+        secrets: &dyn SecretHandleResolver,
+    ) -> Result<(Arc<StreamConsumer<KafkaConsumerContext>>, KafkaOptions), CoreError> {
         options
             .validate()
             .map_err(|_| KafkaQueueBundle::queue_error("Kafka ingress configuration is invalid"))?;
-        if internal_jobs_topic.trim().is_empty() || options.topic() == internal_jobs_topic {
+        if internal_jobs_topic == Some(options.topic()) {
             return Err(KafkaQueueBundle::queue_error(
                 "Kafka ingress must use a topic separate from internal jobs",
             ));
         }
         KafkaQueueBundle::ensure_topic(&options, secrets).await?;
         let consumer = KafkaQueueBundle::consumer(&options, secrets)?;
-        Ok(Self {
-            consumer: Arc::new(consumer),
+        Ok((Arc::new(consumer), options))
+    }
+
+    fn from_consumer(
+        consumer: Arc<StreamConsumer<KafkaConsumerContext>>,
+        options: KafkaOptions,
+        source: Arc<dyn RuntimeEventSource>,
+        bindings: Arc<dyn SourceBindingRegistryPort>,
+        quarantine: Arc<dyn QuarantinePort>,
+    ) -> Self {
+        Self {
+            consumer,
             options,
             source,
             bindings,
@@ -88,7 +116,7 @@ impl KafkaEventSource {
             receiver: Mutex::new(()),
             pending_offsets: Mutex::new(HashMap::new()),
             retries: Mutex::new(HashMap::new()),
-        })
+        }
     }
 
     pub async fn run_once(
@@ -104,8 +132,9 @@ impl KafkaEventSource {
                 "Kafka ingress receive limit is invalid",
             ));
         }
+        self.consumer.context().mark_first_poll();
         let Some(_active_binding) = self.resolve_active_binding(context, binding).await? else {
-            self.pause_assignment()?;
+            self.hold_without_binding().await?;
             return Ok(vec![IngestOutcome::Paused]);
         };
         self.resume_pending_offsets().await?;
@@ -281,13 +310,25 @@ impl KafkaEventSource {
         binding: SourceBindingRef,
         limit: usize,
     ) -> Arc<dyn ResourceLifecycle> {
-        Arc::new(KafkaIngressLifecycle {
+        Arc::new(self.lifecycle("kafka-event-ingress".into(), context, binding, limit))
+    }
+
+    fn lifecycle(
+        self: &Arc<Self>,
+        name: String,
+        context: NodeContext,
+        binding: SourceBindingRef,
+        limit: usize,
+    ) -> KafkaIngressLifecycle {
+        KafkaIngressLifecycle {
+            name,
             source: Arc::clone(self),
+            failing: Arc::new(AtomicBool::new(false)),
             context,
             binding,
             limit,
             running: StdMutex::new(None),
-        })
+        }
     }
 
     async fn observe_ingress_lag(&self) {
@@ -530,6 +571,23 @@ impl KafkaEventSource {
             .map_err(|_| KafkaQueueBundle::queue_error("Kafka ingress pause failed"))
     }
 
+    /// Keeps the group membership of a source that has no active binding, without consuming.
+    ///
+    /// A poll is required to join the group and to stay in it. A record that arrives from a
+    /// partition assigned during the poll is rewound, so its offset does not advance.
+    async fn hold_without_binding(&self) -> Result<(), CoreError> {
+        self.pause_assignment()?;
+        let polled = time::timeout(self.options.receive_timeout(), self.consumer.recv()).await;
+        let position = match polled {
+            Ok(Ok(message)) => Some((message.partition(), message.offset())),
+            Ok(Err(_)) | Err(_) => None,
+        };
+        if let Some((partition, offset)) = position {
+            self.seek_and_pause(partition, offset).await?;
+        }
+        Ok(())
+    }
+
     fn pause_assignment(&self) -> Result<(), CoreError> {
         let positions = self.consumer.assignment().map_err(|_| {
             KafkaQueueBundle::queue_error("Kafka ingress assignment is unavailable")
@@ -574,7 +632,9 @@ struct RunningIngress {
 }
 
 struct KafkaIngressLifecycle {
+    name: String,
     source: Arc<KafkaEventSource>,
+    failing: Arc<AtomicBool>,
     context: NodeContext,
     binding: SourceBindingRef,
     limit: usize,
@@ -584,7 +644,7 @@ struct KafkaIngressLifecycle {
 #[async_trait]
 impl ResourceLifecycle for KafkaIngressLifecycle {
     fn name(&self) -> &str {
-        "kafka-event-ingress"
+        &self.name
     }
 
     fn start(&self) -> Result<(), CoreError> {
@@ -610,6 +670,7 @@ impl ResourceLifecycle for KafkaIngressLifecycle {
         let source = Arc::clone(&self.source);
         let binding = self.binding.clone();
         let limit = self.limit;
+        let failing = Arc::clone(&self.failing);
         *running = Some(RunningIngress {
             cancellation,
             task: runtime.spawn(async move {
@@ -626,16 +687,28 @@ impl ResourceLifecycle for KafkaIngressLifecycle {
                         {
                             return Ok(());
                         }
-                        Err(error) => return Err(error),
+                        Err(_) => {
+                            // A broker or database outage must not end the intake for good.
+                            failing.store(true, Ordering::Release);
+                            tokio::select! {
+                                _ = task_cancellation.cancelled() => return Ok(()),
+                                _ = context.cancellation.cancelled() => return Ok(()),
+                                _ = time::sleep(INGRESS_FAILURE_BACKOFF) => continue,
+                            }
+                        }
                     };
+                    failing.store(false, Ordering::Release);
                     if last_expiry_sweep.is_none_or(|last: Instant| {
                         last.elapsed() >= QUARANTINE_EXPIRY_SWEEP_INTERVAL
                     }) {
-                        source
+                        match source
                             .quarantine
                             .expire_payloads(QUARANTINE_EXPIRY_SWEEP_BATCH)
-                            .await?;
-                        last_expiry_sweep = Some(Instant::now());
+                            .await
+                        {
+                            Ok(_) => last_expiry_sweep = Some(Instant::now()),
+                            Err(_) => failing.store(true, Ordering::Release),
+                        }
                     }
                     if task_cancellation.is_cancelled() || context.cancellation.is_cancelled() {
                         return Ok(());
@@ -690,6 +763,14 @@ impl ResourceLifecycle for KafkaIngressLifecycle {
                 "Kafka ingress task stopped unexpectedly",
             ));
         }
+        if self.failing.load(Ordering::Acquire) {
+            return Err(KafkaQueueBundle::queue_error("Kafka ingress is failing"));
+        }
+        if self.source.consumer.context().is_unjoined() {
+            return Err(KafkaQueueBundle::queue_error(
+                "Kafka ingress consumer cannot join its group",
+            ));
+        }
         Ok(())
     }
 
@@ -714,6 +795,102 @@ impl ResourceLifecycle for KafkaIngressLifecycle {
                     "Kafka ingress shutdown timed out",
                 ))
             }
+        }
+    }
+}
+
+/// A Kafka source of the Host options. It joins its topic once the Host has its event source.
+pub struct KafkaEventIngress {
+    name: String,
+    consumer: Arc<StreamConsumer<KafkaConsumerContext>>,
+    options: KafkaOptions,
+    binding: SourceBindingRef,
+    limit: usize,
+    lifecycle: OnceLock<KafkaIngressLifecycle>,
+}
+
+impl KafkaEventIngress {
+    /// Validates the options, verifies the topic, and creates the consumer of one source.
+    ///
+    /// `internal_jobs_topic` is the topic of the Kafka job queue, when the Host has one.
+    pub async fn connect(
+        name: &str,
+        options: KafkaOptions,
+        internal_jobs_topic: Option<&str>,
+        binding: SourceBindingRef,
+        secrets: &dyn SecretHandleResolver,
+    ) -> Result<Self, CoreError> {
+        binding.validate()?;
+        let (consumer, options) =
+            KafkaEventSource::open_consumer(options, internal_jobs_topic, secrets).await?;
+        Ok(Self {
+            name: format!("kafka-event-ingress:{name}"),
+            consumer,
+            limit: options.max_in_flight().min(INGRESS_BATCH_LIMIT),
+            options,
+            binding,
+            lifecycle: OnceLock::new(),
+        })
+    }
+
+    fn attached(&self) -> Result<&KafkaIngressLifecycle, CoreError> {
+        self.lifecycle
+            .get()
+            .ok_or_else(|| KafkaQueueBundle::queue_error("Kafka ingress has no Host event source"))
+    }
+}
+
+impl EventSourceConsumer for KafkaEventIngress {
+    fn attach(
+        &self,
+        source: Arc<dyn RuntimeEventSource>,
+        bindings: Arc<dyn SourceBindingRegistryPort>,
+        quarantine: Arc<dyn QuarantineStorePort>,
+    ) -> Result<(), CoreError> {
+        let event_source = Arc::new(KafkaEventSource::from_consumer(
+            Arc::clone(&self.consumer),
+            self.options.clone(),
+            source,
+            bindings,
+            quarantine,
+        ));
+        let mut context = NodeContext::new();
+        context.execution.scope = self.binding.scope.clone();
+        self.lifecycle
+            .set(event_source.lifecycle(
+                self.name.clone(),
+                context,
+                self.binding.clone(),
+                self.limit,
+            ))
+            .map_err(|_| KafkaQueueBundle::queue_error("Kafka ingress is already attached"))
+    }
+}
+
+#[async_trait]
+impl ResourceLifecycle for KafkaEventIngress {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn start(&self) -> Result<(), CoreError> {
+        self.attached()?.start()
+    }
+
+    fn quiesce(&self) {
+        if let Some(lifecycle) = self.lifecycle.get() {
+            lifecycle.quiesce();
+        }
+    }
+
+    async fn health(&self) -> Result<(), CoreError> {
+        self.attached()?.health().await
+    }
+
+    async fn shutdown(&self, deadline: Duration) -> Result<(), CoreError> {
+        match self.lifecycle.get() {
+            Some(lifecycle) => lifecycle.shutdown(deadline).await,
+            None => Ok(()),
         }
     }
 }

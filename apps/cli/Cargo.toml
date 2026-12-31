@@ -10,6 +10,8 @@ publish = false
 default-run = "flektorctl"
 
 [features]
+# Links librdkafka, OpenSSL, and SASL, so the published artifacts leave it out.
+kafka = ["flektor-sdk/kafka"]
 code = ["flektor-sdk/code"]
 
 [[bin]]

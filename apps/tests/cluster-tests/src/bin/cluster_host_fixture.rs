@@ -20,12 +20,12 @@ use flektor_contracts::ports::{
 use flektor_control_redis::{RedisControlPlane, RedisFlowControlStore, RedisOptions};
 use flektor_host::host::{FlektorRuntime, FlektorRuntimeReadHandle, WorkflowSource};
 use flektor_host::host::{HostBuilder, QueueBundle};
+use flektor_host::queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_host::storage_postgres_implementation::{
     PostgresJobOutbox, PostgresMembership, PostgresOptions, PostgresScheduleDispatcher,
     PostgresScheduler, PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
-use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_runtime::composition::internal::StartOptions;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};

@@ -21,11 +21,11 @@ use flektor_contracts::domain::{
 use flektor_contracts::ports::{DurablePromisePort, ExecutionJournalStore};
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle};
+use flektor_host::queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_host::storage_postgres_implementation::{
     PostgresBase, PostgresJobOutbox, PostgresModule, PostgresOptions, PostgresPromiseStore,
     PostgresPromiseWakeResource, PostgresStorage, PostgresTls, PromiseEscrowKey, TlsMode,
 };
-use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_runtime::composition::internal::StartOptions;
 use flektor_runtime::internal::PromiseLimitsConfig;
 use flektor_sdk::plugins::api::{OperatorError, SecretHandleResolver};

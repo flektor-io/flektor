@@ -14,11 +14,11 @@ use flektor_contracts::domain::{
     state::{Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION},
 };
 use flektor_contracts::ports::{JobConsumer, JobQueue, QueueObservationPort, QueueState};
+use flektor_host::queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_host::storage_postgres_implementation::{
     PostgresJobOutbox, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
-use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use rdkafka::{
     ClientConfig,
     message::{Header, OwnedHeaders},

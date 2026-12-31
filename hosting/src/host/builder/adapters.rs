@@ -45,6 +45,20 @@ pub trait HostPort: Any + Send + Sync + 'static {
 
 pub type HostBuildError = CoreError;
 
+/// A managed intake of external events that feeds the event source of the Host.
+///
+/// The Host creates its event source after it installs the adapters, so it attaches the consumer
+/// before it starts any resource.
+pub trait EventSourceConsumer: ResourceLifecycle {
+    /// Gives the consumer the ports that it delivers to.
+    fn attach(
+        &self,
+        source: Arc<dyn RuntimeEventSource>,
+        bindings: Arc<dyn SourceBindingRegistryPort>,
+        quarantine: Arc<dyn QuarantineStorePort>,
+    ) -> Result<(), CoreError>;
+}
+
 /// Coordinates resource closure across the Host and its runtime worker lifecycles.
 pub(super) struct ManagedResourceLifecycle {
     resource: Arc<dyn ResourceLifecycle>,
@@ -124,6 +138,7 @@ pub struct AdapterBundle {
     pub(super) port_names: Vec<String>,
     pub(super) packages: Vec<Box<dyn ConnectorPackage>>,
     pub(super) resources: Vec<Arc<dyn ResourceLifecycle>>,
+    pub(super) event_consumers: Vec<Arc<dyn EventSourceConsumer>>,
     pub(super) execution_audit: Option<Arc<dyn ExecutionAuditPort>>,
     pub(super) execution_audit_config: ExecutionAuditConfig,
 }
@@ -299,6 +314,12 @@ impl AdapterBundle {
         self
     }
 
+    /// Registers an intake of external events. It is also a managed resource.
+    pub fn event_consumer(mut self, consumer: Arc<dyn EventSourceConsumer>) -> Self {
+        self.event_consumers.push(Arc::clone(&consumer));
+        self.resource(consumer)
+    }
+
     /// Registers a resource that is closed during runtime shutdown.
     pub fn resource(mut self, resource: Arc<dyn ResourceLifecycle>) -> Self {
         if !self
@@ -343,6 +364,7 @@ impl AdapterBundle {
             .observability
             .take()
             .or(extensions.observability.take());
+        self.event_consumers.append(&mut extensions.event_consumers);
         self.ports.append(&mut extensions.ports);
         self.port_names.append(&mut extensions.port_names);
         self.packages.append(&mut extensions.packages);

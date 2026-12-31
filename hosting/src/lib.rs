@@ -34,6 +34,8 @@ pub use support::external_execution;
 pub use support::host_support;
 #[cfg(feature = "ingress-http")]
 pub mod ingress_http;
+#[cfg(feature = "queue-kafka")]
+pub mod queue_kafka;
 
 #[cfg(feature = "host-support")]
 pub use support::{HOST_ADMIN_AUDIT_PRODUCER, HOST_ADMIN_AUDIT_SCHEMA, HostAdminAuditStore};

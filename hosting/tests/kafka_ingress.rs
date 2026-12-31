@@ -23,12 +23,12 @@ use flektor_contracts::ports::{
     IngestReceipt, IngressEnvelope, IngressError, QuarantinePort, QuarantineReceipt,
     QuarantinedIngress, RuntimeEventSource, SourceBindingRegistryPort,
 };
+use flektor_host::queue_kafka::{IngestOutcome, KafkaEventSource, KafkaOptions};
 use flektor_host::storage_postgres_implementation::{
     DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresBase, PostgresModule, PostgresOptions,
     PostgresQuarantineStore, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
-use flektor_queue_kafka::{IngestOutcome, KafkaEventSource, KafkaOptions};
 use rdkafka::{
     ClientConfig,
     producer::{FutureProducer, FutureRecord},
@@ -317,7 +317,7 @@ async fn kafka_ingress_retries_before_ack_and_quarantines_before_committing() {
     let ingress = Arc::new(
         KafkaEventSource::connect(
             options.clone(),
-            "flektor-internal-jobs-test",
+            Some("flektor-internal-jobs-test"),
             event_source.clone(),
             binding_registry.clone(),
             quarantine.clone(),

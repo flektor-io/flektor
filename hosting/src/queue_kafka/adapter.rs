@@ -7,13 +7,14 @@ use std::str::from_utf8 as StrFromUtf8;
 use std::{
     sync::{
         Arc, Mutex as StdMutex,
-        atomic::{AtomicU64, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     time::Duration,
 };
 use tokio::runtime::Handle as RuntimeHandle;
 use tokio_util::sync::CancellationToken as SyncCancellationToken;
 
+use crate::storage_postgres_implementation::{LeasedPostgresJob, PostgresJobOutbox};
 use async_trait::async_trait;
 use chrono::Utc;
 use flektor_contracts::domain::{context::NodeContext, error::CoreError, state::Job};
@@ -23,7 +24,6 @@ use flektor_contracts::ports::{
     QueueStateObservation, ResourceLifecycle,
 };
 use flektor_contracts::telemetry::Metrics;
-use flektor_host::storage_postgres_implementation::{LeasedPostgresJob, PostgresJobOutbox};
 use flektor_plugin_sdk::SecretHandleResolver;
 use rdkafka::{
     ClientConfig, Offset, TopicPartitionList,
@@ -43,7 +43,7 @@ use tokio::{
 };
 use zeroize::Zeroize;
 
-use crate::{
+use crate::queue_kafka::{
     offsets::{ContiguousCommit, OffsetTracker},
     options::{KafkaOptions, KafkaSaslMechanism, KafkaSecurity},
 };
@@ -52,6 +52,7 @@ const RELAY_BATCH_LIMIT: usize = 256;
 const OBSERVATION_TIMEOUT: Duration = Duration::from_secs(2);
 const RELAY_POLL_INTERVAL: Duration = Duration::from_millis(100);
 const RELAY_FAILURE_BACKOFF: Duration = Duration::from_millis(500);
+const GROUP_JOIN_GRACE: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 pub struct KafkaJobQueue {
@@ -138,6 +139,38 @@ struct KafkaJobControl {
 #[derive(Default)]
 pub(crate) struct KafkaConsumerContext {
     assignment_generation: AtomicU64,
+    polled: AtomicBool,
+    /// Since when a polling consumer has had no place in its group.
+    unjoined_since: StdMutex<Option<Instant>>,
+}
+
+impl KafkaConsumerContext {
+    /// Records that the consumer is outside its group, keeping the first instant.
+    pub(crate) fn mark_unjoined(&self) {
+        if let Ok(mut since) = self.unjoined_since.lock() {
+            since.get_or_insert_with(Instant::now);
+        }
+    }
+
+    /// Starts the join grace period at the first poll of the consumer.
+    pub(crate) fn mark_first_poll(&self) {
+        if !self.polled.swap(true, Ordering::AcqRel) {
+            self.mark_unjoined();
+        }
+    }
+
+    fn mark_joined(&self) {
+        if let Ok(mut since) = self.unjoined_since.lock() {
+            *since = None;
+        }
+    }
+
+    /// Reports whether the consumer has failed to join its group for too long.
+    pub(crate) fn is_unjoined(&self) -> bool {
+        self.unjoined_since.lock().map_or(true, |since| {
+            since.is_some_and(|since| since.elapsed() >= GROUP_JOIN_GRACE)
+        })
+    }
 }
 
 impl ClientClientContext for KafkaConsumerContext {}
@@ -149,6 +182,17 @@ impl ConsumerConsumerContext for KafkaConsumerContext {
         _rebalance: &ConsumerRebalance<'_>,
     ) {
         self.assignment_generation.fetch_add(1, Ordering::AcqRel);
+    }
+
+    fn post_rebalance(
+        &self,
+        _consumer: &ConsumerBaseConsumer<Self>,
+        rebalance: &ConsumerRebalance<'_>,
+    ) {
+        match rebalance {
+            ConsumerRebalance::Assign(_) => self.mark_joined(),
+            ConsumerRebalance::Revoke(_) | ConsumerRebalance::Error(_) => self.mark_unjoined(),
+        }
     }
 }
 
@@ -233,16 +277,25 @@ impl KafkaQueueBundle {
         )
         .set("retention.ms", &retention_ms)
         .set("max.message.bytes", &maximum_bytes);
-        let results = admin
-            .create_topics(&[topic], &AdminOptions::new())
-            .await
-            .map_err(|_| Self::queue_error("Kafka topic topology could not be checked"))?;
-        if results.iter().any(|result| {
-            result
-                .as_ref()
-                .is_err_and(|(_, code)| *code != RDKafkaErrorCode::TopicAlreadyExists)
-        }) {
-            return Err(Self::queue_error("Kafka topic topology is unavailable"));
+        if !options.existing_topic() {
+            let results = admin
+                .create_topics(&[topic], &AdminOptions::new())
+                .await
+                .map_err(|_| Self::queue_error("Kafka topic topology could not be checked"))?;
+            // A Host without the permission to create topics accepts one that already matches.
+            if results.iter().any(|result| {
+                result.as_ref().is_err_and(|(_, code)| {
+                    !matches!(
+                        code,
+                        RDKafkaErrorCode::TopicAlreadyExists
+                            | RDKafkaErrorCode::TopicAuthorizationFailed
+                            | RDKafkaErrorCode::ClusterAuthorizationFailed
+                            | RDKafkaErrorCode::PolicyViolation
+                    )
+                })
+            }) {
+                return Err(Self::queue_error("Kafka topic topology is unavailable"));
+            }
         }
         let metadata_consumer: ConsumerBaseConsumer = config
             .create()
@@ -255,6 +308,12 @@ impl KafkaQueueBundle {
             .iter()
             .find(|topic| topic.name() == options.topic())
             .ok_or_else(|| Self::queue_error("Kafka topic metadata is unavailable"))?;
+        if topic_metadata.error().is_some() || topic_metadata.partitions().is_empty() {
+            return Err(Self::queue_error("Kafka topic is unavailable"));
+        }
+        if options.existing_topic() {
+            return Ok(());
+        }
         if topic_metadata.partitions().len() != topology.partitions as usize
             || topic_metadata
                 .partitions()
@@ -609,6 +668,11 @@ impl ResourceLifecycle for KafkaRelayLifecycle {
                 "Kafka relay task stopped unexpectedly",
             ));
         }
+        if self.consumer.context().is_unjoined() {
+            return Err(KafkaQueueBundle::queue_error(
+                "Kafka job consumer cannot join its group",
+            ));
+        }
         Ok(())
     }
 
@@ -648,6 +712,15 @@ impl JobConsumer for KafkaJobConsumer {
         limit: usize,
     ) -> Result<Vec<JobDelivery>, CoreError> {
         let _receiver = self.receiver.lock().await;
+        if self
+            .consumer
+            .assignment()
+            .is_ok_and(|assignment| assignment.count() == 0)
+        {
+            // Cleared by the next assignment. A member without partitions keeps its assignment
+            // callback, so it is not reported.
+            self.consumer.context().mark_first_poll();
+        }
         if limit == 0 || limit > self.options.max_in_flight() {
             return Err(KafkaQueueBundle::queue_error(
                 "Kafka receive limit is invalid",
@@ -846,6 +919,7 @@ impl KafkaJobConsumer {
                     | RDKafkaErrorCode::RebalanceInProgress
                     | RDKafkaErrorCode::IllegalGeneration
                     | RDKafkaErrorCode::UnknownMemberId
+                    | RDKafkaErrorCode::PollExceeded
             )
         )
     }
@@ -1179,7 +1253,7 @@ mod tests {
     use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 
     use super::{KafkaJobControl, KafkaQueueBundle};
-    use crate::{KafkaOptions, KafkaSaslMechanism, KafkaSecretHandles, KafkaSecurity};
+    use crate::queue_kafka::{KafkaOptions, KafkaSaslMechanism, KafkaSecretHandles, KafkaSecurity};
 
     struct RecordingSecretResolver(Mutex<Vec<String>>);
 
