@@ -190,6 +190,13 @@ export type {
 export type {
   HostProfileSelection,
   HostDurabilityOptions,
+  HostSecretsOptions,
+  HostCoordinationOptions,
+  HostJobQueueOptions,
+  HostSchemaHostEventSource,
+  HostObjectStorageOptions,
+  HostHttpIngressOptions,
+  HostBusinessAuditOptions,
   HostSchemaSecretRef,
   HostRuntimeOptions,
   HostSchemaRuntimeHost,

@@ -4,6 +4,7 @@ use std::fmt::Display as FmtDisplay;
 use std::fmt::Formatter as FmtFormatter;
 use std::fmt::Result as ClippyStdFmtResult;
 use std::fmt::{Debug, Formatter, Result as FmtResult};
+use std::mem::take;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 #[cfg(target_os = "linux")]
@@ -27,7 +28,11 @@ use crate::host::capacity::{
     CapacityProfile,
 };
 use crate::host::internal::HostServerOptions;
-use crate::host::{CapacityFindingSeverity, HostProfileSelection};
+use crate::host::{
+    CapacityFindingSeverity, HostAdapterSections, HostBusinessAuditOptions,
+    HostCoordinationOptions, HostEventSourceOptions, HostHttpIngressOptions, HostJobQueueOptions,
+    HostObjectStorageOptions, HostProfileSelection, HostSecretsOptions,
+};
 use crate::plugins::api::ConnectorProfile;
 use crate::runtime::{RemoteAuxiliaryPort, RuntimeConfig, WorkflowRegistryLimits};
 use flektor_contracts::domain::error::CoreError;
@@ -1088,6 +1093,14 @@ pub struct HostConfigEnvelope {
     host_profile: Option<HostProfileSelection>,
     #[serde(default)]
     durability: HostDurabilityOptions,
+    secrets: Option<HostSecretsOptions>,
+    coordination: Option<HostCoordinationOptions>,
+    job_queue: Option<HostJobQueueOptions>,
+    #[serde(default)]
+    event_sources: Vec<HostEventSourceOptions>,
+    object_storage: Option<HostObjectStorageOptions>,
+    http_ingress: Option<HostHttpIngressOptions>,
+    business_audit: Option<HostBusinessAuditOptions>,
     runtime: Option<RuntimeConfig>,
     workflow_call_poll_interval_ms: Option<u64>,
     worker: Option<HostWorkerOptions>,
@@ -1294,6 +1307,13 @@ impl HostConfigEnvelope {
             schema_version: Some(1),
             host_profile: None,
             durability: options.storage.durability.clone(),
+            secrets: options.storage.adapter_sections.secrets.clone(),
+            coordination: options.storage.adapter_sections.coordination.clone(),
+            job_queue: options.storage.adapter_sections.job_queue.clone(),
+            event_sources: options.storage.adapter_sections.event_sources.clone(),
+            object_storage: options.storage.adapter_sections.object_storage.clone(),
+            http_ingress: options.storage.adapter_sections.http_ingress.clone(),
+            business_audit: options.storage.adapter_sections.business_audit.clone(),
             runtime: Some(options.storage.runtime.clone()),
             workflow_call_poll_interval_ms: options.limits.workflow_call_poll_interval_ms,
             worker: Some(options.storage.worker.clone()),
@@ -1321,6 +1341,18 @@ impl HostConfigEnvelope {
             sessions: options.limits.sessions,
             admin: None,
             capacity: options.limits.capacity.clone(),
+        }
+    }
+
+    fn take_adapter_sections(&mut self) -> HostAdapterSections {
+        HostAdapterSections {
+            secrets: self.secrets.take(),
+            coordination: self.coordination.take(),
+            job_queue: self.job_queue.take(),
+            event_sources: take(&mut self.event_sources),
+            object_storage: self.object_storage.take(),
+            http_ingress: self.http_ingress.take(),
+            business_audit: self.business_audit.take(),
         }
     }
 
@@ -1850,6 +1882,7 @@ impl FmtDebug for PortBridgeEndpoint {
 pub struct NormalizedHostConfig {
     pub host_profile: Option<HostProfileSelection>,
     pub durability: HostDurabilityOptions,
+    pub sections: HostAdapterSections,
     pub runtime: RuntimeConfig,
     pub engine_runtime: EngineRuntimeConfig,
     pub workflow_registry_limits: WorkflowRegistryLimits,
@@ -1923,6 +1956,12 @@ impl HostConfigNormalizer {
                 .map_err(|_| HostConfigError::invalid("hostConfig.observability.metrics"))?;
         }
         envelope.durability.validate()?;
+        let sections = envelope.take_adapter_sections();
+        if envelope.durability.is_stateless()
+            && let Some(section) = sections.first_section_that_needs_storage()
+        {
+            return Err(HostConfigError::invalid(format!("hostConfig.{section}")));
+        }
         if envelope.listener.probe_endpoints == Some(true)
             && !envelope.listener.http_bind.ip().is_loopback()
             && !envelope.listener.allow_non_loopback
@@ -1978,6 +2017,7 @@ impl HostConfigNormalizer {
         Ok(NormalizedHostConfig {
             host_profile,
             durability: envelope.durability,
+            sections,
             runtime,
             engine_runtime: host_runtime.config,
             workflow_registry_limits,

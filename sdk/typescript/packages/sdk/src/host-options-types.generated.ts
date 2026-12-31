@@ -29,6 +29,46 @@ export type HostSchemaSchemaHostDurabilityBase = "standard" | "minimal";
 
 export type HostSchemaSchemaHostDurabilityModulesItem = "core" | "state" | "timers" | "cluster" | "events" | "registry" | "promises" | "artifacts" | "visibility" | "retention" | "batch" | "deployments" | "schedules" | "locks" | "queues" | "entities" | "human-tasks" | "quarantine";
 
+export interface HostSecretsOptions {
+  readonly backend: HostSchemaSchemaHostSecretsBackend;
+}
+
+export type HostSchemaSchemaHostSecretsBackend = "vault";
+
+export interface HostCoordinationOptions {
+  readonly backend: HostSchemaSchemaHostCoordinationBackend;
+}
+
+export type HostSchemaSchemaHostCoordinationBackend = "redis";
+
+export interface HostJobQueueOptions {
+  readonly backend: HostSchemaSchemaHostJobQueueBackend;
+}
+
+export type HostSchemaSchemaHostJobQueueBackend = "kafka";
+
+export interface HostSchemaHostEventSource {
+  readonly backend: HostSchemaSchemaHostEventSourceBackend;
+}
+
+export type HostSchemaSchemaHostEventSourceBackend = "kafka";
+
+export interface HostObjectStorageOptions {
+  readonly backend: HostSchemaSchemaHostObjectStorageBackend;
+}
+
+export type HostSchemaSchemaHostObjectStorageBackend = "s3";
+
+export interface HostHttpIngressOptions {
+  readonly [key: string]: never;
+}
+
+export interface HostBusinessAuditOptions {
+  readonly backend: HostSchemaSchemaHostBusinessAuditBackend;
+}
+
+export type HostSchemaSchemaHostBusinessAuditBackend = "postgres";
+
 export interface HostRuntimeOptions {
   readonly profile?: HostSchemaSchemaRuntimeConfigProfile;
   readonly host?: HostSchemaRuntimeHost;

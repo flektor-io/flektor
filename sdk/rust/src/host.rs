@@ -8,6 +8,9 @@ pub mod ports {
 }
 
 #[cfg(feature = "protocol")]
+#[cfg_attr(not(feature = "runtime"), allow(dead_code))]
+mod adapters;
+#[cfg(feature = "protocol")]
 mod capacity;
 #[cfg(feature = "protocol")]
 #[cfg_attr(not(feature = "runtime"), allow(dead_code))]
@@ -21,6 +24,8 @@ mod durability;
 mod host_profile;
 #[cfg(all(feature = "protocol", feature = "postgres"))]
 mod secret_resolution;
+#[cfg(feature = "protocol")]
+mod sections;
 #[cfg(feature = "protocol")]
 mod storage_admin;
 
@@ -91,6 +96,12 @@ pub use host_profile::{
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
+pub use sections::{
+    HostAdapterSections, HostBusinessAuditOptions, HostCoordinationOptions, HostEventSourceOptions,
+    HostHttpIngressOptions, HostJobQueueOptions, HostObjectStorageOptions, HostSecretsOptions,
+};
+#[cfg(feature = "protocol")]
+#[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use storage_admin::{
     HostStorage, HostStorageBackend, HostStorageError, HostStorageMigrationReport,
     HostStorageMigrationStatus, HostStorageModuleVersion,
@@ -112,6 +123,9 @@ pub mod native {
     pub use crate::host::internal::{
         HostAdminServerOptions, HostServer, HostServerError, HostServerOptions, StartedHostServer,
         configured_durability_adapters,
+    };
+    pub use flektor_host::secrets::composite::{
+        CompositeSecretResolver, SecretRefreshResource, SecretScheme,
     };
 }
 

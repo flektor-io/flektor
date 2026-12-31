@@ -1531,3 +1531,36 @@ fn host_config_defaults_keep_the_previous_effective_limits() {
     assert_eq!(normalized.server.max_request_bytes, 16 * 1024 * 1024);
     assert_eq!(normalized.sessions.max_control_receipts, 4_096);
 }
+
+#[test]
+fn adapter_sections_are_kept_and_need_durable_storage() {
+    // Arrange
+    let durable = json!({
+        "durability": {
+            "backend": "postgres",
+            "connection": { "type": "secret_ref", "ref": "env:FLEKTOR_DATABASE_URL" }
+        },
+        "coordination": { "backend": "redis" }
+    });
+    let stateless = json!({ "coordination": { "backend": "redis" } });
+    let secrets_only = json!({ "secrets": { "backend": "vault" } });
+
+    // Act
+    let normalize = |value: &Value| {
+        HostConfigNormalizer::normalize(
+            HostConfigEnvelope::parse(value).expect("envelope"),
+            HostConfigInputs::default(),
+        )
+    };
+    let durable = normalize(&durable).expect("durable sections");
+    let stateless = normalize(&stateless);
+    let secrets_only = normalize(&secrets_only).expect("secrets without storage");
+
+    // Assert
+    assert!(durable.sections.coordination.is_some());
+    assert!(matches!(
+        stateless,
+        Err(HostConfigError::InvalidValue { field }) if field == "hostConfig.coordination"
+    ));
+    assert!(secrets_only.sections.secrets.is_some());
+}
