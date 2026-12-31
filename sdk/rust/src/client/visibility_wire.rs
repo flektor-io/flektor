@@ -1,79 +1,15 @@
-//! Converts typed execution searches to and from the protocol JSON of the control service.
+//! Reads the protocol JSON answers of typed execution searches.
 
 use serde_json::{Map, Value, json};
 
-use flektor_contracts::ports::{
-    VisibilityAttributeOperator, VisibilityAttributeValue, VisibilityCount, VisibilityFilter,
-    VisibilityOrderDirection, VisibilityOrderKey, VisibilityQuery, VisibilityQueryPage,
-};
+use flektor_contracts::ports::{VisibilityCount, VisibilityQueryPage};
 
 use super::FlektorError;
 
-/// The protocol JSON form of typed execution searches.
+/// The protocol JSON answers of typed execution searches.
 pub(super) struct VisibilityWire;
 
 impl VisibilityWire {
-    /// Builds the `QueryExecutions` request without its scope.
-    pub(super) fn query_request(query: VisibilityQuery) -> Result<Value, FlektorError> {
-        let key = match query.order.key {
-            VisibilityOrderKey::StartedAt => "EXECUTION_ORDER_KEY_STARTED_AT",
-            VisibilityOrderKey::UpdatedAt => "EXECUTION_ORDER_KEY_UPDATED_AT",
-        };
-        let direction = match query.order.direction {
-            VisibilityOrderDirection::Ascending => "ORDER_DIRECTION_ASCENDING",
-            VisibilityOrderDirection::Descending => "ORDER_DIRECTION_DESCENDING",
-        };
-        let mut request = json!({
-            "filter": Self::filter(&query.filter)?,
-            "order": {"key": key, "direction": direction},
-            "pageSize": query.page_size,
-        });
-        if let Some(cursor) = query.cursor {
-            request["cursor"] = Value::String(cursor);
-        }
-        Ok(request)
-    }
-
-    /// Encodes a filter without its empty terms, which the protocol does not accept as `null`.
-    ///
-    /// The protocol has no `failedNode` term. It stays in the request when it is set, so the Host
-    /// rejects the search instead of ignoring the term.
-    pub(super) fn filter(filter: &VisibilityFilter) -> Result<Value, FlektorError> {
-        let mut encoded = Self::present_members(serde_json::to_value(filter)?);
-        if !filter.attributes.is_empty() {
-            let attributes = filter
-                .attributes
-                .iter()
-                .map(|term| {
-                    let operator = match term.operator {
-                        VisibilityAttributeOperator::Equal => "ATTRIBUTE_OPERATOR_EQUAL",
-                        VisibilityAttributeOperator::LessThan => "ATTRIBUTE_OPERATOR_LESS_THAN",
-                        VisibilityAttributeOperator::LessThanOrEqual => {
-                            "ATTRIBUTE_OPERATOR_LESS_THAN_OR_EQUAL"
-                        }
-                        VisibilityAttributeOperator::GreaterThan => {
-                            "ATTRIBUTE_OPERATOR_GREATER_THAN"
-                        }
-                        VisibilityAttributeOperator::GreaterThanOrEqual => {
-                            "ATTRIBUTE_OPERATOR_GREATER_THAN_OR_EQUAL"
-                        }
-                    };
-                    let (member, value) = match &term.value {
-                        VisibilityAttributeValue::Keyword(value) => ("keyword", json!(value)),
-                        VisibilityAttributeValue::Integer(value) => ("integer", json!(value)),
-                        VisibilityAttributeValue::Boolean(value) => ("boolean", json!(value)),
-                        VisibilityAttributeValue::DateTime(value) => ("datetime", json!(value)),
-                    };
-                    let mut encoded = json!({"name": term.name, "operator": operator});
-                    encoded[member] = value;
-                    encoded
-                })
-                .collect();
-            encoded.insert("attributes".to_owned(), Value::Array(attributes));
-        }
-        Ok(Value::Object(encoded))
-    }
-
     /// Reads a `QueryExecutions` response, where an absent value is an empty string.
     pub(super) fn page(mut response: Value) -> Result<VisibilityQueryPage, FlektorError> {
         if let Some(page) = response.as_object_mut() {
@@ -134,17 +70,5 @@ impl VisibilityWire {
         {
             *value = Value::Number(number);
         }
-    }
-
-    fn present_members(value: Value) -> Map<String, Value> {
-        let Value::Object(members) = value else {
-            return Map::new();
-        };
-        members
-            .into_iter()
-            .filter(|(_, value)| {
-                !value.is_null() && value.as_array().is_none_or(|values| !values.is_empty())
-            })
-            .collect()
     }
 }

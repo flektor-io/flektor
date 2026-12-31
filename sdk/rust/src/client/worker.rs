@@ -405,7 +405,7 @@ impl Worker {
         &self,
         query: VisibilityQuery,
     ) -> Result<VisibilityQueryPage, FlektorError> {
-        let body = with_scope(VisibilityWire::query_request(query)?, &self.scope);
+        let body = with_scope(serde_json::to_value(query)?, &self.scope);
         VisibilityWire::page(
             self.call("/flektor.control.v1.ControlService/QueryExecutions", body)
                 .await?,
@@ -416,10 +416,7 @@ impl Worker {
         &self,
         filter: VisibilityFilter,
     ) -> Result<VisibilityCount, FlektorError> {
-        let body = with_scope(
-            json!({ "filter": VisibilityWire::filter(&filter)? }),
-            &self.scope,
-        );
+        let body = with_scope(json!({ "filter": filter }), &self.scope);
         VisibilityWire::count(
             self.call("/flektor.control.v1.ControlService/CountExecutions", body)
                 .await?,

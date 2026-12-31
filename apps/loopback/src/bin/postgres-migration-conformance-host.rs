@@ -46,6 +46,7 @@ async fn main() -> Result<(), Box<dyn ErrorError>> {
         base: None,
         modules: Vec::new(),
         promise_escrow_key: None,
+        visibility: None,
     };
 
     HostStorage::migrate(&durability, Some(&resolver)).await?;
