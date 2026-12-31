@@ -634,6 +634,10 @@
         "ring": "core"
       },
       {
+        "name": "s3",
+        "ring": "extended"
+      },
+      {
         "name": "schedules-tz",
         "ring": "core"
       },
