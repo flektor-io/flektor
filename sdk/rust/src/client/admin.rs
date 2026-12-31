@@ -649,6 +649,40 @@ impl HostAdminClient {
         receipt_from_proto(response).map_err(core_error)
     }
 
+    fn quarantined_from_proto(
+        item: pb::QuarantinedRecord,
+    ) -> Result<QuarantinedIngressSummary, FlektorError> {
+        let state = match item.state.as_str() {
+            "quarantined" => QuarantineState::Quarantined,
+            "processing" => QuarantineState::Processing,
+            "reprocessed" => QuarantineState::Reprocessed,
+            "failed" => QuarantineState::Failed,
+            _ => return Err(invalid_admin_input("quarantine state is invalid")),
+        };
+        let quarantined_at = DateTime::from_timestamp_millis(item.quarantined_at_unix_ms)
+            .ok_or_else(|| invalid_admin_input("quarantine timestamp is invalid"))?;
+        let scope = ProductScope::new(item.organization_id, item.project_id, item.environment)
+            .map_err(core_error)?;
+        Ok(QuarantinedIngressSummary {
+            quarantine_id: item.quarantine_id,
+            binding: SourceBindingRef {
+                scope,
+                binding_id: item.binding_id,
+                revision: item.binding_revision,
+            },
+            topic: item.topic,
+            partition: item.partition,
+            offset: item.offset,
+            poison_code: item.poison_code,
+            payload_size: item.payload_size,
+            payload_available: item.payload_available,
+            state,
+            revision: item.revision,
+            failure_code: item.failure_code,
+            quarantined_at,
+        })
+    }
+
     /// Lists the quarantine records of one tenant, without their payloads.
     ///
     /// The selector must be a tenant selector. Pass `None` as `state` to list every state.
@@ -681,7 +715,7 @@ impl HostAdminClient {
             items: response
                 .items
                 .into_iter()
-                .map(quarantined_from_proto)
+                .map(Self::quarantined_from_proto)
                 .collect::<Result<Vec<_>, _>>()?,
             next_after: (!response.next_page_token.is_empty()).then_some(response.next_page_token),
         })
@@ -1475,40 +1509,6 @@ fn apply_egress_policy_request(
                     .map_err(|_| invalid_admin_input("egress policy is invalid"))?,
             ),
         }),
-    })
-}
-
-fn quarantined_from_proto(
-    item: pb::QuarantinedRecord,
-) -> Result<QuarantinedIngressSummary, FlektorError> {
-    let state = match item.state.as_str() {
-        "quarantined" => QuarantineState::Quarantined,
-        "processing" => QuarantineState::Processing,
-        "reprocessed" => QuarantineState::Reprocessed,
-        "failed" => QuarantineState::Failed,
-        _ => return Err(invalid_admin_input("quarantine state is invalid")),
-    };
-    let quarantined_at = DateTime::from_timestamp_millis(item.quarantined_at_unix_ms)
-        .ok_or_else(|| invalid_admin_input("quarantine timestamp is invalid"))?;
-    let scope = ProductScope::new(item.organization_id, item.project_id, item.environment)
-        .map_err(core_error)?;
-    Ok(QuarantinedIngressSummary {
-        quarantine_id: item.quarantine_id,
-        binding: SourceBindingRef {
-            scope,
-            binding_id: item.binding_id,
-            revision: item.binding_revision,
-        },
-        topic: item.topic,
-        partition: item.partition,
-        offset: item.offset,
-        poison_code: item.poison_code,
-        payload_size: item.payload_size,
-        payload_available: item.payload_available,
-        state,
-        revision: item.revision,
-        failure_code: item.failure_code,
-        quarantined_at,
     })
 }
 

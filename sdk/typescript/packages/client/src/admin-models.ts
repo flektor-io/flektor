@@ -134,10 +134,7 @@ export type HostDeploymentBuild = {
 };
 
 export type HostAdminQuarantineState =
-  | 'quarantined'
-  | 'processing'
-  | 'reprocessed'
-  | 'failed';
+  'quarantined' | 'processing' | 'reprocessed' | 'failed';
 
 export type HostAdminQuarantineListOptions = {
   /** A tenant scope. The quarantine belongs to one organization. */

@@ -95,6 +95,13 @@
     },
     {
       "provider": "postgresql",
+      "trait": "QuarantineStorePort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_quarantine.rs::quarantine_reprocessing_keeps_original_identity_and_does_not_repeat_completed_commands"
+      ]
+    },
+    {
+      "provider": "postgresql",
       "trait": "EntityStorePort",
       "evidence": [
         "hosting/tests/postgres/postgres_entities.rs::entity_inbox_and_outbox_deliver_at_least_once_with_idempotent_receipts"
@@ -332,6 +339,15 @@
     {
       "field": "human_tasks",
       "trait": "HumanTaskPort",
+      "family": "entities",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "quarantine",
+      "trait": "QuarantineStorePort",
       "family": "entities",
       "requiredBy": [],
       "optionalFor": [

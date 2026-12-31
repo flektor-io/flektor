@@ -15,10 +15,7 @@ import {
   type TenantUsage,
 } from '../.generated/proto/contracts/1.0.0/proto/flektor_admin_v1_pb.js';
 import { connectError } from './connect-errors.js';
-import {
-  HostAdminQueries,
-  quarantineStateToProto,
-} from './admin-queries.js';
+import { HostAdminQueries, quarantineStateToProto } from './admin-queries.js';
 import { HostAdminOperations } from './admin-operations.js';
 import { hostAdminScope } from './admin-scope.js';
 import { createNodeTransport } from './response-limits.js';
