@@ -582,6 +582,10 @@
         "ring": "core"
       },
       {
+        "name": "identity-oidc",
+        "ring": "extended"
+      },
+      {
         "name": "json-schema-derive",
         "ring": "extended"
       },
