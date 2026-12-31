@@ -95,5 +95,6 @@ Levels are defined by `contracts/1.0.0/sdk-capability-matrix.json`.
 | `host-admin-operation-host-execution-pins-repin` — host.execution.pins.repin | host | core | optional | optional |
 | `host-admin-operation-host-execution-migration-plan` — host.execution.migration.plan | host | core | optional | optional |
 | `durable-schedules` — experimental durable schedule management, manual trigger, and bounded backfill on Hosts with the PostgreSQL schedules module | control | core | optional | optional |
-| `postgres-table-only-modules` — SDK features of the PostgreSQL modules artifacts, visibility, retention, batch, deployments, locks, queues, entities, human-tasks, and quarantine; selecting one creates its tables and adds no SDK feature | control | core | planned | planned |
+| `postgres-batch-recovery` — preview, apply, read, pause, resume, and cancel batch operations on executions, on Hosts with the PostgreSQL batch module | control | core | optional | optional |
+| `postgres-table-only-modules` — SDK features of the PostgreSQL modules artifacts, visibility, retention, deployments, locks, queues, entities, human-tasks, and quarantine; selecting one creates its tables and adds no SDK feature | control | core | planned | planned |
 | `kernel-host-free-workflow` — Host-free workflow interpretation with caller-owned operations, logical time, and bounded in-memory runs | execution | extended | optional | optional |

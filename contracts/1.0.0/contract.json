@@ -8774,9 +8774,17 @@
           "ring": "core"
         },
         {
+          "id": "postgres-batch-recovery",
+          "group": "control",
+          "capability": "preview, apply, read, pause, resume, and cancel batch operations on executions, on Hosts with the PostgreSQL batch module",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
           "id": "postgres-table-only-modules",
           "group": "control",
-          "capability": "SDK features of the PostgreSQL modules artifacts, visibility, retention, batch, deployments, locks, queues, entities, human-tasks, and quarantine; selecting one creates its tables and adds no SDK feature",
+          "capability": "SDK features of the PostgreSQL modules artifacts, visibility, retention, deployments, locks, queues, entities, human-tasks, and quarantine; selecting one creates its tables and adds no SDK feature",
           "rust": "planned",
           "typescript": "planned",
           "ring": "core"
