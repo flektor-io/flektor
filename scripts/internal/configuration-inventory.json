@@ -9440,6 +9440,19 @@
       "owner": "engine/runtime/src/worker/loop.rs"
     },
     {
+      "id": "hosting/src/business_audit/capability.rs::constant:AUDIT_MAX_IN_FLIGHT:0",
+      "path": "hosting/src/business_audit/capability.rs",
+      "name": "AUDIT_MAX_IN_FLIGHT",
+      "value": "16",
+      "class": "D",
+      "perfType": "T2",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: caps concurrent audit append and query calls per binding to bound waiting store calls.",
+      "status": "reviewed",
+      "owner": "hosting/src/business_audit/capability.rs"
+    },
+    {
       "id": "hosting/src/code/code_contracts/code_worker.rs::constant:CODE_WORKER_MAX_BATCH_BYTES:0",
       "path": "hosting/src/code/code_contracts/code_worker.rs",
       "name": "CODE_WORKER_MAX_BATCH_BYTES",
