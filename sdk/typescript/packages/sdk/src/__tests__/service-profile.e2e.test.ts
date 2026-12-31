@@ -160,7 +160,7 @@ for (const isolation of ['in_process', 'process'] as const) {
             {
               packageId: 'flektor-decision-table',
               namespace: 'flektor.asset',
-              version: '0.1.2',
+              version: '0.1.3',
               descriptorDigest:
                 'sha256:379ff2929aad16abbd372f7d02be201a322c4bd6093f3d95fe2a36005df9c219',
               kinds: ['FLEKTOR.ASSET:DECISION_TABLE'],
@@ -211,7 +211,7 @@ test.skipIf(!runServiceTests)(
         {
           packageId: 'flektor-data-validation',
           namespace: 'flektor.data',
-          version: '0.1.2',
+          version: '0.1.3',
           descriptorDigest:
             'sha256:a4a390c1d7ea9d0c3c058cc9e3d89a42fc14b6bb3fc97ef14a467c2f2bb367a7',
           kinds: ['FLEKTOR.DATA:VALIDATE'],
@@ -320,7 +320,7 @@ for (const isolation of ['in_process', 'process'] as const) {
               {
                 packageId: 'flektor-http',
                 namespace: 'flektor.http',
-                version: '0.1.2',
+                version: '0.1.3',
                 descriptorDigest:
                   'sha256:09efd9f47e2612ef03b5add2f8c2151d972b4120614a924bfa9e19a09bd42acd',
                 kinds: ['FLEKTOR.HTTP:GRAPHQL', 'FLEKTOR.HTTP:REQUEST'],
@@ -329,7 +329,7 @@ for (const isolation of ['in_process', 'process'] as const) {
             bindings: [
               {
                 capability: 'flektor.http.request.v1',
-                provider: { id: 'flektor-provider-http', version: '0.1.2' },
+                provider: { id: 'flektor-provider-http', version: '0.1.3' },
                 descriptorDigest:
                   'sha256:4e4187f7efdbf165d3a4db29ae805678fedfd1ce15a22d49c5a20a501b4256cb',
                 requestSchemaDigest:
@@ -546,7 +546,7 @@ for (const includeRedis of [false, true]) {
                     {
                       packageId: 'flektor-cache',
                       namespace: 'flektor.cache',
-                      version: '0.1.2',
+                      version: '0.1.3',
                       descriptorDigest:
                         'sha256:40e3a60197c9c6e41f64e6cf8685de1a51341a0b5e6c2e098cc640133a71e163',
                       kinds: ['FLEKTOR.CACHE:OPERATION'],
@@ -556,7 +556,7 @@ for (const includeRedis of [false, true]) {
               {
                 packageId: 'flektor-http',
                 namespace: 'flektor.http',
-                version: '0.1.2',
+                version: '0.1.3',
                 descriptorDigest:
                   'sha256:09efd9f47e2612ef03b5add2f8c2151d972b4120614a924bfa9e19a09bd42acd',
                 kinds: ['FLEKTOR.HTTP:GRAPHQL', 'FLEKTOR.HTTP:REQUEST'],
@@ -564,7 +564,7 @@ for (const includeRedis of [false, true]) {
               {
                 packageId: 'flektor-data-validation',
                 namespace: 'flektor.data',
-                version: '0.1.2',
+                version: '0.1.3',
                 descriptorDigest:
                   'sha256:a4a390c1d7ea9d0c3c058cc9e3d89a42fc14b6bb3fc97ef14a467c2f2bb367a7',
                 kinds: ['FLEKTOR.DATA:VALIDATE'],
@@ -572,7 +572,7 @@ for (const includeRedis of [false, true]) {
               {
                 packageId: 'flektor-decision-table',
                 namespace: 'flektor.asset',
-                version: '0.1.2',
+                version: '0.1.3',
                 descriptorDigest:
                   'sha256:379ff2929aad16abbd372f7d02be201a322c4bd6093f3d95fe2a36005df9c219',
                 kinds: ['FLEKTOR.ASSET:DECISION_TABLE'],
@@ -585,7 +585,7 @@ for (const includeRedis of [false, true]) {
                       capability: 'flektor.cache.operation.v1',
                       provider: {
                         id: 'flektor-provider-cache-redis',
-                        version: '0.1.2',
+                        version: '0.1.3',
                       },
                       descriptorDigest:
                         'sha256:b32527636fb1c0d30ad85e3a4fee2d2f226ad46dcfcc3d5afb7826cf5b7d1b0e',
@@ -598,7 +598,7 @@ for (const includeRedis of [false, true]) {
                 : []),
               {
                 capability: 'flektor.http.request.v1',
-                provider: { id: 'flektor-provider-http', version: '0.1.2' },
+                provider: { id: 'flektor-provider-http', version: '0.1.3' },
                 descriptorDigest:
                   'sha256:4e4187f7efdbf165d3a4db29ae805678fedfd1ce15a22d49c5a20a501b4256cb',
                 requestSchemaDigest:
@@ -781,7 +781,7 @@ test.skipIf(!runServiceTests)(
             {
               packageId: 'flektor-http',
               namespace: 'flektor.http',
-              version: '0.1.2',
+              version: '0.1.3',
               descriptorDigest:
                 'sha256:09efd9f47e2612ef03b5add2f8c2151d972b4120614a924bfa9e19a09bd42acd',
               kinds: ['FLEKTOR.HTTP:GRAPHQL', 'FLEKTOR.HTTP:REQUEST'],
@@ -790,7 +790,7 @@ test.skipIf(!runServiceTests)(
           bindings: [
             {
               capability: 'flektor.http.request.v1',
-              provider: { id: 'flektor-provider-http', version: '0.1.2' },
+              provider: { id: 'flektor-provider-http', version: '0.1.3' },
               descriptorDigest:
                 'sha256:4e4187f7efdbf165d3a4db29ae805678fedfd1ce15a22d49c5a20a501b4256cb',
               requestSchemaDigest:

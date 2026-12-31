@@ -155,7 +155,7 @@ class CompatibilityBaselineTests(unittest.TestCase):
         references = {baseline.validate_baseline(surface=surface) for surface in baseline.SURFACES}
 
         # Assert
-        self.assertEqual(references, {"v0.1.1"})
+        self.assertEqual(references, {"v0.1.2"})
 
 
 if __name__ == "__main__":

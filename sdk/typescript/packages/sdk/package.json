@@ -1,6 +1,6 @@
 {
   "name": "@flektor-io/sdk",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": false,
   "publishConfig": {
     "access": "public"
@@ -85,12 +85,12 @@
     "koffi": "~3.5.0"
   },
   "optionalDependencies": {
-    "@flektor-io/runtime-darwin-arm64": "0.1.2",
-    "@flektor-io/runtime-linux-x64-gnu": "0.1.2",
-    "@flektor-io/runtime-linux-arm64-gnu": "0.1.2",
-    "@flektor-io/runtime-linux-x64-musl": "0.1.2",
-    "@flektor-io/runtime-linux-arm64-musl": "0.1.2",
-    "@flektor-io/runtime-win32-x64-msvc": "0.1.2"
+    "@flektor-io/runtime-darwin-arm64": "0.1.3",
+    "@flektor-io/runtime-linux-x64-gnu": "0.1.3",
+    "@flektor-io/runtime-linux-arm64-gnu": "0.1.3",
+    "@flektor-io/runtime-linux-x64-musl": "0.1.3",
+    "@flektor-io/runtime-linux-arm64-musl": "0.1.3",
+    "@flektor-io/runtime-win32-x64-msvc": "0.1.3"
   },
   "peerDependencies": {
     "@nestjs/common": "^12.6.3",
