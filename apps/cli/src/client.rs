@@ -1701,6 +1701,27 @@ impl ControlClient {
         to_json(response)
     }
 
+    pub async fn list_human_tasks(
+        &mut self,
+        scope: pb::Scope,
+        execution: pb::ExecutionRef,
+    ) -> Result<Value, ControlClientError> {
+        let response = self
+            .control
+            .list_human_tasks(self.request(pb::ListHumanTasksRequest {
+                scope: Some(scope),
+                execution: Some(execution),
+            })?)
+            .await
+            .map_err(|error| {
+                ControlClientError::rpc(RpcOperation::read("ControlService.ListHumanTasks"), &error)
+            })?
+            .into_inner();
+        let tasks: Value = serde_json::from_slice(&response.tasks_json)
+            .map_err(|_| ControlClientError::Serialization)?;
+        Ok(serde_json::json!({ "tasks": tasks }))
+    }
+
     pub async fn hold_pending_gate(
         &mut self,
         scope: pb::Scope,

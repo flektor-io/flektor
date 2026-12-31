@@ -13,6 +13,7 @@ use flektor_contracts::domain::error::CoreError;
 use flektor_contracts::ports::CircuitBreakerDecisionStore;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
+    BatchLedgerConnectorKey, BatchLedgerPort, BatchPreviewConnectorKey, BatchPreviewPort,
     DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, HumanTaskPort, LockPort,
     QuarantineStorePort, SCHEDULE_STORE_PORT_NAME, ScheduleStorePort, SchedulerAdapter, SecretRef,
     TimerPort,
@@ -27,11 +28,12 @@ use flektor_host::host::AdapterBundle;
 use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::{
-    DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresDurableActivationStore, PostgresHumanTaskStore,
-    PostgresJobQueue, PostgresLockPort, PostgresMembership, PostgresModule, PostgresOptions,
-    PostgresQuarantineStore, PostgresScheduleControlStore, PostgresScheduleDispatcher,
-    PostgresScheduler, PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer,
-    PromiseEscrowKey, VisibilityCursorKeys,
+    DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresBatchLedgerStore, PostgresBatchPreviewStore,
+    PostgresDurableActivationStore, PostgresHumanTaskStore, PostgresJobQueue, PostgresLockPort,
+    PostgresMembership, PostgresModule, PostgresOptions, PostgresQuarantineStore,
+    PostgresScheduleControlStore, PostgresScheduleDispatcher, PostgresScheduler,
+    PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer, PromiseEscrowKey,
+    VisibilityCursorKeys,
 };
 use flektor_runtime::internal::PromiseLimitsConfig;
 
@@ -236,6 +238,19 @@ impl DurabilityComposer {
                         )
                         .await?;
                         adapters = visibility.compose(adapters, &storage, keys).await?;
+                    }
+                    if modules.contains(PostgresModule::Batch) {
+                        let previews: Arc<dyn BatchPreviewPort> = Arc::new(
+                            PostgresBatchPreviewStore::new(storage.clone())
+                                .map_err(DurabilityComposer::storage_error)?,
+                        );
+                        let ledger: Arc<dyn BatchLedgerPort> = Arc::new(
+                            PostgresBatchLedgerStore::new(storage.clone())
+                                .map_err(DurabilityComposer::storage_error)?,
+                        );
+                        adapters = adapters
+                            .connector_port::<BatchPreviewConnectorKey>(previews)
+                            .connector_port::<BatchLedgerConnectorKey>(ledger);
                     }
                     if modules.contains(PostgresModule::Quarantine) {
                         let quarantine = PostgresQuarantineStore::new(

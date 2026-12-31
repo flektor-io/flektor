@@ -74,6 +74,7 @@ pub fn control_router(host: Arc<dyn ControlHost>, discovery: ControlDiscovery) -
         .route("/control/v1/signal/send", post(rest_send_signal))
         .route("/control/v1/promise/settle", post(rest_settle_promise))
         .route("/control/v1/promise/get", post(rest_get_promise))
+        .route("/control/v1/human-task/list", post(rest_list_human_tasks))
         .route("/control/v1/query/execute", post(rest_query_execution))
         .route("/control/v1/update/submit", post(rest_submit_update))
         .route("/control/v1/update/result", post(rest_get_update_result))
@@ -208,6 +209,9 @@ define_rest_control_routes! {
     });
     rest_settle_promise => (pb::SettlePromiseRequest, pb::SettlePromiseResponse, |host, context, request| async move {
         host.settle_promise(context, request).await.map_err(RestError::from)
+    });
+    rest_list_human_tasks => (pb::ListHumanTasksRequest, pb::ListHumanTasksResponse, |host, context, request| async move {
+        host.list_human_tasks(context, request).await.map_err(RestError::from)
     });
     rest_get_promise => (pb::GetPromiseRequest, pb::GetPromiseResponse, |host, context, request| async move {
         host.get_promise(context, request).await.map_err(RestError::from)

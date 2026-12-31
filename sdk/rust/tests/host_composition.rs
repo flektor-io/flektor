@@ -3,6 +3,8 @@
 
 #[cfg(feature = "protocol")]
 use flektor_sdk::client::ControlAction;
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+use flektor_sdk::client::{ApplyBatchRequest, BatchState, GetBatchRequest, PreviewBatchRequest};
 use std::collections::BTreeMap;
 use std::error::Error;
 #[cfg(all(
@@ -669,6 +671,126 @@ async fn a_postgres_host_with_the_visibility_module_searches_a_completed_executi
 
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 #[tokio::test]
+async fn a_postgres_host_with_the_batch_module_restarts_a_previewed_execution() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let module = ModuleHost::migrate(
+        vec![HostStorageModule::Batch, HostStorageModule::Visibility],
+        resolver,
+    )
+    .await
+    .expect("install the batch module");
+    let host = module
+        .build(HostComposition::stateless())
+        .await
+        .expect("build PostgreSQL Host with batch");
+    let failing = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "postgres-batch", "entry": ["check"]},
+            "nodes": [{"id": "check", "operation": "core.assert", "input": {
+                "condition": false, "message": "rejected"
+            }}],
+            "edges": []
+        }))
+        .await
+        .expect("register a failing workflow");
+    let other = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "postgres-batch-other", "entry": ["check"]},
+            "nodes": [{"id": "check", "operation": "core.assert", "input": {
+                "condition": false, "message": "rejected"
+            }}],
+            "edges": []
+        }))
+        .await
+        .expect("register a second failing workflow");
+    // The second failed workflow shows that the selector filters by workflow.
+    host.run(failing.workflow_id, json!({}))
+        .await
+        .expect("run the failing workflow");
+    host.run(other.workflow_id, json!({}))
+        .await
+        .expect("run the second failing workflow");
+    let preview_request: PreviewBatchRequest = serde_json::from_value(json!({
+        "selector": {"workflowId": "postgres-batch", "statuses": ["failed"]},
+        "action": {"type": "restart_as_new"}
+    }))
+    .expect("preview request");
+
+    // The search index is updated in the background. Both failures must be in it, so that the
+    // preview shows the effect of the workflow filter.
+    let failures = VisibilityFilter {
+        statuses: vec!["failed".to_owned()],
+        ..VisibilityFilter::default()
+    };
+    let mut indexed = 0;
+    for _ in 0..40 {
+        indexed = host
+            .executions()
+            .count(failures.clone())
+            .await
+            .expect("count the failed executions")
+            .count;
+        if indexed == 2 {
+            break;
+        }
+        sleep(Duration::from_millis(500)).await;
+    }
+    assert_eq!(indexed, 2);
+
+    // Act
+    let preview = host
+        .executions()
+        .batch()
+        .preview(preview_request)
+        .await
+        .expect("preview a batch");
+    let apply_request: ApplyBatchRequest = serde_json::from_value(json!({
+        "previewId": preview.preview_id,
+        "previewDigest": preview.preview_digest
+    }))
+    .expect("apply request");
+    let applied = host
+        .executions()
+        .batch()
+        .apply(apply_request)
+        .await
+        .expect("apply the batch");
+    let get_request: GetBatchRequest =
+        serde_json::from_value(json!({"commandId": applied.command_id})).expect("get request");
+    let mut batch = applied.batch;
+    for _ in 0..100 {
+        batch = host
+            .executions()
+            .batch()
+            .get(get_request.clone())
+            .await
+            .expect("read the batch")
+            .batch;
+        if batch.state != BatchState::Running {
+            break;
+        }
+        sleep(Duration::from_millis(100)).await;
+    }
+    host.close().await.expect("close PostgreSQL Host");
+
+    // Assert
+    // The workflow filter leaves out the other failed execution.
+    assert_eq!(preview.total, 1);
+    assert_eq!(batch.state, BatchState::Completed);
+    assert_eq!(batch.restarted, 1);
+    assert_eq!(
+        batch.selector.workflow_id.as_deref(),
+        Some("postgres-batch")
+    );
+}
+
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+#[tokio::test]
 async fn a_postgres_host_with_the_locks_module_acquires_a_fenced_lock() {
     // Arrange
     let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
@@ -780,10 +902,21 @@ async fn a_postgres_host_with_the_human_tasks_module_resumes_a_workflow_at_the_t
     let result = host.run(registration.workflow_id, json!({})).await;
 
     // Assert
+    let result = result.expect("run past the task deadline");
     assert_eq!(
-        result.expect("run past the task deadline").output,
+        result.output,
         Some(json!({"state": "expired", "timedOut": true}))
     );
+    let tasks = host
+        .executions()
+        .human_tasks(ExecutionRef::new(result.execution_id, result.run_id))
+        .await
+        .expect("list the human tasks of the execution");
+    let listed: Vec<_> = tasks
+        .iter()
+        .map(|task| (task.task_id.as_str(), task.state.as_str()))
+        .collect();
+    assert_eq!(listed, [("approval", "expired")]);
 }
 
 /// Uses state, a retry, and a delay, so it needs every module of the minimal base.
@@ -1642,6 +1775,11 @@ async fn a_postgres_host_without_the_modules_reports_the_missing_capability() {
         .promises()
         .resolve(&"ab".repeat(32), &json!(true), Default::default())
         .await;
+    let batch = host
+        .executions()
+        .batch()
+        .get(serde_json::from_value(json!({"batchId": "missing"})).expect("get request"))
+        .await;
     host.close().await.expect("close PostgreSQL Host");
 
     // Assert
@@ -1657,6 +1795,10 @@ async fn a_postgres_host_without_the_modules_reports_the_missing_capability() {
     assert_eq!(
         code(promise.err()).as_deref(),
         Some("PROMISE_DURABILITY_UNAVAILABLE")
+    );
+    assert_eq!(
+        code(batch.err()).as_deref(),
+        Some("BATCH_LEDGER_UNAVAILABLE")
     );
 }
 

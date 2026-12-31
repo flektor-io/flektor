@@ -39,6 +39,7 @@ pub use flektor_contracts::ports::{
 pub const MAX_VISIBILITY_BATCH: usize = 256;
 pub const MAX_VISIBILITY_LEASE_MS: u64 = 300_000;
 const VISIBILITY_IDLE_POLL_INTERVAL_MS: u64 = 100;
+const MAX_VISIBILITY_APPLY_ATTEMPTS: u32 = 5;
 const DEFAULT_VISIBILITY_LEASE_MS: u64 = 30_000;
 const DEFAULT_SENSITIVE_ATTRIBUTE_NAMES: &[&str] = &[
     "authorization",
@@ -811,9 +812,20 @@ impl PostgresVisibilityIndexer {
                     }
                     result = self.process_batch(&scope, owner, Utc::now(), MAX_VISIBILITY_BATCH) => result,
                 };
-                result.map_err(|_| CoreError::Store {
-                    reason: "visibility indexer failed".into(),
-                })?;
+                match result {
+                    Ok(_) => {}
+                    // A conflict with a concurrent commit passes. The indexer must outlive it.
+                    Err(
+                        PostgresStorageError::RevisionConflict
+                        | PostgresStorageError::StaleFence
+                        | PostgresStorageError::Timeout,
+                    ) => sleep(Duration::from_millis(VISIBILITY_IDLE_POLL_INTERVAL_MS)).await,
+                    Err(_) => {
+                        return Err(CoreError::Store {
+                            reason: "visibility indexer failed".into(),
+                        });
+                    }
+                }
             }
         }
     }
@@ -1359,7 +1371,20 @@ impl PostgresVisibilityIndexer {
             let Some(lease) = self.claim_next(scope, owner, now, None).await? else {
                 break;
             };
-            self.apply(lease, now).await?;
+            // A rolled back apply keeps the lease, so it is retried at once. Leaving it would
+            // hold the scope back until the lease expires.
+            let mut attempts = 1;
+            loop {
+                match self.apply(lease.clone(), now).await {
+                    Ok(()) => break,
+                    Err(PostgresStorageError::RevisionConflict)
+                        if attempts < MAX_VISIBILITY_APPLY_ATTEMPTS =>
+                    {
+                        attempts += 1;
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
             processed += 1;
         }
         Ok(processed)

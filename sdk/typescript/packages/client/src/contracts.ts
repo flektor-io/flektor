@@ -1147,6 +1147,31 @@ export type GetPromiseResponse = {
   readonly valueJson?: string;
   readonly error?: PromiseError;
 } & JsonObject;
+export type ListHumanTasksRequest = {
+  readonly scope: Scope;
+  readonly execution: ControlExecutionRef;
+} & JsonObject;
+export type ListHumanTasksResponse = {
+  readonly tasksJson?: string;
+} & JsonObject;
+/** A human task of an execution. `state` is `pending`, `completed`, `rejected`, or another final state. */
+export type HumanTaskView = {
+  readonly execution: ControlExecutionRef;
+  readonly nodeId: string;
+  readonly taskId: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly formSchema: JsonObject;
+  readonly assignee?: JsonValue;
+  readonly reminder?: JsonValue;
+  readonly formFingerprint: string;
+  readonly state: string;
+  readonly createdAt: string;
+  readonly deadlineAt?: string;
+  readonly completionDigest?: string;
+  readonly completedBy?: JsonValue;
+  readonly completedAt?: string;
+};
 export type ExecutionDetail = {
   readonly summary?: ExecutionSummary;
   readonly redactedViewJson?: string;

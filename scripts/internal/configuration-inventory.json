@@ -13301,6 +13301,19 @@
       "owner": "hosting/src/storage_postgres_implementation/visibility.rs"
     },
     {
+      "id": "hosting/src/storage_postgres_implementation/visibility.rs::constant:MAX_VISIBILITY_APPLY_ATTEMPTS:0",
+      "path": "hosting/src/storage_postgres_implementation/visibility.rs",
+      "name": "MAX_VISIBILITY_APPLY_ATTEMPTS",
+      "value": "5",
+      "class": "B",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Bounds the immediate retries of an index apply that a concurrent commit rolled back.",
+      "status": "reviewed",
+      "owner": "hosting/src/storage_postgres_implementation/visibility.rs"
+    },
+    {
       "id": "hosting/src/storage_postgres_implementation/visibility.rs::constant:VISIBILITY_IDLE_POLL_INTERVAL_MS:0",
       "path": "hosting/src/storage_postgres_implementation/visibility.rs",
       "name": "VISIBILITY_IDLE_POLL_INTERVAL_MS",

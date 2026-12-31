@@ -2,6 +2,7 @@ use super::EmbeddedControlHost;
 
 mod artifact;
 mod common;
+mod human_task;
 mod promise;
 mod query;
 mod signal;
