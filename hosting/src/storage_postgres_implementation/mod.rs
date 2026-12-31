@@ -21,6 +21,7 @@ mod membership;
 mod messages;
 mod migrations;
 mod modules;
+mod object_references;
 mod options;
 mod placement;
 mod processed_rows;
@@ -71,6 +72,7 @@ pub use migrations::{
     SchemaStatus,
 };
 pub use modules::{PostgresBase, PostgresModule, PostgresModuleSet};
+pub use object_references::StoredObjectReferences;
 pub use options::{
     DEFAULT_LOCK_TIMEOUT_MS, DEFAULT_MAX_CONNECTIONS, DEFAULT_STATEMENT_TIMEOUT_MS,
     MAX_LOCK_TIMEOUT_MS, MAX_POSTGRES_CONNECTIONS, MAX_STATEMENT_TIMEOUT_MS, MIN_TIMEOUT_MS,

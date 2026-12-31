@@ -56,6 +56,26 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
     secrets: Option<&dyn SecretHandleResolver>,
     secrets_directory: Option<&OsStr>,
 ) -> Result<Option<AdapterBundle>, CoreError> {
+    Ok(
+        compose_durability(durability, promises, secrets, secrets_directory)
+            .await?
+            .map(|composed| composed.adapters),
+    )
+}
+
+/// The storage adapters, and the storage that the adapter sections extend.
+pub(crate) struct ComposedDurability {
+    pub(crate) adapters: AdapterBundle,
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+    pub(crate) storage: PostgresStorage,
+}
+
+pub(crate) async fn compose_durability(
+    durability: &HostDurabilityOptions,
+    promises: &PromiseLimitsConfig,
+    secrets: Option<&dyn SecretHandleResolver>,
+    secrets_directory: Option<&OsStr>,
+) -> Result<Option<ComposedDurability>, CoreError> {
     match durability {
         HostDurabilityOptions::Stateless => Ok(None),
         HostDurabilityOptions::Postgres {
@@ -147,12 +167,12 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                 }
                 if modules.contains(PostgresModule::Schedules) {
                     let schedules: Arc<dyn ScheduleStorePort> = Arc::new(
-                        PostgresScheduleControlStore::new(storage)
+                        PostgresScheduleControlStore::new(storage.clone())
                             .map_err(DurabilityComposer::storage_error)?,
                     );
                     adapters = adapters.port(SCHEDULE_STORE_PORT_NAME, schedules);
                 }
-                Ok(Some(adapters))
+                Ok(Some(ComposedDurability { adapters, storage }))
             }
             #[cfg(not(all(feature = "postgres", not(target_arch = "wasm32"))))]
             {

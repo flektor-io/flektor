@@ -552,7 +552,7 @@ async fn build_control(
         .await
         .map_err(profile_startup_error)?;
     let host_adapters = normalized
-        .configured_host_adapters(host_secrets.as_ref())
+        .configured_host_adapters(host_secrets.clone())
         .await
         .map_err(profile_startup_error)?;
     let durability = normalized.durability;

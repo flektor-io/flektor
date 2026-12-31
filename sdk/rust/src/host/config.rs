@@ -588,6 +588,7 @@ impl HostStorageModule {
                 | Self::Registry
                 | Self::Promises
                 | Self::Schedules
+                | Self::Artifacts
         )
     }
 }

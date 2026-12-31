@@ -568,9 +568,9 @@ impl FlektorBuilder {
             {
                 secret_handle_resolver = Some(resolver.clone());
             }
-            let secrets: Option<&dyn SecretHandleResolver> = match &own_resolver {
-                Some(resolver) => Some(resolver.as_ref()),
-                None => secret_handle_resolver.as_deref(),
+            let secrets: Option<Arc<dyn SecretHandleResolver>> = match &own_resolver {
+                Some(resolver) => Some(resolver.clone()),
+                None => secret_handle_resolver.clone(),
             };
             if let Some(secrets) = secrets.filter(|_| !normalized.durability.is_stateless()) {
                 let mut adapters = normalized

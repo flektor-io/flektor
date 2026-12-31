@@ -48,6 +48,7 @@ yaml = ["dep:serde_norway", "flektor-contracts/yaml", "flektor-host?/yaml", "fle
 metrics = ["dep:metrics", "flektor-core/metrics", "flektor-contracts/metrics", "flektor-runtime?/metrics"]
 campaign-metrics = ["flektor-contracts/campaign-metrics", "flektor-runtime?/campaign-metrics"]
 postgres = ["runtime", "flektor-host/postgres", "flektor-host/postgres-promises"]
+s3 = ["postgres", "flektor-host/archive-s3"]
 memory-diagnostics = ["runtime", "flektor-host/memory-diagnostics"]
 [lib]
 name = "flektor_sdk"

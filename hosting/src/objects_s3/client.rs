@@ -13,7 +13,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use metrics::counter;
 use reqwest::{
     Client, Method, Response, StatusCode,
-    header::{CONTENT_TYPE, HeaderMap, RETRY_AFTER},
+    header::{CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER},
     redirect::Policy,
 };
 use sha2::{Digest, Sha256};
@@ -21,6 +21,8 @@ use tokio::time::Instant;
 use tokio::time::sleep;
 use url::Url;
 use zeroize::Zeroizing;
+
+use super::credentials::{S3CredentialProvider, S3Credentials, S3SecretHandleCredentials};
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -44,6 +46,17 @@ pub enum S3AddressingStyle {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum S3ServerSideEncryption {
     Aes256,
+    /// SSE-KMS. [`S3Options::kms_key_id`] names the key.
+    AwsKms,
+}
+
+impl S3ServerSideEncryption {
+    fn header_value(self) -> &'static str {
+        match self {
+            Self::Aes256 => "AES256",
+            Self::AwsKms => "aws:kms",
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -65,6 +78,8 @@ pub struct S3Options {
     pub part_size: usize,
     pub max_blob_bytes: usize,
     pub server_side_encryption: Option<S3ServerSideEncryption>,
+    /// The key of SSE-KMS. Without it, S3 uses the AWS managed key.
+    pub kms_key_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,11 +118,19 @@ impl S3Options {
             part_size: DEFAULT_S3_PART_SIZE,
             max_blob_bytes: DEFAULT_BLOB_MAX_BYTES,
             server_side_encryption: None,
+            kms_key_id: None,
         }
     }
 
     pub fn with_server_side_encryption(mut self, encryption: S3ServerSideEncryption) -> Self {
         self.server_side_encryption = Some(encryption);
+        self
+    }
+
+    /// Encrypts objects with SSE-KMS under `key_id`.
+    pub fn with_kms_key(mut self, key_id: impl Into<String>) -> Self {
+        self.server_side_encryption = Some(S3ServerSideEncryption::AwsKms);
+        self.kms_key_id = Some(key_id.into());
         self
     }
 
@@ -142,6 +165,14 @@ impl S3Options {
         {
             return Err(Self::invalid_options());
         }
+        if self.kms_key_id.as_ref().is_some_and(|key| {
+            self.server_side_encryption != Some(S3ServerSideEncryption::AwsKms)
+                || key.is_empty()
+                || key.len() > 2048
+                || !key.bytes().all(|byte| byte.is_ascii_graphic())
+        }) {
+            return Err(Self::invalid_options());
+        }
         if self.addressing == S3AddressingStyle::VirtualHosted
             && normalized_host.parse::<IpAddr>().is_ok()
         {
@@ -160,8 +191,7 @@ impl S3Options {
 #[derive(Clone)]
 pub struct S3Client {
     options: S3Options,
-    handles: S3CredentialHandles,
-    resolver: Arc<dyn SecretHandleResolver>,
+    credentials: Arc<dyn S3CredentialProvider>,
     http: Client,
 }
 
@@ -171,10 +201,21 @@ impl S3Client {
         handles: S3CredentialHandles,
         resolver: Arc<dyn SecretHandleResolver>,
     ) -> Result<Self, CoreError> {
-        options.validate()?;
         if handles.access_key.trim().is_empty() || handles.secret_key.trim().is_empty() {
             return Err(S3Options::invalid_options());
         }
+        Self::with_credentials(
+            options,
+            Arc::new(S3SecretHandleCredentials::new(handles, resolver)),
+        )
+    }
+
+    /// Creates a client that asks `credentials` before every request.
+    pub fn with_credentials(
+        options: S3Options,
+        credentials: Arc<dyn S3CredentialProvider>,
+    ) -> Result<Self, CoreError> {
+        options.validate()?;
         tls::initialize_tls_provider().map_err(|_| Self::request_error())?;
         let http = Client::builder()
             .redirect(Policy::none())
@@ -182,8 +223,7 @@ impl S3Client {
             .map_err(|_| Self::request_error())?;
         Ok(Self {
             options,
-            handles,
-            resolver,
+            credentials,
             http,
         })
     }
@@ -780,18 +820,15 @@ impl S3Client {
         let started = Instant::now();
         let mut attempt = 0;
         loop {
-            let (access_key, secret_key) = self.resolve_credentials()?;
+            let credentials = tokio::select! {
+                biased;
+                () = context.cancellation.cancelled() => return Err(Self::cancelled_error()),
+                credentials = self.credentials.credentials() => credentials?,
+            };
             let encryption = encrypt_object
                 .then_some(self.options.server_side_encryption)
                 .flatten();
-            let headers = self.signed_headers(
-                &method,
-                &url,
-                &payload,
-                &access_key,
-                &secret_key,
-                encryption,
-            )?;
+            let headers = self.signed_headers(&method, &url, &payload, &credentials, encryption)?;
             let mut request = self
                 .http
                 .request(method.clone(), url.clone())
@@ -848,32 +885,12 @@ impl S3Client {
         }
     }
 
-    fn resolve_credentials(&self) -> Result<(Zeroizing<String>, Zeroizing<String>), CoreError> {
-        let access_key = self
-            .resolver
-            .resolve(&self.handles.access_key)
-            .map_err(|_| Self::credential_error())?;
-        let secret_key = self
-            .resolver
-            .resolve(&self.handles.secret_key)
-            .map_err(|_| Self::credential_error())?;
-        let access_key =
-            Zeroizing::new(String::from_utf8(access_key).map_err(|_| Self::credential_error())?);
-        let secret_key =
-            Zeroizing::new(String::from_utf8(secret_key).map_err(|_| Self::credential_error())?);
-        if access_key.is_empty() || secret_key.is_empty() {
-            return Err(Self::credential_error());
-        }
-        Ok((access_key, secret_key))
-    }
-
     fn signed_headers(
         &self,
         method: &Method,
         url: &Url,
         payload: &[u8],
-        access_key: &str,
-        secret_key: &str,
+        credentials: &S3Credentials,
         encryption: Option<S3ServerSideEncryption>,
     ) -> Result<HeaderMap, CoreError> {
         let now = Utc::now();
@@ -884,20 +901,33 @@ impl S3Client {
             None => url.host_str().unwrap_or_default().to_owned(),
         };
         let payload_hash = hex::encode(Sha256::digest(payload));
-        let (signed_headers, canonical_headers) = match encryption {
-            Some(S3ServerSideEncryption::Aes256) => (
-                "host;x-amz-content-sha256;x-amz-date;x-amz-server-side-encryption",
-                format!(
-                    "host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\nx-amz-server-side-encryption:AES256\n"
-                ),
-            ),
-            None => (
-                "host;x-amz-content-sha256;x-amz-date",
-                format!(
-                    "host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n"
-                ),
-            ),
-        };
+        // SigV4 signs the headers in the lexical order of their names.
+        let mut signed = vec![
+            ("x-amz-content-sha256", payload_hash.as_str()),
+            ("x-amz-date", amz_date.as_str()),
+        ];
+        if let Some(token) = &credentials.session_token {
+            signed.push(("x-amz-security-token", token.as_str()));
+        }
+        if let Some(encryption) = encryption {
+            signed.push(("x-amz-server-side-encryption", encryption.header_value()));
+            if let Some(key_id) = &self.options.kms_key_id {
+                signed.push((
+                    "x-amz-server-side-encryption-aws-kms-key-id",
+                    key_id.as_str(),
+                ));
+            }
+        }
+        let mut signed_headers = String::from("host");
+        let mut canonical_headers = Zeroizing::new(format!("host:{host}\n"));
+        for (name, value) in &signed {
+            signed_headers.push(';');
+            signed_headers.push_str(name);
+            canonical_headers.push_str(name);
+            canonical_headers.push(':');
+            canonical_headers.push_str(value);
+            canonical_headers.push('\n');
+        }
         let mut query_pairs: Vec<(String, String)> = url
             .query_pairs()
             .map(|(name, value)| {
@@ -913,43 +943,35 @@ impl S3Client {
             .map(|(name, value)| format!("{name}={value}"))
             .collect::<Vec<_>>()
             .join("&");
-        let canonical_request = format!(
+        let canonical_request = Zeroizing::new(format!(
             "{}\n{}\n{}\n{}\n{}\n{}",
             method.as_str(),
             url.path(),
             canonical_query,
-            canonical_headers,
+            canonical_headers.as_str(),
             signed_headers,
             payload_hash,
-        );
+        ));
         let credential_scope = format!("{date_stamp}/{}/s3/aws4_request", self.options.region);
         let string_to_sign = format!(
             "AWS4-HMAC-SHA256\n{amz_date}\n{credential_scope}\n{}",
             hex::encode(Sha256::digest(canonical_request.as_bytes()))
         );
-        let secret = Zeroizing::new(format!("AWS4{secret_key}"));
+        let secret = Zeroizing::new(format!("AWS4{}", credentials.secret_key.as_str()));
         let date_key = Zeroizing::new(Self::hmac(secret.as_bytes(), date_stamp.as_bytes())?);
         let region_key = Zeroizing::new(Self::hmac(&date_key[..], self.options.region.as_bytes())?);
         let service_key = Zeroizing::new(Self::hmac(&region_key[..], b"s3")?);
         let signing_key = Zeroizing::new(Self::hmac(&service_key[..], b"aws4_request")?);
         let signature = hex::encode(Self::hmac(&signing_key[..], string_to_sign.as_bytes())?);
         let authorization = format!(
-            "AWS4-HMAC-SHA256 Credential={access_key}/{credential_scope}, SignedHeaders={signed_headers}, Signature={signature}"
+            "AWS4-HMAC-SHA256 Credential={}/{credential_scope}, SignedHeaders={signed_headers}, Signature={signature}",
+            credentials.access_key.as_str()
         );
         let mut headers = HeaderMap::new();
-        headers.insert(
-            "x-amz-content-sha256",
-            payload_hash.parse().map_err(|_| Self::request_error())?,
-        );
-        headers.insert(
-            "x-amz-date",
-            amz_date.parse().map_err(|_| Self::request_error())?,
-        );
-        if encryption.is_some() {
-            headers.insert(
-                "x-amz-server-side-encryption",
-                "AES256".parse().map_err(|_| Self::request_error())?,
-            );
+        for (name, value) in signed {
+            let mut value: HeaderValue = value.parse().map_err(|_| Self::request_error())?;
+            value.set_sensitive(name == "x-amz-security-token");
+            headers.insert(name, value);
         }
         headers.insert(
             "authorization",
@@ -1038,12 +1060,6 @@ impl S3Client {
         }
     }
 
-    fn credential_error() -> CoreError {
-        CoreError::Blob {
-            reason: "S3 credential handle could not be resolved".into(),
-        }
-    }
-
     fn cancelled_error() -> CoreError {
         CoreError::Blob {
             reason: "S3 request was cancelled".into(),
@@ -1068,6 +1084,7 @@ mod tests {
     use sha2::{Digest, Sha256};
     use url::Url;
 
+    use super::S3Credentials;
     use super::{
         MAX_S3_MAX_RETRIES, S3AddressingStyle, S3Client, S3CredentialHandles, S3Options,
         S3ServerSideEncryption,
@@ -1222,8 +1239,8 @@ mod tests {
                 &Method::PUT,
                 &url,
                 b"payload",
-                "fixture-access",
-                "fixture-secret",
+                &S3Credentials::new("fixture-access".into(), "fixture-secret".into(), None)
+                    .expect("credentials"),
                 None,
             )
             .expect("signed headers");
@@ -1269,8 +1286,8 @@ mod tests {
                 &Method::POST,
                 &url,
                 b"",
-                "fixture-access",
-                "fixture-secret",
+                &S3Credentials::new("fixture-access".into(), "fixture-secret".into(), None)
+                    .expect("credentials"),
                 Some(S3ServerSideEncryption::Aes256),
             )
             .expect("signed headers");
@@ -1309,5 +1326,53 @@ mod tests {
 
         // Assert
         assert_eq!(keys, ["folder/a&b", "folder/c/d"]);
+    }
+
+    #[test]
+    fn a_session_token_and_a_kms_key_are_sent_and_signed() {
+        // Arrange
+        let options = S3Options::new(
+            Url::parse("https://s3.example.com").expect("url"),
+            "us-east-1",
+            "bucket",
+        )
+        .with_kms_key("arn:aws:kms:us-east-1:123456789012:key/flektor");
+        let client = S3Client::new(
+            options,
+            S3CredentialHandles {
+                access_key: "test/access".into(),
+                secret_key: "test/secret".into(),
+            },
+            Arc::new(FixtureSecretResolver),
+        )
+        .expect("client");
+        let url = Url::parse("https://s3.example.com/bucket/key").expect("url");
+        let credentials = S3Credentials::new(
+            "fixture-access".into(),
+            "fixture-secret".into(),
+            Some("fixture-session".into()),
+        )
+        .expect("credentials");
+
+        // Act
+        let headers = client
+            .signed_headers(
+                &Method::PUT,
+                &url,
+                b"payload",
+                &credentials,
+                Some(S3ServerSideEncryption::AwsKms),
+            )
+            .expect("signed headers");
+
+        // Assert
+        assert_eq!(headers["x-amz-security-token"], "fixture-session");
+        assert!(headers["x-amz-security-token"].is_sensitive());
+        assert_eq!(headers["x-amz-server-side-encryption"], "aws:kms");
+        let authorization = headers["authorization"].to_str().expect("authorization");
+        assert!(authorization.contains(
+            "SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token;\
+x-amz-server-side-encryption;x-amz-server-side-encryption-aws-kms-key-id,"
+        ));
     }
 }

@@ -17,12 +17,34 @@ pub use coordination::HostCoordinationOptions;
 pub use event_sources::HostEventSourceOptions;
 pub use http_ingress::HostHttpIngressOptions;
 pub use job_queue::HostJobQueueOptions;
-pub use object_storage::HostObjectStorageOptions;
+pub use object_storage::{
+    HostObjectStorageComponent, HostObjectStorageOptions, HostS3Addressing, HostS3Encryption,
+    HostS3ObjectStorageOptions,
+};
 pub use secrets::HostSecretsOptions;
+
+use std::sync::Arc;
 
 use flektor_contracts::domain::error::CoreError;
 use flektor_host::host::AdapterBundle;
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+use flektor_host::storage_postgres_implementation::PostgresStorage;
 use serde::{Deserialize, Serialize};
+
+use crate::plugins::api::SecretHandleResolver;
+
+/// What the Host gives to the providers of the sections.
+#[cfg_attr(
+    not(feature = "s3"),
+    expect(dead_code, reason = "Only providers read it.")
+)]
+pub(crate) struct SectionContext {
+    /// The only resolver that a provider reads secrets with.
+    pub(crate) secrets: Arc<dyn SecretHandleResolver>,
+    /// The durable storage that the sections extend.
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+    pub(crate) storage: Option<PostgresStorage>,
+}
 
 /// The optional adapter sections. They have the same names in every SDK and in `flektor-server`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
@@ -71,7 +93,11 @@ impl HostAdapterSections {
     ///
     /// Sections that other components write to come first. Ingress listeners and event sources come
     /// last, so that shutdown, which uses the reverse order, stops the intake before them.
-    pub(crate) fn compose(&self, mut adapters: AdapterBundle) -> Result<AdapterBundle, CoreError> {
+    pub(crate) async fn compose(
+        &self,
+        mut adapters: AdapterBundle,
+        context: &SectionContext,
+    ) -> Result<AdapterBundle, CoreError> {
         if let Some(coordination) = &self.coordination {
             adapters = coordination.compose(adapters)?;
         }
@@ -79,8 +105,13 @@ impl HostAdapterSections {
             adapters = job_queue.compose(adapters)?;
         }
         if let Some(object_storage) = &self.object_storage {
-            adapters = object_storage.compose(adapters)?;
+            adapters = object_storage.compose(adapters, context).await?;
         }
+        object_storage::require_stored_references_are_readable(
+            self.object_storage.as_ref(),
+            context,
+        )
+        .await?;
         if let Some(business_audit) = &self.business_audit {
             adapters = business_audit.compose(adapters)?;
         }
@@ -100,17 +131,36 @@ mod tests {
     use flektor_host::host::AdapterBundle;
     use serde_json::json;
 
-    use super::HostAdapterSections;
+    use std::sync::Arc;
 
-    #[test]
-    fn a_section_that_the_binary_cannot_serve_names_its_capability() {
+    use super::{HostAdapterSections, SectionContext};
+    use crate::plugins::api::{OperatorError, SecretHandleResolver};
+
+    struct NoSecrets;
+
+    impl SecretHandleResolver for NoSecrets {
+        fn resolve(&self, _handle: &str) -> Result<Vec<u8>, OperatorError> {
+            Err(OperatorError::capability_unauthorized("secret handle"))
+        }
+    }
+
+    fn context() -> SectionContext {
+        SectionContext {
+            secrets: Arc::new(NoSecrets),
+            #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+            storage: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_section_that_the_binary_cannot_serve_names_its_capability() {
         // Arrange
         let sections: HostAdapterSections =
             serde_json::from_value(json!({ "coordination": { "backend": "redis" } }))
                 .expect("sections");
 
         // Act
-        let result = sections.compose(AdapterBundle::new());
+        let result = sections.compose(AdapterBundle::new(), &context()).await;
 
         // Assert
         assert!(matches!(
