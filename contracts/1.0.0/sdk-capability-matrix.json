@@ -375,6 +375,14 @@
       "ring": "core"
     },
     {
+      "id": "host-admin-operation-host-ingress-quarantine-list",
+      "group": "host",
+      "capability": "host.ingress.quarantine.list",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
       "id": "host-admin-operation-host-ingress-quarantine-reprocess",
       "group": "host",
       "capability": "host.ingress.quarantine.reprocess",

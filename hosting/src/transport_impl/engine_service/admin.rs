@@ -20,6 +20,7 @@ use crate::contracts::ports::{
     AcceptedTokens, EgressPolicy, HostAdminCommandsPort, OriginRule, RequestIdentityVerifier,
     TenantOperatorGrant, VerifiedIdentity,
 };
+use crate::contracts::ports::{MAX_QUARANTINE_LIST_PAGE_SIZE, QuarantinedIngressSummary};
 use crate::domain::context::{ProductScope, WorkerPage, WorkerState};
 use crate::domain::deployment::{
     BuildState, DeploymentBuild as DomainDeploymentBuild, DeploymentId, RolloutPolicy,
@@ -574,6 +575,41 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
             ))
         })
         .await
+    }
+
+    async fn list_quarantined(
+        &self,
+        request: Request<pb::ListQuarantinedRequest>,
+    ) -> Result<Response<pb::ListQuarantinedResponse>, Status> {
+        let (identity, _permit) = self.authenticate(&request).await?;
+        let request = request.into_inner();
+        let selector = tenant_selector(
+            request.scope,
+            "quarantine listing requires a tenant selector",
+        )?;
+        let state = match pb::QuarantineState::try_from(request.state) {
+            Ok(pb::QuarantineState::Unspecified) => None,
+            Ok(pb::QuarantineState::Quarantined) => Some(QuarantineState::Quarantined),
+            Ok(pb::QuarantineState::Failed) => Some(QuarantineState::Failed),
+            Err(_) => return Err(invalid_argument("quarantine state is invalid")),
+        };
+        let page_size = if request.page_size == 0 {
+            MAX_QUARANTINE_LIST_PAGE_SIZE
+        } else {
+            request.page_size
+        };
+        let page = Self::with_timeout(self.commands.list_quarantined(
+            &identity,
+            &selector,
+            state,
+            page_size,
+            (!request.page_token.is_empty()).then_some(request.page_token.as_str()),
+        ))
+        .await?;
+        Ok(Response::new(pb::ListQuarantinedResponse {
+            items: page.items.into_iter().map(quarantined_to_proto).collect(),
+            next_page_token: page.next_after.unwrap_or_default(),
+        }))
     }
 
     async fn pause_admission(
@@ -1360,6 +1396,27 @@ fn host_selector(
         AdminSelector::Host => Ok(selector),
         _ => Err(invalid_argument(message)),
     })
+}
+
+fn quarantined_to_proto(item: QuarantinedIngressSummary) -> pb::QuarantinedRecord {
+    pb::QuarantinedRecord {
+        quarantine_id: item.quarantine_id,
+        organization_id: item.binding.scope.organization_id,
+        project_id: item.binding.scope.project_id,
+        environment: item.binding.scope.environment,
+        binding_id: item.binding.binding_id,
+        binding_revision: item.binding.revision,
+        topic: item.topic,
+        partition: item.partition,
+        offset: item.offset,
+        poison_code: item.poison_code,
+        payload_size: item.payload_size,
+        payload_available: item.payload_available,
+        state: item.state.as_str().to_owned(),
+        revision: item.revision,
+        failure_code: item.failure_code,
+        quarantined_at_unix_ms: item.quarantined_at.timestamp_millis(),
+    }
 }
 
 fn tenant_selector(

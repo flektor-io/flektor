@@ -4,6 +4,7 @@ import { createClient, type Client, type Transport } from '@connectrpc/connect';
 import {
   AdminCommandMetadataSchema,
   HostAdminService,
+  ReprocessQuarantinedRequestSchema,
   SetBuildStateRequestSchema,
   type AdminReceipt,
   type AdminStatus,
@@ -14,7 +15,10 @@ import {
   type TenantUsage,
 } from '../.generated/proto/contracts/1.0.0/proto/flektor_admin_v1_pb.js';
 import { connectError } from './connect-errors.js';
-import { HostAdminQueries } from './admin-queries.js';
+import {
+  HostAdminQueries,
+  quarantineStateToProto,
+} from './admin-queries.js';
 import { HostAdminOperations } from './admin-operations.js';
 import { hostAdminScope } from './admin-scope.js';
 import { createNodeTransport } from './response-limits.js';
@@ -31,6 +35,9 @@ import type {
   HostAdminOperatorAllowSetOptions,
   HostAdminTenantQuotaOptions,
   HostAdminPauseOptions,
+  HostAdminQuarantineListOptions,
+  HostAdminQuarantinePage,
+  HostAdminQuarantineReprocessOptions,
   HostAdminScopeOptions,
   HostAdminWorkflowMutationOptions,
   HostAdminWorkflowTagOptions,
@@ -63,6 +70,11 @@ export type {
   HostAdminOperatorAllowSetOptions,
   HostAdminTenantQuotaOptions,
   HostAdminPauseOptions,
+  HostAdminQuarantinedRecord,
+  HostAdminQuarantineListOptions,
+  HostAdminQuarantinePage,
+  HostAdminQuarantineReprocessOptions,
+  HostAdminQuarantineState,
   HostAdminScopeOptions,
   HostAdminWorkflowMutationOptions,
   HostAdminWorkflowTagOptions,
@@ -333,6 +345,39 @@ export class HostAdminClient {
     });
     return this.call(request, () =>
       this.client.setBuildState(request, { headers: this.headers }),
+    );
+  }
+
+  listQuarantined(
+    options: HostAdminQuarantineListOptions,
+  ): Promise<HostAdminQuarantinePage> {
+    return this.queries.listQuarantined(options);
+  }
+
+  async reprocessQuarantined(
+    command: HostAdminCommand,
+    options: HostAdminQuarantineReprocessOptions,
+  ): Promise<AdminReceipt> {
+    if (command.expectedRevision === undefined) {
+      throw new RpcClientError(
+        'INVALID_INPUT',
+        'quarantine reprocessing requires an expected revision',
+      );
+    }
+    if (
+      options.quarantineIds.length === 0 ||
+      options.quarantineIds.length > 100
+    ) {
+      throw new RpcClientError('INVALID_INPUT', 'quarantine ids are invalid');
+    }
+    const request = create(ReprocessQuarantinedRequestSchema, {
+      scope: options.scope,
+      command: this.commandMetadata(command),
+      quarantineIds: [...options.quarantineIds],
+      expectedState: quarantineStateToProto(options.expectedState),
+    });
+    return this.call(request, () =>
+      this.client.reprocessQuarantined(request, { headers: this.headers }),
     );
   }
 

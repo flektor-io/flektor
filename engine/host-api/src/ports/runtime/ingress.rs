@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::Arc;
 
 use crate::domain::context::{NodeContext, Principal, ProductScope};
 use crate::domain::error::CoreError;
@@ -352,6 +353,73 @@ pub trait QuarantineReprocessPort: Send + Sync {
         &self,
         request: QuarantineReprocessRequest,
     ) -> Result<QuarantineReprocessReceipt, CoreError>;
+}
+
+/// Largest page that a quarantine listing returns.
+pub const MAX_QUARANTINE_LIST_PAGE_SIZE: u32 = 100;
+
+/// Selects a page of the quarantine records of one tenant, ordered by identifier.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuarantineListRequest {
+    pub tenant_id: String,
+    pub state: Option<QuarantineState>,
+    pub page_size: u32,
+    /// Returns only the records after this identifier.
+    pub after: Option<String>,
+}
+
+impl QuarantineListRequest {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        if self.tenant_id.trim().is_empty()
+            || self.tenant_id.len() > 256
+            || self.page_size == 0
+            || self.page_size > MAX_QUARANTINE_LIST_PAGE_SIZE
+            || self
+                .after
+                .as_deref()
+                .is_some_and(|id| !Component::is_valid_id(id))
+        {
+            return Err(CoreError::InvalidCommand {
+                reason: "quarantine list request is invalid".into(),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// The metadata of a quarantine record. It never carries the payload.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuarantinedIngressSummary {
+    pub quarantine_id: String,
+    pub binding: SourceBindingRef,
+    pub topic: String,
+    pub partition: i32,
+    pub offset: i64,
+    pub poison_code: String,
+    pub payload_size: u64,
+    /// The payload is removed when its retention ends, and then it cannot be reprocessed.
+    pub payload_available: bool,
+    pub state: QuarantineState,
+    /// The value that a reprocess command states as its expected revision.
+    pub revision: u64,
+    pub failure_code: Option<String>,
+    pub quarantined_at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QuarantinePage {
+    pub items: Vec<QuarantinedIngressSummary>,
+    pub next_after: Option<String>,
+}
+
+/// The quarantine of a durable Host: intake, listing, expiry, and reprocessing.
+#[async_trait]
+pub trait QuarantineStorePort: QuarantinePort + QuarantineReprocessPort {
+    async fn list(&self, request: QuarantineListRequest) -> Result<QuarantinePage, CoreError>;
+
+    /// Gives the store the event source that reprocessing delivers to. The Host calls it once,
+    /// after it has composed its event source. Later calls have no effect.
+    fn bind_event_source(&self, source: Arc<dyn RuntimeEventSource>);
 }
 
 #[async_trait]

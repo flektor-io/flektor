@@ -17,8 +17,9 @@ use flektor_contracts::domain::{
     workflow::SourceBindingRef,
 };
 use flektor_contracts::ports::{
-    EventEnvelope, IngestReceipt, IngressEnvelope, IngressError, IngressPoisonCode, QuarantinePort,
-    QuarantineReprocessPort, QuarantineReprocessRequest, QuarantinedIngress, RuntimeEventSource,
+    EventEnvelope, IngestReceipt, IngressEnvelope, IngressError, IngressPoisonCode,
+    QuarantineListRequest, QuarantinePort, QuarantineReprocessPort, QuarantineReprocessRequest,
+    QuarantineStorePort, QuarantinedIngress, RuntimeEventSource,
 };
 use flektor_host::storage_postgres_implementation::{
     PostgresBase, PostgresModule, PostgresOptions, PostgresQuarantineStore, PostgresStorage,
@@ -302,6 +303,35 @@ async fn quarantine_reprocessing_keeps_original_identity_and_does_not_repeat_com
             && item.failure_code.as_deref() == Some("SCHEMA_MISMATCH")
     }));
     assert_eq!(repeated.items, receipt.items);
+    let list = |tenant: &str, state, page_size, after| QuarantineListRequest {
+        tenant_id: tenant.into(),
+        state,
+        page_size,
+        after,
+    };
+    let page = store
+        .list(list("org-a", None, 1, None))
+        .await
+        .expect("list first page");
+    let rest = store
+        .list(list("org-a", None, 1, page.next_after.clone()))
+        .await
+        .expect("list second page");
+    let failed = store
+        .list(list("org-a", Some(QuarantineState::Failed), 100, None))
+        .await
+        .expect("list failed records");
+    let other_tenant = store
+        .list(list("org-b", None, 100, None))
+        .await
+        .expect("list another tenant");
+    assert_eq!((page.items.len(), rest.items.len()), (1, 1));
+    assert!(rest.next_after.is_none());
+    assert_ne!(page.items[0].quarantine_id, rest.items[0].quarantine_id);
+    assert_eq!(failed.items.len(), 1);
+    assert_eq!(failed.items[0].revision, 1);
+    assert!(failed.items[0].payload_available);
+    assert!(other_tenant.items.is_empty());
     assert_eq!(event_source.calls.load(Ordering::SeqCst), 2);
     assert_eq!(identities.len(), 2);
     assert!(identities.iter().all(|identity| {
