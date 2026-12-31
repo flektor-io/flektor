@@ -27153,7 +27153,7 @@
               ]
             },
             "modules": {
-              "description": "Schema modules to add to the base. The modules that they require are added too. Only promises, schedules, quarantine, locks, human-tasks and visibility add an SDK feature beyond the base; the other optional modules only create their tables.",
+              "description": "Schema modules to add to the base. The modules that they require are added too. Only promises, schedules, quarantine, locks, human-tasks, visibility and batch add an SDK feature beyond the base; the other optional modules only create their tables.",
               "type": "array",
               "uniqueItems": true,
               "items": {
