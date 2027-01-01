@@ -20,6 +20,7 @@ All RFCs target 0.1.3.
 | [0007](0007-business-audit.md) | Business audit with a durable PostgreSQL store | 0001 |
 | [0008](0008-postgres-modules.md) | PostgreSQL modules that only create tables | 0001 |
 | [0009](0009-oidc-identity.md) | OIDC caller identity | 0001 |
+| [0013](0013-pending-postgres-modules.md) | Work of 0008 that did not ship in 0.1.3 | 0008 |
 
 ## Observability
 
