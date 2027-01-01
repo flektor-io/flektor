@@ -524,7 +524,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-data-plane"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "flektor-plugin-sdk",
  "serde",
@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-connector-data-plane-provider"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "chrono",
@@ -555,7 +555,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-contracts"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -586,7 +586,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -640,7 +640,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-host"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "axum",
@@ -685,7 +685,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-plugin-sdk"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "futures",
@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-runtime"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "chrono",
@@ -732,7 +732,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-sdk"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "axum",
