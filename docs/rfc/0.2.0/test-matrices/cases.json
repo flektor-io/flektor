@@ -1,0 +1,695 @@
+{
+  "cases": {
+    "12A": {
+      "requires": [],
+      "owner": "docs/reference/versioning-policy.md",
+      "inject": "Remove one public symbol in a fixture",
+      "assertion": "Reject removal under the minor release compatibility policy"
+    },
+    "12B": {
+      "requires": [
+        "12A"
+      ],
+      "owner": "sdk/metadata/inventory/session-inventory.json",
+      "inject": "Keep a method on Worker only and mark its session row exercised",
+      "assertion": "Report missing consumer and fail the claim even when totals match"
+    },
+    "13A": {
+      "requires": [
+        "12B"
+      ],
+      "owner": "sdk/rust/src/host/sections.rs",
+      "inject": "Compile an external Postgres literal and supply Redis user without password",
+      "assertion": "Literal builds unchanged and the invalid combination fails before connecting"
+    },
+    "13B": {
+      "requires": [
+        "13A"
+      ],
+      "owner": "sdk/typescript/packages/sdk/src/adapter-sections.ts",
+      "inject": "Remove connection and use a dynamic invalid configuration",
+      "assertion": "Type test rejects the literal and runtime validation reports the same field"
+    },
+    "13C": {
+      "requires": [
+        "13B"
+      ],
+      "owner": "sdk/rust/src/host/composition.rs",
+      "inject": "Fail the third acquisition after two successful resources",
+      "assertion": "Release second then first once and expose no active listener"
+    },
+    "14A": {
+      "requires": [
+        "12B"
+      ],
+      "owner": "sdk/typescript/packages/sdk/src/session.ts",
+      "inject": "Abort the first of two waiters, then repeat with both aborted",
+      "assertion": "One registration in the first case, last departure cancels the second case, stale cleanup leaves the new entry"
+    },
+    "14B": {
+      "requires": [
+        "14A"
+      ],
+      "owner": "sdk/rust/src/client/handle.rs",
+      "inject": "Cancel a local wait and close one of two subscribers",
+      "assertion": "No workflow cancellation, peer receives one result, second consumption diagnosed"
+    },
+    "15A": {
+      "requires": [
+        "12B"
+      ],
+      "owner": "sdk/rust/src/client/worker.rs",
+      "inject": "Submit pause by name, as oneof and with two actions",
+      "assertion": "First two requests agree, ambiguous input causes zero RPCs"
+    },
+    "15B": {
+      "requires": [
+        "15A"
+      ],
+      "owner": "sdk/typescript/packages/sdk/src/families.ts",
+      "inject": "Return a different execution ID and disconnect after send",
+      "assertion": "Receipt lookup uses the returned identity, original scope and original command"
+    },
+    "15C": {
+      "requires": [
+        "15B"
+      ],
+      "owner": "hosting/src/embedded_host/control/execution.rs",
+      "inject": "Restart between the lost reply and the receipt read",
+      "assertion": "One decision and wake, identical retry recognized, changed intent conflicts"
+    },
+    "16A": {
+      "requires": [
+        "12B"
+      ],
+      "owner": "sdk/typescript/packages/sdk/src/session.ts",
+      "inject": "Read one manifest under another scope and after close",
+      "assertion": "Correct scope receives bytes, denied and closed calls disclose no metadata"
+    },
+    "16B": {
+      "requires": [
+        "16A"
+      ],
+      "owner": "sdk/rust/src/client/artifacts.rs",
+      "inject": "Use 0, 1, 1048575, 1048576 and 1048577 bytes, then truncate or oversupply a chunk",
+      "assertion": "Exact equality for valid data, no network for empty input, no padded success"
+    },
+    "16C": {
+      "requires": [
+        "16B"
+      ],
+      "owner": "hosting/tests/s3_artifact_store.rs",
+      "inject": "Cancel during part two and fail cleanup once",
+      "assertion": "Primary error survives, abandoned upload reconciled, pinned object still readable"
+    },
+    "17A": {
+      "requires": [
+        "12B"
+      ],
+      "owner": "engine/core/src/kernel/profile.rs",
+      "inject": "Conflict on aliases and include a similarly named user key",
+      "assertion": "Reject conflict at its path, preserve user key and compare emitted calls"
+    },
+    "17B": {
+      "requires": [
+        "17A"
+      ],
+      "owner": "sdk/typescript/packages/kernel/src/types.ts",
+      "inject": "Escape an item binding and pass an async predicate to the strict helper",
+      "assertion": "Unbound references denied, type fixture fails and secret lookup never executes"
+    },
+    "17C": {
+      "requires": [
+        "17B"
+      ],
+      "owner": "engine/core/src/kernel/run.rs",
+      "inject": "Deliver duplicate completions, cancel mid-loop and dispose twice",
+      "assertion": "Same terminal status and ordered calls, no late emission or live instance"
+    },
+    "18A": {
+      "requires": [
+        "13C"
+      ],
+      "owner": "sdk/typescript/packages/runtime/src/dispatcher.ts",
+      "inject": "Throw during acquisition then repeat after item one",
+      "assertion": "No premature opened, one streaming call, no unary substitution, credits remain bounded"
+    },
+    "18B": {
+      "requires": [
+        "18A"
+      ],
+      "owner": "sdk/typescript/packages/sdk/src/host.ts",
+      "inject": "Use logSnik, fail an auxiliary before open and fail an authority after send",
+      "assertion": "Field diagnostic, one eligible substitution, zero authority substitutions"
+    },
+    "18C": {
+      "requires": [
+        "18B"
+      ],
+      "owner": "sdk/typescript/packages/runtime/src/adapter-composition.ts",
+      "inject": "Register one resource twice, hang a sink and throw during close",
+      "assertion": "Each owned object closes once, caller objects untouched, primary failure preserved"
+    },
+    "19A": {
+      "requires": [
+        "18C"
+      ],
+      "owner": "engine/host-api/port-profile-inventory.json",
+      "inject": "Omit one required authority or its paired consumer",
+      "assertion": "Preflight names the missing contract without calling start"
+    },
+    "19B": {
+      "requires": [
+        "19A"
+      ],
+      "owner": "sdk/typescript/packages/runtime/src/rust-port-adapters.ts",
+      "inject": "Cut between save and enqueue and again after delivery before confirmation",
+      "assertion": "One committed intent survives, duplicate start cannot silently lose it"
+    },
+    "19C": {
+      "requires": [
+        "19B"
+      ],
+      "owner": "apps/tests/cluster-tests/tests/cluster_harness.rs",
+      "inject": "Rebalance after destination success and deliver a late ACK from the first owner",
+      "assertion": "Stale ACK rejected, stable effect key, unknown non-idempotent outcomes require reconciliation"
+    },
+    "20A": {
+      "requires": [
+        "15C"
+      ],
+      "owner": "apps/loopback/src/bin/postgres-migration-conformance-host.rs",
+      "inject": "Use sibling credentials then the authorized migration operator",
+      "assertion": "Sibling denied with unchanged journal, authorized plan reaches storage before arming proxy"
+    },
+    "20B": {
+      "requires": [
+        "20A"
+      ],
+      "owner": "scripts/conformance/migrations/drop_first_apply_response.py",
+      "inject": "Drop one successful reply and restart Host before receipt retrieval",
+      "assertion": "One applied revision, durable receipt, altered replay rejected in each transport"
+    },
+    "20C": {
+      "requires": [
+        "20B"
+      ],
+      "owner": "hosting/src/storage_postgres_implementation/migrations.rs",
+      "inject": "Interrupt before recording migration completion and open with prior reader on another copy",
+      "assertion": "Idempotent resume, explicit downgrade decision and verified backup restore"
+    },
+    "21A": {
+      "requires": [
+        "19C",
+        "20C"
+      ],
+      "owner": "apps/tests/runtime-loom-tests",
+      "inject": "Race deadline with approval at three logical ticks and replay the winning command",
+      "assertion": "One winning state, one effective wake, repeatable receipt and no stranded claim"
+    },
+    "21B": {
+      "requires": [
+        "21A"
+      ],
+      "owner": "hosting/src/storage_postgres_implementation/human_tasks.rs",
+      "inject": "Sweep during node wake and kill after decision before publication",
+      "assertion": "Restart repairs missing wake without replacing the winner, loser cannot advance revision"
+    },
+    "22A": {
+      "requires": [
+        "13C",
+        "19C",
+        "20C"
+      ],
+      "owner": "sdk/rust/src/host/visibility_options.rs",
+      "inject": "Rotate cursor key while inserting rows and remove one replica scope",
+      "assertion": "Old key accepted during overlap, foreign scope denied, peer remains active"
+    },
+    "22B": {
+      "requires": [
+        "22A"
+      ],
+      "owner": "hosting/src/storage_postgres_implementation/archive.rs",
+      "inject": "Fail archive upload or acquire a hold before pruning",
+      "assertion": "No deletion before verified restore and a fresh hold and pin check"
+    },
+    "22G": {
+      "requires": [
+        "22B"
+      ],
+      "owner": "sdk/rust/src/host/durability.rs",
+      "inject": "Restore a retained fixture from S3 and try activating without policy",
+      "assertion": "Restored journal matches, absent policy leaves pruning inactive"
+    },
+    "22C": {
+      "requires": [
+        "22G"
+      ],
+      "owner": "hosting/src/storage_postgres_implementation/batch_recovery.rs",
+      "inject": "Change one revision after preview and stop after first committed item",
+      "assertion": "Stale item skipped with reason, restart processes only remaining work"
+    },
+    "22H": {
+      "requires": [
+        "22C"
+      ],
+      "owner": "sdk/typescript/packages/sdk/src/families.ts",
+      "inject": "Repeat the command with a different preview and read a foreign page",
+      "assertion": "Conflict and denial without mutations, stable per-item receipts on retry"
+    },
+    "22D": {
+      "requires": [
+        "22H"
+      ],
+      "owner": "hosting/src/storage_postgres_implementation/deployment_registry.rs",
+      "inject": "Drain a build between selection and claim",
+      "assertion": "Incompatible worker denied and current pin retained across policy rollback"
+    },
+    "23A": {
+      "requires": [
+        "15C"
+      ],
+      "owner": "sdk/typescript/packages/client/src/admin.ts",
+      "inject": "Use absent actor, empty final page and a revision above the safe JS integer range",
+      "assertion": "No invented actor, no repeated page and exact revision round trip"
+    },
+    "22I": {
+      "requires": [
+        "22D",
+        "23A"
+      ],
+      "owner": "sdk/rust/src/client/admin.rs",
+      "inject": "Read rollout after rollback and retry with stale policy revision",
+      "assertion": "Both clients agree on revision and active pins, stale change rejected"
+    },
+    "22E": {
+      "requires": [
+        "22I"
+      ],
+      "owner": "hosting/src/storage_postgres_implementation/vqueue.rs",
+      "inject": "Exhaust one tenant quota and expire a lease before ACK",
+      "assertion": "Other tenant progresses, old ACK cannot consume reassigned work"
+    },
+    "22J": {
+      "requires": [
+        "22E"
+      ],
+      "owner": "sdk/rust/src/host/composition.rs",
+      "inject": "Set zero capacity and reschedule a claimed job after restart",
+      "assertion": "Invalid configuration rejected, existing job has a single live lease"
+    },
+    "22F": {
+      "requires": [
+        "22J"
+      ],
+      "owner": "hosting/src/storage_postgres_implementation/entities.rs",
+      "inject": "Race two commands for one key and interrupt outbox delivery",
+      "assertion": "Serialized updates, independent key progresses, pending output recoverable"
+    },
+    "22K": {
+      "requires": [
+        "22F"
+      ],
+      "owner": "sdk/typescript/packages/sdk/src/session.ts",
+      "inject": "Replay a command after restart and reuse its ID with changed content",
+      "assertion": "One state change, stable receipt, changed payload conflicts and wrong scope denied"
+    },
+    "23B": {
+      "requires": [
+        "23A"
+      ],
+      "owner": "contracts/1.0.0/operations.json",
+      "inject": "Swap two rows in test input, then remove one route",
+      "assertion": "Order has no effect, missing route fails by operation ID"
+    },
+    "24A": {
+      "requires": [
+        "13C",
+        "18C"
+      ],
+      "owner": "sdk/typescript/packages/sdk/src/adapter-sections.ts",
+      "inject": "Select Kafka with universal then connect to an enabled Host",
+      "assertion": "Local failure before start, remote event correlates to one execution"
+    },
+    "24B": {
+      "requires": [
+        "24A"
+      ],
+      "owner": "sdk/metadata/inventory/native-host-support.json",
+      "inject": "Remove native dependency and mix two package versions",
+      "assertion": "Reject before load with profile and target, ordinary installation still works"
+    },
+    "24C": {
+      "requires": [
+        "24B"
+      ],
+      "owner": "hosting/tests",
+      "inject": "Rotate keys, lose Redis and stall telemetry while closing",
+      "assertion": "No downgrade, invalid identity denied, shutdown completes under bound"
+    },
+    "25A": {
+      "requires": [
+        "19C",
+        "24C"
+      ],
+      "owner": "apps/loopback/src/connector_profile.rs",
+      "inject": "Remove a descriptor and repeat a mutation after timeout",
+      "assertion": "Missing operation reported by ID and no unclassified duplicate effect"
+    },
+    "25B": {
+      "requires": [
+        "25A"
+      ],
+      "owner": "connectors/data-plane",
+      "inject": "Force partial batch, object truncation and ownership change",
+      "assertion": "Per-item outcomes, no partial successful read and checkpoint never ahead of commit"
+    },
+    "25C": {
+      "requires": [
+        "25B"
+      ],
+      "owner": "connectors/kubernetes",
+      "inject": "Cancel during execution or transfer and interrupt cleanup",
+      "assertion": "No success on interrupted output, cleanup confirmed by provider query"
+    },
+    "25D": {
+      "requires": [
+        "25C"
+      ],
+      "owner": "hosting/src/plugin_host",
+      "inject": "Mismatch version, exhaust credits and disconnect with outstanding activation",
+      "assertion": "Incompatible work denied, no unbounded queue, stale completion ignored"
+    },
+    "26A": {
+      "requires": [
+        "13C",
+        "15C",
+        "18C"
+      ],
+      "owner": "sdk/typescript/packages/core/src/errors.ts",
+      "inject": "Use circuit-open, unknown code, newer contract and malformed provider error",
+      "assertion": "Exact known flags, safe unknown fallback and no unredacted cause"
+    },
+    "26B": {
+      "requires": [
+        "26A"
+      ],
+      "owner": "hosting/src/embedded_host.rs",
+      "inject": "Use unique synthetic sensitive markers, wrong scope and stalled collector",
+      "assertion": "No marker outside authorized capture, no denied mutation or unbounded shutdown"
+    },
+    "27A": {
+      "requires": [
+        "13C",
+        "14B",
+        "15C",
+        "16C",
+        "17C",
+        "23B",
+        "26B"
+      ],
+      "owner": "sdk/rust/src/client/session.rs",
+      "inject": "Use invalid input, optional null, overlarge integer and malformed successful output",
+      "assertion": "No start on invalid input, no automatic retry after output failure, failed result bypasses codec"
+    },
+    "27B": {
+      "requires": [
+        "27A"
+      ],
+      "owner": "examples/quickstart",
+      "inject": "Import from clean projects outside workspace then close a custom asynchronous adapter",
+      "assertion": "No private imports, unwanted startup or leaked provider, same order output"
+    },
+    "28A": {
+      "requires": [
+        "14B",
+        "17C",
+        "19C",
+        "25D",
+        "26B"
+      ],
+      "owner": "apps/benchmarks/benches/allocation_count.rs",
+      "inject": "Block one consumer, abort waits and attempt a run above the time cap",
+      "assertion": "Counters return to baseline, capped sample marked incomplete"
+    },
+    "28B": {
+      "requires": [
+        "28A"
+      ],
+      "owner": "apps/benchmarks",
+      "inject": "Change one build flag and run an intentionally retained handle fixture",
+      "assertion": "Reject unmatched pair and detect deterministic leak independently of timing"
+    },
+    "30A": {
+      "requires": [
+        "12B"
+      ],
+      "owner": "plugins/manager/publication-catalog.json",
+      "inject": "Duplicate a package-target pair and remove one declared variant",
+      "assertion": "Generator rejects both changes and reports 30 crates, 15 wrappers and 87 payloads for this baseline"
+    },
+    "30B": {
+      "requires": [
+        "30A",
+        "25A"
+      ],
+      "owner": "connectors/sql/provider/src/provider.rs",
+      "inject": "Build without optional drivers and request a disabled backend",
+      "assertion": "No accidental driver linkage, explicit unavailability and working external consumer with each enabled backend"
+    },
+    "30C": {
+      "requires": [
+        "30A",
+        "24A"
+      ],
+      "owner": "scripts/release/build_plugin_sidecars.py",
+      "inject": "Remove an optional package and substitute the wrong libc",
+      "assertion": "Resolver detects the missing or mismatched target before loading"
+    },
+    "30D": {
+      "requires": [
+        "30B",
+        "30C",
+        "18C"
+      ],
+      "owner": "hosting/src/plugin_manager/manager/installer.rs",
+      "inject": "Independently alter descriptor, signer, origin and grants",
+      "assertion": "Each mutation denies admission before spawn and no secret is resolved"
+    },
+    "30E": {
+      "requires": [
+        "30D"
+      ],
+      "owner": "hosting/src/plugin_manager/project.rs",
+      "inject": "Interrupt update before replacement and race another writer",
+      "assertion": "Original lock starts offline, stale writer conflicts and renewed consent is scoped to the replacement"
+    },
+    "30F": {
+      "requires": [
+        "30E",
+        "13C",
+        "26A"
+      ],
+      "owner": "sdk/typescript/packages/sdk/src/runtime-api.ts",
+      "inject": "Use a monorepo with conflicting SDK-local package and no optional target",
+      "assertion": "Application pin wins, absent payload fails closed and built-ins need no extra dependency"
+    },
+    "30G": {
+      "requires": [
+        "30E",
+        "24C"
+      ],
+      "owner": "apps/cli/src/commands/components.rs",
+      "inject": "Select an unsigned local build and attempt cross-package secret access",
+      "assertion": "Both denied before use, existing private signed route and offline CLI still work"
+    },
+    "30H": {
+      "requires": [
+        "30F",
+        "30G",
+        "25D",
+        "27B"
+      ],
+      "owner": "scripts/internal/check_plugin_promotion.py",
+      "inject": "Deny an origin, omit a permission and request unavailable isolation",
+      "assertion": "No outbound effect or downgrade, every supported positive case has destination evidence"
+    },
+    "30I": {
+      "requires": [
+        "30H"
+      ],
+      "owner": "scripts/internal/publish_plugin_packages.py",
+      "inject": "Simulate throttle, conflicting registry bytes and a missing wrapper",
+      "assertion": "Resume only missing entries, reject mismatches and recover old lock without network"
+    },
+    "29A": {
+      "requires": [
+        "21B",
+        "22K",
+        "24C",
+        "25D",
+        "26B",
+        "27B",
+        "28B",
+        "30I"
+      ],
+      "owner": "scripts/release/package_native_hosts.py",
+      "inject": "Mix CLI and runtime targets, omit optional peers, start with default stacks",
+      "assertion": "Bad binaries rejected, supported quickstarts exit successfully with default settings"
+    },
+    "29B": {
+      "requires": [
+        "29A"
+      ],
+      "owner": ".github/workflows/release.yml",
+      "inject": "Invalidate one binary after verification and simulate restore with a pending obligation",
+      "assertion": "Block changed artifact, restore demonstrably resumes pending work before approval"
+    }
+  },
+  "vectors": {
+    "control": [
+      {
+        "id": "approve-42",
+        "intent": "approve",
+        "first": "APPLIED",
+        "repeat": "DUPLICATE",
+        "changed": "EXECUTION_CONFLICT",
+        "transitions": 1
+      }
+    ],
+    "typed": [
+      {
+        "status": "completed",
+        "present": true,
+        "output": {
+          "id": 42
+        },
+        "typed": "succeeded",
+        "calls": 1
+      },
+      {
+        "status": "succeeded",
+        "present": true,
+        "output": {
+          "id": 42
+        },
+        "typed": "succeeded",
+        "calls": 1
+      },
+      {
+        "status": "succeeded",
+        "present": true,
+        "output": null,
+        "nullable": true,
+        "calls": 1
+      },
+      {
+        "status": "succeeded",
+        "present": false,
+        "code": "ENGINE_INVALID_RESPONSE",
+        "calls": 0
+      },
+      {
+        "status": "failed",
+        "present": false,
+        "typed": "failed",
+        "calls": 0
+      }
+    ],
+    "read": [
+      {
+        "requested": 4,
+        "data": "YQ==",
+        "code": "ENGINE_INVALID_RESPONSE"
+      },
+      {
+        "requested": 1,
+        "data": "YQ==",
+        "bytes": [
+          97
+        ]
+      }
+    ],
+    "loader": {
+      "waiters": 2,
+      "abort": [
+        0
+      ],
+      "loads": 1,
+      "outcomes": [
+        "CANCELLED",
+        "started"
+      ],
+      "listenersAfterClose": 0
+    },
+    "durable": {
+      "job": "j1",
+      "cuts": [
+        "beforeCommit",
+        "afterCommit",
+        "beforeAck"
+      ],
+      "intentsAfterRetry": 1,
+      "staleAckAccepted": false
+    },
+    "scope": {
+      "authorized": [
+        "org",
+        "orders",
+        "test"
+      ],
+      "denied": [
+        "other",
+        "orders",
+        "test"
+      ],
+      "deniedWrites": 0
+    },
+    "deadline": {
+      "deadlineMs": 1000,
+      "observations": [
+        [
+          999,
+          false
+        ],
+        [
+          1000,
+          true
+        ],
+        [
+          1001,
+          true
+        ]
+      ]
+    },
+    "category": {
+      "scope": "engine",
+      "code": "FLEKTOR.WORKFLOW.CIRCUIT_OPEN",
+      "category": "rejected",
+      "retryable": false,
+      "terminal": true
+    },
+    "registry": [
+      {
+        "ownerSignature": true,
+        "provenance": true,
+        "admitted": true
+      },
+      {
+        "ownerSignature": true,
+        "provenance": false,
+        "admitted": false
+      },
+      {
+        "ownerSignature": false,
+        "provenance": true,
+        "admitted": false
+      },
+      {
+        "ownerSignature": false,
+        "provenance": false,
+        "admitted": false
+      }
+    ]
+  }
+}
