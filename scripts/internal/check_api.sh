@@ -6,6 +6,8 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repository_root=$(CDPATH= cd -- "$script_dir/../.." && pwd)
 cd "$repository_root"
 
+python3 "$script_dir/release_candidate_baseline.py"
+
 case $# in
   0) set -- flektor-contracts flektor-core flektor-runtime flektor-host flektor-plugin-sdk flektor-sdk ;;
   2)

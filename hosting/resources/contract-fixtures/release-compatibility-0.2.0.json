@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "host": {
+    "packageVersion": "0.1.3",
+    "contractVersion": "1.0.0",
+    "contractDigest": "sha256:bf30e0378731d26c82b869dc97a45fb8ac2bb2ce4f21ff47a5f4e4b20e9fe50c"
+  },
+  "previousHost": {
+    "packageVersion": "0.1.3",
+    "contractVersion": "1.0.0",
+    "contractDigest": "sha256:bf30e0378731d26c82b869dc97a45fb8ac2bb2ce4f21ff47a5f4e4b20e9fe50c"
+  },
+  "currentClient": {
+    "packageVersion": "0.2.0",
+    "contractVersion": "1.0.0",
+    "contractDigest": "sha256:bf30e0378731d26c82b869dc97a45fb8ac2bb2ce4f21ff47a5f4e4b20e9fe50c",
+    "expected": "accepted"
+  },
+  "previousClients": [
+    {
+      "sdk": "rust",
+      "packageVersion": "0.1.1",
+      "contractVersion": "1.0.0",
+      "contractDigest": "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4",
+      "expected": "accepted"
+    },
+    {
+      "sdk": "typescript",
+      "packageVersion": "0.1.1",
+      "contractVersion": "1.0.0",
+      "contractDigest": "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4",
+      "expected": "accepted"
+    },
+    {
+      "sdk": "rust",
+      "packageVersion": "0.1.2",
+      "contractVersion": "1.0.0",
+      "contractDigest": "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4",
+      "expected": "accepted"
+    },
+    {
+      "sdk": "typescript",
+      "packageVersion": "0.1.2",
+      "contractVersion": "1.0.0",
+      "contractDigest": "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4",
+      "expected": "accepted"
+    }
+  ],
+  "previousDurableWorkers": [
+    {
+      "packageVersion": "0.1.1",
+      "contractDigest": "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4",
+      "durableActivation": true,
+      "expected": "rejected",
+      "reason": "CONTRACT_DIGEST_MISMATCH"
+    },
+    {
+      "packageVersion": "0.1.2",
+      "contractDigest": "sha256:acf8d8bee9ce5df67650af10f56f340ef6220c6c3669be0e919511ef8fb6d1b4",
+      "durableActivation": true,
+      "expected": "rejected",
+      "reason": "CONTRACT_DIGEST_MISMATCH"
+    }
+  ],
+  "incompatibleMinor": {
+    "clientContractVersion": "1.1.0",
+    "hostContractVersion": "1.0.0",
+    "expected": "rejected",
+    "reason": "MINOR_VERSION_MISMATCH"
+  }
+}

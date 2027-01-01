@@ -155,7 +155,7 @@ deferred, or excluded selection. `availability`, the digest, and the evidence co
 | `./scripts/check.sh tooling-inventory` | Verify the complete internal script inventory |
 | `./scripts/check.sh disk` | Inventory Cargo target directories and disk-budget status |
 | `./scripts/check.sh evidence` | Print the current source-tree evidence identity as JSON |
-| `./scripts/check.sh api` / `semver` | Check frozen Rust API snapshots; SemVer comparison is explicitly skipped until the first release and then uses its published tag |
+| `./scripts/check.sh api` / `semver` | Check exact Rust API snapshots and additive Rust/TypeScript compatibility against the provisional 0.1.3 baseline; SemVer comparison uses the active published tag |
 | `./scripts/check.sh published-sdk` | Lint each published Rust SDK profile, check direct minimal versions, and build clean consumers from packaged crates |
 | `./scripts/check.sh contracts` / `proto-breaking` | Check schemas, fixtures (including native operator identity digests), bundle, and protobuf compatibility against its versioned baseline |
 | `./scripts/check.sh generated` | Check all checked-in generated outputs |

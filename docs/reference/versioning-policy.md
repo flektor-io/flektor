@@ -50,6 +50,19 @@ The API and protocol checks compare against a baseline. Tests that run the artif
 release against the new one cannot exist before `0.1.0` is published. Until they are automated, the
 release owner records that evidence by hand before publishing a later minor release.
 
+While a previous release is being prepared, keep its active release manifest intact. Pin the
+provisional source commit, Git tree and SHA-256 hashes of its API snapshots, feature manifests,
+TypeScript package exports, versioned contracts and release inventories in
+[`api/release-baselines/0.1.3.json`](../../api/release-baselines/0.1.3.json). Mark registry artifact
+hashes unavailable until the release is actually published. After publication, use its immutable
+tag and signed release receipt as the compatibility baseline for the next release.
+
+While that provisional baseline is active, `./scripts/check.sh api` rejects removed Rust and
+TypeScript declarations, removed Rust features, changed Rust defaults, removed npm exports, and
+removed release artifacts or targets. New declarations, features, exports, artifacts and targets
+are allowed. Protobuf and serialized contract changes continue through their own compatibility
+checks.
+
 ## Support rings
 
 Every release states which capabilities belong to each support ring. The checked inventory covers

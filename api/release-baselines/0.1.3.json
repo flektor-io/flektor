@@ -1,0 +1,2388 @@
+{
+  "schemaVersion": 1,
+  "releaseVersion": "0.2.0",
+  "baselineVersion": "0.1.3",
+  "baselineState": "provisional",
+  "previousPublishedVersion": "0.1.2",
+  "source": {
+    "label": "main integration candidate for 0.1.3",
+    "commit": "6722ea565dadd7cf773d7387ad53fc74b1b909b8",
+    "gitTree": "178398b48b47522164fde319147c6029c572f11d"
+  },
+  "inputGroups": {
+    "rustApiSnapshots": [
+      {
+        "path": "api/public-api/flektor-contracts/all-features.txt",
+        "sha256": "5acf3258edbf861bcc7e1dd5f19e9c64f06c4685d3c30328042aae392785f0a2"
+      },
+      {
+        "path": "api/public-api/flektor-contracts/default.txt",
+        "sha256": "3fad44dd8ffbfcc2338c9b41410ae6a81c2b1120ac02c18281e17a9e2e5cd3c9"
+      },
+      {
+        "path": "api/public-api/flektor-contracts/no-default-features.txt",
+        "sha256": "3fad44dd8ffbfcc2338c9b41410ae6a81c2b1120ac02c18281e17a9e2e5cd3c9"
+      },
+      {
+        "path": "api/public-api/flektor-core/all-features.txt",
+        "sha256": "21436d68faca2060bfa6f9154cbf8dcd5f212fc840e748094804aeacdf8af89d"
+      },
+      {
+        "path": "api/public-api/flektor-core/default.txt",
+        "sha256": "1b18c040c72f9c21d9ed4537ace7a7595014f193be6e9b849f528a41c88228a3"
+      },
+      {
+        "path": "api/public-api/flektor-core/no-default-features.txt",
+        "sha256": "f306eced02e9260cdcc24e288aef0c81731f9b0175d953ab284e6cc9293d8918"
+      },
+      {
+        "path": "api/public-api/flektor-host/all-features.txt",
+        "sha256": "7957a8a6155f89acab306865b9cf56d812d1fbfee0755a98fa6c1881d2d18b2c"
+      },
+      {
+        "path": "api/public-api/flektor-host/default.txt",
+        "sha256": "f7781dc165f2050af0552d516a424b078a86ee98e5623c2995223a9c4c1f869a"
+      },
+      {
+        "path": "api/public-api/flektor-host/no-default-features.txt",
+        "sha256": "f7781dc165f2050af0552d516a424b078a86ee98e5623c2995223a9c4c1f869a"
+      },
+      {
+        "path": "api/public-api/flektor-plugin-sdk/all-features.txt",
+        "sha256": "c160e1d93b5622aa279fb2db9dce77e65f02bd4f67b83e71eb9387c56fa3d3ad"
+      },
+      {
+        "path": "api/public-api/flektor-plugin-sdk/default.txt",
+        "sha256": "311ebb880a0238428d201cba99341e63f510c0e1dd01aa26e3a702285f371ed9"
+      },
+      {
+        "path": "api/public-api/flektor-plugin-sdk/no-default-features.txt",
+        "sha256": "311ebb880a0238428d201cba99341e63f510c0e1dd01aa26e3a702285f371ed9"
+      },
+      {
+        "path": "api/public-api/flektor-runtime/all-features.txt",
+        "sha256": "c36ce61ddb77c96d9b368efe161f7e4f2b4f332c5055c7a3887255b206932599"
+      },
+      {
+        "path": "api/public-api/flektor-runtime/default.txt",
+        "sha256": "f10d07b2cabc333c50d6227c82ced8baffb23063262e60f3cfc25fcbb136f604"
+      },
+      {
+        "path": "api/public-api/flektor-runtime/no-default-features.txt",
+        "sha256": "f10d07b2cabc333c50d6227c82ced8baffb23063262e60f3cfc25fcbb136f604"
+      },
+      {
+        "path": "api/public-api/flektor-sdk/all-features.txt",
+        "sha256": "c7dfe84303eb9326b9ffa989c652dade4c307682b46dc8bb81ab52a576130c41"
+      },
+      {
+        "path": "api/public-api/flektor-sdk/default.txt",
+        "sha256": "8b14b9aa1a174c7c38b4afd7dbf5d551c4d7b6583c5c76d1466c81714dc78b5d"
+      },
+      {
+        "path": "api/public-api/flektor-sdk/no-default-features.txt",
+        "sha256": "912c2ec1f7037c7f3da9e6784e3a257b077679573740083d0cae6b1ea353a5b9"
+      }
+    ],
+    "rustFeatureManifests": [
+      {
+        "path": "Cargo.toml",
+        "sha256": "a636f43ab0a2bd39a036a80100ffb68676c3c8a63ce0dcbf36356295a2e28163"
+      },
+      {
+        "path": "apps/benchmarks/Cargo.toml",
+        "sha256": "c1f533ad6c9bf32a584b9f0766ae1296297a8f06971052a9dcbba35cbd46ed34"
+      },
+      {
+        "path": "apps/cli/Cargo.toml",
+        "sha256": "b9356e72e7477eafcfc39f7ae54ec24ef98c68c4b064e0a605be008e3e3dad42"
+      },
+      {
+        "path": "apps/component-runner/Cargo.toml",
+        "sha256": "46841d63bed69ddb35d90bcfde9a094ab3a3d77f81dca88b396e463beb58d402"
+      },
+      {
+        "path": "apps/conformance-host/Cargo.toml",
+        "sha256": "e8035c8617fb16daf31df82ece2eb6726d2e31fde6910830fcad93f7406a777c"
+      },
+      {
+        "path": "apps/loopback/Cargo.toml",
+        "sha256": "ac084e2c7ea91df80ac3a6e53ac8252272b0cbda63db38c9640cb6c43e05c04f"
+      },
+      {
+        "path": "apps/playground/Cargo.toml",
+        "sha256": "c9511ff98505d8e1f195b900fc89b92c1de27670c8b6f130f13741031a5c1788"
+      },
+      {
+        "path": "apps/process-launcher/Cargo.toml",
+        "sha256": "ad11e3728d4ba520ceab6097c8f666e8bc588f1f8c27faf0ad1bebb1f769e570"
+      },
+      {
+        "path": "apps/tests/cluster-tests/Cargo.toml",
+        "sha256": "e038903c8d91750a93f48a430ab63cce2fc82714fb312da7b54653afa19b344f"
+      },
+      {
+        "path": "apps/tests/runtime-loom-tests/Cargo.toml",
+        "sha256": "2bf858e84fb1cec58c6af966121e8f950348aa4c0095aa5499e52e860127d938"
+      },
+      {
+        "path": "connectors/cache/Cargo.toml",
+        "sha256": "7abca44fd0796281d0933c1646c53bc6b96f34b6745d8cdbbf416aa8e8a45e9a"
+      },
+      {
+        "path": "connectors/cache/provider/Cargo.toml",
+        "sha256": "0ebf82e7ab94188066e2cc7d20a02a060d6d55dabd1ae7c905debb3e6bd07ff8"
+      },
+      {
+        "path": "connectors/data-plane/Cargo.toml",
+        "sha256": "dd721e2660b0baca6eed8185d2972ecb7f3f31dc36151a0e9eb69a8d84444382"
+      },
+      {
+        "path": "connectors/data-plane/provider/Cargo.toml",
+        "sha256": "fd788457f2ab4f10d18eaab0a04d6bc640c52298e618c5f562758519100f7ab1"
+      },
+      {
+        "path": "connectors/data-validation/Cargo.toml",
+        "sha256": "3d533069bfc64bbd82097f6ee3d50e52fc30d3fabf947d0894e746bba01f8715"
+      },
+      {
+        "path": "connectors/data-validation/provider/Cargo.toml",
+        "sha256": "7ac019e2782d3dc1185bb2b15b30fbd8e8eed11ce785700bc84966864b7a3f87"
+      },
+      {
+        "path": "connectors/dataframe/Cargo.toml",
+        "sha256": "907a28f85f36ea549c96e8a072d83dc509860c4582153a5cbd3a2ccf52be5e79"
+      },
+      {
+        "path": "connectors/dataframe/provider/Cargo.toml",
+        "sha256": "1a399797edfae4afd641c441662938f16bd4b5e63d4047792bec68888891dd40"
+      },
+      {
+        "path": "connectors/decision-table/Cargo.toml",
+        "sha256": "9ab183b602d8971d3111e606423560804daa406663e1e83872215c8e262c026a"
+      },
+      {
+        "path": "connectors/decision-table/provider/Cargo.toml",
+        "sha256": "a984159592c16fa98879af5e2fd6670eb6cae7309b96ddb73bd2edc8d71228b2"
+      },
+      {
+        "path": "connectors/docker/Cargo.toml",
+        "sha256": "b4f69497e8adb0294bb1751d6d46a2ed1f4ab6fc251d0f5c7109769b798c9d04"
+      },
+      {
+        "path": "connectors/docker/provider/Cargo.toml",
+        "sha256": "cce7bca8c0e88b56441b820d1662bb781b75cc0adc505b588b731ff57e83b43d"
+      },
+      {
+        "path": "connectors/http/Cargo.toml",
+        "sha256": "8420a33c404614882a7047e5e2e0471c9756e3015a264b73cde462de09cdce72"
+      },
+      {
+        "path": "connectors/http/provider/Cargo.toml",
+        "sha256": "9d27545346d920ac7cd1a279989ddc4de33160ed212d71d6162f58cb67e42244"
+      },
+      {
+        "path": "connectors/kubernetes/Cargo.toml",
+        "sha256": "b65904d5570a2d9784d17c996d3175a859e5ca497691a169b4c78c8c55520686"
+      },
+      {
+        "path": "connectors/kubernetes/provider/Cargo.toml",
+        "sha256": "8aef42152fde1f7761aa975bd55ef9f30223dd411d2cc4fdbc61c084297da6c9"
+      },
+      {
+        "path": "connectors/messaging/Cargo.toml",
+        "sha256": "632629bf85d10b233d08ff61d8d202b2b24b1f38d1d545b2a6b97e429c46e074"
+      },
+      {
+        "path": "connectors/messaging/provider/Cargo.toml",
+        "sha256": "7197e4594935e1d490715e2c640df2cba6e89d663bac2e1e3add60b401ee3feb"
+      },
+      {
+        "path": "connectors/messaging/provider/vendor/rdkafka/Cargo.toml",
+        "sha256": "5505a60a43220dd973d5ead680b63cd3d4f1f828667fd1ad9a407feb2c7c56b4"
+      },
+      {
+        "path": "connectors/python/Cargo.toml",
+        "sha256": "f9ce0e2fba7dacf1d5337dfb121fc681fd900e722835d9b96bb9b5bc4466eb2d"
+      },
+      {
+        "path": "connectors/python/provider/Cargo.toml",
+        "sha256": "9d2d52fc674778f8eab3bda876b5bf3011b8d8627d812f4fa1d0215b7a20c723"
+      },
+      {
+        "path": "connectors/reconcile/Cargo.toml",
+        "sha256": "7410c87063eafb8f284563526de0c68b7e86ec7dae05b848d0ee0772bd4d2dc3"
+      },
+      {
+        "path": "connectors/reconcile/provider/Cargo.toml",
+        "sha256": "e4e9e95c74d59a7faec167f7f1e2c51759d8505256c1b018b33333219236dd8b"
+      },
+      {
+        "path": "connectors/s3/Cargo.toml",
+        "sha256": "3008003606198af9c1581fd4a6bf14697093024e50a3755dcd8d9b011ba60676"
+      },
+      {
+        "path": "connectors/s3/provider/Cargo.toml",
+        "sha256": "72b05500eadd530a7dcde15cb8889566dff668b6bec663147f319cb2e6ded517"
+      },
+      {
+        "path": "connectors/shell/Cargo.toml",
+        "sha256": "05ac6bfbec05328659e1eb481e94d6ce5c532976eaf294ee6a35908cf3fc793e"
+      },
+      {
+        "path": "connectors/shell/provider/Cargo.toml",
+        "sha256": "6bd65f241f1ea1eb456e8cbe853d6730a98c16f6364195fc87d064dec745aff1"
+      },
+      {
+        "path": "connectors/sql/Cargo.toml",
+        "sha256": "10987136e36116d63bccbbeaf6ba551779409b6e0ee961ab1882ce993afa76e2"
+      },
+      {
+        "path": "connectors/sql/provider/Cargo.toml",
+        "sha256": "67b8ab579dec20cff2892eabf6b0363c06611a84baab40caf0e6138f991647db"
+      },
+      {
+        "path": "connectors/ssh/Cargo.toml",
+        "sha256": "43866b35a4c3807e821040cb6f24dc12c6f11184193ad263e26263113e309d3f"
+      },
+      {
+        "path": "connectors/ssh/provider/Cargo.toml",
+        "sha256": "eaeb7a8714d734bf70dcefd8cd8e731696e0d527c27213212995d472c717d448"
+      },
+      {
+        "path": "engine/core/Cargo.toml",
+        "sha256": "97d92f4b3b36a2c72c5b3c52ca73b0ba3e9224d241efa52c00b9db36eab9f0a5"
+      },
+      {
+        "path": "engine/host-api/Cargo.toml",
+        "sha256": "e8178e05d57f7e821d34320cacf9f53efca1ee5d71df82c45aa6489e4f11f58c"
+      },
+      {
+        "path": "engine/runtime/Cargo.toml",
+        "sha256": "1492e9e8f141c5b7388171491d8c90953205b8bb90783bfef2b5f607c4e0725f"
+      },
+      {
+        "path": "examples/connectors/minimal-rust/Cargo.toml",
+        "sha256": "dd52187f89d3e7ff44b3901cdc2c710736ef86cf9953cf91f3bb19da97f7fe49"
+      },
+      {
+        "path": "examples/daily-report/rust/Cargo.toml",
+        "sha256": "172f04db3880589ddac68a448115739fd3e523ec92a685e07cadfc0b8bd54e63"
+      },
+      {
+        "path": "examples/expense-approval/rust/Cargo.toml",
+        "sha256": "4f1921ddac4a84943a848620defc3fdfaf8d496e905be900933a3a211dafb98d"
+      },
+      {
+        "path": "examples/order-fulfillment/rust/Cargo.toml",
+        "sha256": "5ac37c5d1154f93e514a6801a8b0f2cb73d67e94b0f67d3ada1da8c7452dd564"
+      },
+      {
+        "path": "examples/quickstart/rust/Cargo.toml",
+        "sha256": "8f3fcbeb28fa94d48b60bcfe7f12ea23574f9311eeef1e761e645d77cf3855ee"
+      },
+      {
+        "path": "examples/user-signup/rust/Cargo.toml",
+        "sha256": "7b82886da93182ca38451cd2f54a79fcb8998103414e3257bf89043c8778768c"
+      },
+      {
+        "path": "fuzz/Cargo.toml",
+        "sha256": "318f8ebdf3ce773e19b617ab288608bba48a4dc1f457e3ed3521d0567bbf012f"
+      },
+      {
+        "path": "hosting/Cargo.toml",
+        "sha256": "df6b01f1e5b5ece0d77769472500e93a06d6d562cec94291d43d7b48b90493cf"
+      },
+      {
+        "path": "hosting/testkit/Cargo.toml",
+        "sha256": "853d7497fd8733f49ad6bdad85d39e7df3ab6dd28fdcf9cbac1a2d55f1191b4b"
+      },
+      {
+        "path": "infrastructure/telemetry/Cargo.toml",
+        "sha256": "9b4ba8aeff0ad7e9bf7609f82a78d97531242f41b148d7bc3d6cac033404b52f"
+      },
+      {
+        "path": "plugins/api/Cargo.toml",
+        "sha256": "ca743f252ec3f5b5c31cbdf7d9aed5b36c617077b2309490553287ab8df7b3d9"
+      },
+      {
+        "path": "plugins/host/tests/wasm-guest-fixture/Cargo.toml",
+        "sha256": "05b8185dca8dcf4712df73c6e6a8ae57426da0ba68a47eb43c20b616f2b8ec44"
+      },
+      {
+        "path": "scripts/operation-catalog/Cargo.toml",
+        "sha256": "8a174efa56e0031caffbdaea210ad67363ae7c216f7cb0cde96ec623e6f6fa56"
+      },
+      {
+        "path": "sdk/rust/Cargo.toml",
+        "sha256": "234fde81ba9e56db8735560810ee49d2a84df2caa7f55fe1cef89992b8d52a2b"
+      },
+      {
+        "path": "sdk/rust/tests/external-adapter-consumer/Cargo.toml",
+        "sha256": "1d08926f6aabc13fbfee7b19dfcbc59d5dd167237da3b347c974cda99538e71a"
+      },
+      {
+        "path": "sdk/rust/tests/external-doc-examples/Cargo.toml",
+        "sha256": "c3aac6cbc264eabcb87cff4c5cacdb0177bef4bcce99ae80dc4673db572b4a64"
+      },
+      {
+        "path": "sdk/rust/tests/external-session-consumer/Cargo.toml",
+        "sha256": "b6c3dd9b0ad056d286d0b10524e3a84a38139b34dbeee2043f8dfb15f97b4a90"
+      },
+      {
+        "path": "sdk/wasm-authoring/Cargo.toml",
+        "sha256": "1eac65f88bea9ffe027fd7cec6b82669b43434dfef2eff556b66c559cde71fdf"
+      }
+    ],
+    "typescriptPackageManifests": [
+      {
+        "path": "apps/cli/npm/cli-darwin-arm64/package.json",
+        "sha256": "13355e024498ca3d4e558db9dd4bfceb07e801c2359176634f7923f8486c1538"
+      },
+      {
+        "path": "apps/cli/npm/cli-linux-arm64-gnu/package.json",
+        "sha256": "56a8b05e3bb52d69d82d793bafa50387c06c93631b6ee9f33b23cb8ac5cfee7c"
+      },
+      {
+        "path": "apps/cli/npm/cli-linux-arm64-musl/package.json",
+        "sha256": "9a1b8700aff04b18ac0d3eb332bd5563a7913463f6ecc6c3c6bd97023f9f798a"
+      },
+      {
+        "path": "apps/cli/npm/cli-linux-x64-gnu/package.json",
+        "sha256": "c96e438ddd5c81c227734a4fbc3f1c2799a5e023057ca85fb65a98109cf23606"
+      },
+      {
+        "path": "apps/cli/npm/cli-linux-x64-musl/package.json",
+        "sha256": "a3191bc27cc51af6a4e534c7a08380f2f0ef847a27c9d2fe86a784ae0938b99a"
+      },
+      {
+        "path": "apps/cli/npm/cli-win32-x64-msvc/package.json",
+        "sha256": "a0cf7ccb50584acb8be3ab2859008c51ed0e2840edeac8b9889dff71364cb91c"
+      },
+      {
+        "path": "apps/cli/npm/cli/package.json",
+        "sha256": "71ff10fc5035c6d37a1ab66e977b8ccd802344c447c3ee30c10c23a94704a5de"
+      },
+      {
+        "path": "sdk/typescript/package.json",
+        "sha256": "82c96b7acbb3ea1e97216eff779cd4b8cec15f9e6c2e1efa9d66762b093663a1"
+      },
+      {
+        "path": "sdk/typescript/packages/authoring/package.json",
+        "sha256": "5f4cbffd81a13786348984ec6ff26a67cd0fe87199dae02f7d7a6dd1f66f118d"
+      },
+      {
+        "path": "sdk/typescript/packages/client/package.json",
+        "sha256": "b2ec50baef6823ebf2d5b77fb4f41dc0c93830166d4fe3e0e71502a2a5a43af2"
+      },
+      {
+        "path": "sdk/typescript/packages/code/package.json",
+        "sha256": "78e086f1fdbf461d118e5fc701b7a427b9f5a5c37fdbcdf1849ae3a288f748b7"
+      },
+      {
+        "path": "sdk/typescript/packages/contracts/package.json",
+        "sha256": "3f40d4a08eb19b0e1511aeac95ded3b33c5551afaa40dfa6c32ea41d57ac0e52"
+      },
+      {
+        "path": "sdk/typescript/packages/core/package.json",
+        "sha256": "34e3c33569e2ab6641b5864aadcf942f770678006711cbcc6480ac128d6ebff3"
+      },
+      {
+        "path": "sdk/typescript/packages/kernel/package.json",
+        "sha256": "ba786099cb787c10e21fc75582717b5efe11e9f2bccaa00a0a8117c1c9fa76a9"
+      },
+      {
+        "path": "sdk/typescript/packages/nestjs/package.json",
+        "sha256": "36c0687d3973c8476c4bcf4ce4815cb72960cfc61c0b7d4429fcd298897b6829"
+      },
+      {
+        "path": "sdk/typescript/packages/plugin-api/package.json",
+        "sha256": "1464571d88265a3c5327127da81d1b457b7213e8522ec00d0c283260965f47a0"
+      },
+      {
+        "path": "sdk/typescript/packages/plugin-host/package.json",
+        "sha256": "a8f60e54b703fb0a58a733935abdc17cc0aa63f0779f4a056a0202ddacd9c9fd"
+      },
+      {
+        "path": "sdk/typescript/packages/runtime-darwin-arm64/package.json",
+        "sha256": "1b8b95f6f861141b4eb89591e599517e1034a51062dd5bb94cbec030abe898fd"
+      },
+      {
+        "path": "sdk/typescript/packages/runtime-linux-arm64-gnu/package.json",
+        "sha256": "3f8ad4aa9b0cbddcbb3f4710786a7766f98e8ae6f335255bc6dd33b39060273d"
+      },
+      {
+        "path": "sdk/typescript/packages/runtime-linux-arm64-musl/package.json",
+        "sha256": "ffb9bf3f3203741442098c8aea5e22b05a120f6e3f7369162d41be9161fd9602"
+      },
+      {
+        "path": "sdk/typescript/packages/runtime-linux-x64-gnu/package.json",
+        "sha256": "87dff43fdd88ee868fa6fde80814cd586303e57cd490f9b4cace33636c0c3bc5"
+      },
+      {
+        "path": "sdk/typescript/packages/runtime-linux-x64-musl/package.json",
+        "sha256": "1348472518d4b05e44c2f019e152e75e50e54589190f8d75cb0e46e878f75687"
+      },
+      {
+        "path": "sdk/typescript/packages/runtime-win32-x64-msvc/package.json",
+        "sha256": "cb2d40716697edbf5b751d753a670a46dc95b9444052d871a55a78c7b4fe3439"
+      },
+      {
+        "path": "sdk/typescript/packages/runtime/package.json",
+        "sha256": "3e7697bbdd19956500f7e07ec47cccf6fa03011c8f3476ae5b213770e49a3aea"
+      },
+      {
+        "path": "sdk/typescript/packages/sdk/package.json",
+        "sha256": "bb1643437ce8274c75fc91ec9b6e852ac710d31ad0b6b935b6903c7c34797842"
+      },
+      {
+        "path": "sdk/typescript/packages/types/package.json",
+        "sha256": "061e64e92727aad65b100243c98a7878541923022e6cfa05c33f1576c04e5d9a"
+      },
+      {
+        "path": "sdk/typescript/packages/wasm/package.json",
+        "sha256": "88faf439994db5c080c9b2fd1979c478cf84fe140c7d0f4a2fda84b1b82b2f5a"
+      }
+    ],
+    "typescriptDeclarationSnapshots": [
+      {
+        "path": "sdk/typescript/api/typescript/code.d.ts",
+        "sha256": "2b0c9619498db4eed9bedc2de76203fc096c8ab1dc5c264661d4e5f426513822"
+      },
+      {
+        "path": "sdk/typescript/api/typescript/connect.d.ts",
+        "sha256": "2213769e3d1889f7773e8dc71286d78be2b6e4fd3023dc42ecdc6d130fbc43d7"
+      },
+      {
+        "path": "sdk/typescript/api/typescript/index.d.ts",
+        "sha256": "dbdf83a1d89bffed333e57dda5c479862b82daf094c52a130e7f76955dac223e"
+      },
+      {
+        "path": "sdk/typescript/api/typescript/kernel.d.ts",
+        "sha256": "d2da4eb99f9e0a7a156ff4c2b55966166282ece6f78d14cc483eb8ea2fe5a5af"
+      },
+      {
+        "path": "sdk/typescript/api/typescript/nestjs.d.ts",
+        "sha256": "1e015f4d9d35ea786feff40d84eebadbc2681cb2e2a9564dcc5dd9a8e9c27ef2"
+      },
+      {
+        "path": "sdk/typescript/api/typescript/plugins.d.ts",
+        "sha256": "d35d72394130737dcc7c7f80877fc1ef6f62949678d3965ac4d35fe74b3d8bed"
+      },
+      {
+        "path": "sdk/typescript/api/typescript/runtime.d.ts",
+        "sha256": "cc2e421454ba6b65f7ac1a8caeab412cb13769f8d7bb72ef2c327eb804918f1a"
+      },
+      {
+        "path": "sdk/typescript/api/typescript/testing.d.ts",
+        "sha256": "6c056c76507181ec008db5a77be59c3b23042a0e83350aad43f17fb8768cdef2"
+      },
+      {
+        "path": "sdk/typescript/api/typescript/unstable/authoring.d.ts",
+        "sha256": "7250e49799272f0654ad00514540330652ad3269e8c7f19bc18bfd606595354c"
+      }
+    ],
+    "versionedContracts": [
+      {
+        "path": "contracts/1.0.0/README.md",
+        "sha256": "4faebd92aebdad1dc5f00a240ee3db04ca1f9c7e339a0c893e012bc5d4778624"
+      },
+      {
+        "path": "contracts/1.0.0/capability-descriptors.json",
+        "sha256": "be0fa0c46625f9cfcd9d3082712060b25e43c5e51236bc6988d3f779203cea48"
+      },
+      {
+        "path": "contracts/1.0.0/conformance-matrix.json",
+        "sha256": "e02ba58357618b2be8dea8d84b429cdbdee0e8c2d7069b4fc71701c2efdc23f4"
+      },
+      {
+        "path": "contracts/1.0.0/connector-status.json",
+        "sha256": "55ce5baa5d4cb9dabb5f0a7dc00a3d6ad8ad75ca836f0cec9a4cc563784a7c2a"
+      },
+      {
+        "path": "contracts/1.0.0/contract-baseline.json",
+        "sha256": "8b7c663d8e0cbf63bd9086d9b0d246c45287be3152b857c7ac374ba833d2a35d"
+      },
+      {
+        "path": "contracts/1.0.0/contract.json",
+        "sha256": "04b8d2adac4102850b223ed31283f813b525088943cae5471380de646a8d0950"
+      },
+      {
+        "path": "contracts/1.0.0/deployment-profiles.json",
+        "sha256": "7dce76e40b93d289c9f4b270decf11ce5a1d5d9d71f5d2b38d619748c014bc03"
+      },
+      {
+        "path": "contracts/1.0.0/errors.json",
+        "sha256": "d6d0502abb29769b0e36a284c0d42532005687d9cd39a49e88655091dafe8fbf"
+      },
+      {
+        "path": "contracts/1.0.0/feature-decisions.json",
+        "sha256": "9209635f1e2f50b151a1df23d245d1e7a3d63b93ba59913391181e550bee7df6"
+      },
+      {
+        "path": "contracts/1.0.0/first-party-connector-catalog.json",
+        "sha256": "5b02239c58122f8b19c21e8175698052a6174720ec8a24847f9b253507649bc4"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/archive-manifest-v0-unsupported.json",
+        "sha256": "e797b1b391604ff87a6db82cd0af0c97d71c9747ce846d47da17845c35ee4c38"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-builder-parity.json",
+        "sha256": "28e813607c4eda45f45c9dd6610399eb4dd28b34a19ef32da38dcb25a8a5156c"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-builder-parity.yaml",
+        "sha256": "d31f724a7c28515a811bbd0664dd95402ac046cf25784bd9bf220b7885b5b759"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-definition-diff.json",
+        "sha256": "322f19fb9994371e3791cf045d356e01da2db112d9a56a7647544bd2ae559758"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-invalid-yaml/alias.yaml",
+        "sha256": "2cff15540302dbf637189433f2ccfc74e6823abc4690eb4dad3259dd215e382f"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-invalid-yaml/duplicate-key.yaml",
+        "sha256": "08c93256758ffd62866e1cd823a3670a567904d0e7323edaee99ca5e7fcc7dbf"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-invalid-yaml/merge-key.yaml",
+        "sha256": "f526528b107112d7aff4eee021c80cbb37cf57a4ac1a258b6a75550e88302de8"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-invalid-yaml/non-finite-number.yaml",
+        "sha256": "3e1298fdb262b8710c32c32ac2b3525ca0174beb954cf04ad0718a92354b2c59"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-invalid-yaml/non-string-key.yaml",
+        "sha256": "7bbbf1452a652a546b4d774d8760c2d73e5d074a4ea5bcf27453f1aa5d90805c"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-invalid-yaml/tag.yaml",
+        "sha256": "496654a89ff2f051ca7e84e4de4aa5a0f0c044610d51d50d45fdf5a408245486"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-parity.json",
+        "sha256": "20b6085ab2cb7428a8c0e1776e44d37cbcff9f44b1c422f3c20b78c6823a4ee3"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-parity.yaml",
+        "sha256": "2e44037cd7fe4eba0562151b61d531df28fdc9ac6caeb904b7171668bc78924f"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/authoring-structural.json",
+        "sha256": "9949254b275d7e1edaf8af1bc786f863356045e044c310364adb32a960bee4c9"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/canonical-json-number-profile.json",
+        "sha256": "9918a809075b45f756b811597910828d93e164d91a53e727fd063ab6fb6a2f39"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/capability-provider.json",
+        "sha256": "9bccded0a52495a457831b18bb57d03415b893e6a5cdc3688471fb539656ec72"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/capacity-formulas.json",
+        "sha256": "4f3c3fc8192bdaacac338c98f3a2973da2864afe91d91f272fc17c6186cf9504"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/compat/baseline/code/envelopes/envelopes.json",
+        "sha256": "ee9931bbd457630564b6bdd3dd7210711147cfef5fe607b1da7975782d79c4db"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/compat/baseline/code/wit-1.0.0/node.wit",
+        "sha256": "0877accc174a9c0043d0a3958729894c721463d3ea0033491b04e5e51f11161d"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/compat/baseline/manifest.json",
+        "sha256": "588189c995eeeae4eca86ee15b39fab9b722865f8e17579d565f4275debcafe9"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/compat/baseline/transcripts/negotiate.json",
+        "sha256": "beaf50b568e35668153704084b7c9cf42e58bbefd8d33d6c227e3157d2c30e67"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/compat/baseline/transcripts/register.json",
+        "sha256": "340f1d056e4e85f52db21407096cb361fd179ab58ce27e0745c7395b96c8efd2"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/compat/baseline/transcripts/result.json",
+        "sha256": "3bf7e82d63f06dbcf8c4854f1ece085cf7a7589f4e947bc51bf3544b51defd90"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/compat/baseline/transcripts/start.json",
+        "sha256": "021bff6a1896281ceb3aeaa59d10cf1932a7a973da47c658cea078062879c13d"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/component-bootstrap-options.json",
+        "sha256": "5f68a134732c0aba3fc47dff5441e689244e8addc3e034fc25c7ebba20118984"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/component-lock-cycle.json",
+        "sha256": "bbf0bf3d5c082cbb385c74b39f997b5a952d61afec302a30f0ce741217a71991"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/component-lock-multitarget.json",
+        "sha256": "28cae535059de13291bae77cf2d0cfddc14b6f36b63fa6647495880e78863d49"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/component-lock-tampered-grants.json",
+        "sha256": "fa130e57d6ca7aecb41944d9723d86c9ccc9e9874545484e34becf57d5c4fb44"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/component-project-secret-config.json",
+        "sha256": "99cd72c97abea678014d25de271bf42b28d1113cffac8c18b01127939cb5a2a5"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/component-project-stale.json",
+        "sha256": "57d43d14d0c13b0fc73bb3084f9b400fbc68843cae46933b11a2b7ce431b57b5"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/component-project-unknown-field.json",
+        "sha256": "46bbe9594b2ffb420dfe58d767fb48b4453066f2e6a8f714228a43ab6a75093d"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/component-project-valid.json",
+        "sha256": "497b7cb8bc235714163dfc2d7f6c92a2f8a9a4973ce09f57bf7f4691039f17e2"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/connect-json-mapping.json",
+        "sha256": "4c25e877d999bde92362b874598f1ef5993a8a94af56d112cc29605a8c983398"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/connector-pilot.json",
+        "sha256": "6b3aec6a12a3cf86cacd41ff1080c37e7d00291aa702f48ce9ec799b563b9a89"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/connector-pilot.yaml",
+        "sha256": "f1ed03c0523747239ec0130853389ae1f2a1b033d537de1a463d8e7608fb3764"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/connector-profile-validation.json",
+        "sha256": "acace74d348f73b1235f5b48af35f1dbd91e380566a917ea050088485e15b9c4"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/contract-bundle-neutral.json",
+        "sha256": "633b028de70600c808adb7b3f6edaacbd34ad57de73532ea2ac602f9da83d7dd"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/control-service-n-1-list-executions.json",
+        "sha256": "1c11629e7447443dad0d0cc19becbab31694f9e90634cdf9e0e34ab3e0ea1aaa"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/control-service-n-1-query-executions.json",
+        "sha256": "c66b3ad73bef93a6705ece88cc4218d4b2557edf98970644c510eed1bae4829e"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/credential-egress-admin-conformance.json",
+        "sha256": "6e00d487b52ccde496745ad72e4b09ad3064a0b7e66ef8a9f39fc089a8938a9c"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/decimal-output-profile.json",
+        "sha256": "dbe38eea0706dade8ff686de26f4fa29a237e119f7e9dd394fbc547106553104"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/decision-table-coverage.json",
+        "sha256": "853e664773eabf1fc1620b0eb76022dc719a9a0b1b1951b93bc129c3826decb2"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/deployment-admin-conformance.json",
+        "sha256": "541ce8e9dc7474de8e91b4f4f2217ce5a442faca59dc77c4f662cfc89707e9d9"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/durable-schema-v1-to-v1.json",
+        "sha256": "c680df435739e5d2535352f4bc3433ba61629531820fcc7fa76c9c88324268b9"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/durable-schema-v1.json",
+        "sha256": "1c809bddb3591e8ebbfa376466f7e38c10513608d4c450d7745960a17ca0d35f"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/error-envelopes.json",
+        "sha256": "8798b0c911ab5657bf647b964bc3330a1cac5ab805889046c6d692d077b8a58d"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/event-ingress.json",
+        "sha256": "85e47a9afe854e55ad5cb80eb58351a36090776f764fee70f8663e3821c1dfcb"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/expressions/weighted-pick.json",
+        "sha256": "b306c6962f3bcc22439e9f3b40e058cbc672e408e78daa6406a3be334ac8b29e"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/feature-decision-snapshot.json",
+        "sha256": "cd9b73a743764b9962e4a596e99da586ea3016e40ee72cf8800cc6d84b2a38e4"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/for-each-combinations.json",
+        "sha256": "fdd8575556d8d40f7bf4dd429eae6dc3776e14cf1ddbc51ce7ad30195f0e1f01"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/host-admin-conformance.json",
+        "sha256": "f6f04668a7ec382d54022f96bc3750f53d82a4bd02a4b2d90443be3c2bd88c0f"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/host-options-close-timeout.json",
+        "sha256": "fa201ac6b9cff7bcf08afdb97f1395c7316a854a0030fef0391131bc09ba2c66"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/host-options-corpus.json",
+        "sha256": "2c9152e7aaf9c189e308499a4177a5e9677a6c6d61f9de6226145b950a29cbb0"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/host-options-response-limits.json",
+        "sha256": "e079b80969683a8cecc5ff33056013588edd180382f5d7009e5e2d927e846fc5"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/host-options-result-reservation.json",
+        "sha256": "b964041673261f5afa1065c6f3e0770967054b1e273a71cec092cde5f69fa950"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/incident-upgrade.json",
+        "sha256": "3f811a5b47c7d980053ceb70f7666d97761b098b6288edd6405f0eb1a97596a7"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/kernel/kernel-v1.json",
+        "sha256": "5a737c214e55998b3c1ec8f3f6b94fba478fca3c82f2d202cd8a03d443528d9d"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/messaging-claim-check-envelope.json",
+        "sha256": "e05ab67e885c64a8f8a831c70273e58a597c891daee5b5818b285561598f8f77"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/missing-diagnostics.json",
+        "sha256": "a3e9d03f670d66e9a52e867114846d40338e8ed1ce1ceef6942a8af34e1afade"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/native-operator-identities.json",
+        "sha256": "d1b9595fb6a95736c815b284939ba4e1f5e20a8cada589707d7c8cfbe82f7694"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/node-cache-attempt.json",
+        "sha256": "f529d84a8b6514c45a1aecc2d5e3b55467b42a5f5adaa3a1959ddb881b417e8b"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/node-manifest.json",
+        "sha256": "9c02ed7f8427c66f8e5652881656d9a564b1705d9696f0e767cdec7298458a55"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/observability-snapshot.json",
+        "sha256": "311e178db199a259a1231efdb09907d24f42e3316e54978a5cdad55c9752de94"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/operation-catalog-patterns.json",
+        "sha256": "459beace5f3241d1e136c6ec4d904d2a31a19513d4aa120e0192df9a1be9bf53"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/plugin-protocol.json",
+        "sha256": "9b57c5e689f5e0c0c54d0e7bf5da2d6abbc6b234fefaa6b75e7893e286d2f06c"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/runtime-config-admin-conformance.json",
+        "sha256": "745eb2c80c41fcf62e8fb0b4db5268c63e20011d5fee4da947c24dd11fd12302"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/runtime-config.snapshot.json",
+        "sha256": "2f03f903dba16d8e78fe35cdee75f45334d3f51c35dcd0ab76c728ef9709a7bf"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/runtime-event.json",
+        "sha256": "321c5f04b20cdd1b8ea961d205ae8a92f75195d793291c7c9d2ce3e2536fdc06"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/sdk-playground.json",
+        "sha256": "f58ffc27e100747b74eacfc2ad18589827790b5669ec614a6a01569a76abb544"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/source-binding.json",
+        "sha256": "587609f75d216bae6a499604c0b7a0b3fbe88f92a436ab698c7a0a44056c8e85"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/tenant-admin-role-conformance.json",
+        "sha256": "564282188bdf5573dc655e734f98a7ba116180b71438f2fed980ba051008f04c"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/unknown-field.json",
+        "sha256": "320bb4586a6459eec8f437ff0aa311b346144b4f30bb57feb6cd338e41cacfb0"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/validation-diagnostics-rules.json",
+        "sha256": "9d13350cfc60f93e93c30636f006bf376dc68efa49c9aa939448ea7acba93093"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/validation-diagnostics.json",
+        "sha256": "4a758647661308b84ba90280fa02c5fbce1a9db066d90c980f4bdcd098d0e9da"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/worker-list-admin-conformance.json",
+        "sha256": "50a7b7e07541142d1c4167da92fd060fb136d2429a59c4c8a2b60fd003d6b683"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/worker-protocol.json",
+        "sha256": "b4fd4c2addf0c218050fca32a01a48350370e86749326c64f0542f4ad108e518"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/workflow-api-conformance.json",
+        "sha256": "3c4dee2c8b79a88901c1abe6600c1c80186be0131264f5a7c33369d0eefe1608"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/workflow-ref.json",
+        "sha256": "e23d387169abb1120fca5fc40fbbf45435d6b980fc4016902c2952020cde2e8c"
+      },
+      {
+        "path": "contracts/1.0.0/fixtures/workflow-registry-admin-conformance.json",
+        "sha256": "4ae814b5a5d04b0610f53a11b643bdb57044cd72c7dfe47cc7d323cf2a4c0e2c"
+      },
+      {
+        "path": "contracts/1.0.0/ga-evidence-matrix.json",
+        "sha256": "0fb977176ed48d038064c93e71fc8eb3c1290e894323dc55cb4d786d972ac386"
+      },
+      {
+        "path": "contracts/1.0.0/limits.json",
+        "sha256": "76822926c616c212af94c282df12c606b0df234cc238ea76e6cf6e70e0c5887a"
+      },
+      {
+        "path": "contracts/1.0.0/native-bridge-abi.json",
+        "sha256": "62987de23f77e4717778ae92497a54088b0293e887740208912100ec7a39b54c"
+      },
+      {
+        "path": "contracts/1.0.0/openapi/flektor_workflow_api_v1.json",
+        "sha256": "0a058c83d810c8ad6a871651b933154c24aa97a47e0600f1cad32a958df51c2b"
+      },
+      {
+        "path": "contracts/1.0.0/operation-catalog.json",
+        "sha256": "0ab772a4a571d6a6d6429b8ef72fea9ec5623c88dcdd3ab52678fe7308186cc1"
+      },
+      {
+        "path": "contracts/1.0.0/operations.json",
+        "sha256": "b3eef02557a0c6c8e150cdc31505d9285bacad8890729106e01af2e04e44c395"
+      },
+      {
+        "path": "contracts/1.0.0/ownership.json",
+        "sha256": "b880491d52ca8704b9e7ac025553232116dad48ef046a539304de4772a062a35"
+      },
+      {
+        "path": "contracts/1.0.0/profiles/kernel.v1.json",
+        "sha256": "702f2d4ca966c62bf47db9cca9bee65f93bc6949c25de1027c6d0a10b84cbfe9"
+      },
+      {
+        "path": "contracts/1.0.0/proto/buf.yaml",
+        "sha256": "0f38de5c1bb3b6f8fc3a5688bea462b5e5b174e66b54c07d9e4138b913259631"
+      },
+      {
+        "path": "contracts/1.0.0/proto/flektor_admin_v1.proto",
+        "sha256": "fba1570cf578bda5eead802d4606d953b740bf2748cb489ed60865a84da844aa"
+      },
+      {
+        "path": "contracts/1.0.0/proto/flektor_engine_v1.proto",
+        "sha256": "734d70918cb97034bd672a2c15de7af74c2d68248386329b29c22d06280258be"
+      },
+      {
+        "path": "contracts/1.0.0/proto/flektor_execution_v1.proto",
+        "sha256": "b6f0df48f4770184b9101b3cf2e4f48b0052854a79d959e18e4da0c7ff2f19f0"
+      },
+      {
+        "path": "contracts/1.0.0/proto/flektor_workflow_api_v1.proto",
+        "sha256": "d2cbf009432386e170b3ff0e91e71b9fbd1d456f4d1800b4c440a6ab36336831"
+      },
+      {
+        "path": "contracts/1.0.0/retry-catalog.json",
+        "sha256": "197f92d0f5af6186ab92d8a57a4a77458656cd8319ff646a93446af30d313078"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/authoring-operations.schema.json",
+        "sha256": "fb9cc99d986147127ca29c8ccd014c7e40127ae07c5a35a346ef100ecda42d3e"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/authoring-profile.schema.json",
+        "sha256": "f51dd3ed621ed39167f1ff796dd5d7e957b535816833567a3732fb5dd80e2911"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/authoring.schema.json",
+        "sha256": "e7e3b102758ccd178bb61786982ae19dab538a353ee397a6a530aee5d6d767ce"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/capability-descriptors.schema.json",
+        "sha256": "9855e52dadff4d4efe46609cc73ab179b132114c60edb9496bb3c688b32a8030"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/capability-request.schema.json",
+        "sha256": "bd10fca435837ce538ce05259e7b681a787064cb059af65fe4a46850656c1e1a"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/capability-response.schema.json",
+        "sha256": "dc47253e280d7d2271a5d16286528a023ea2c2a7145023de426164913b07a0f5"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/capability-snapshot.schema.json",
+        "sha256": "cd04fac2ddbf2c03becc3cc7c0da266d490b360557ef97b312b08f3cd6661e1d"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/component-bootstrap-options.schema.json",
+        "sha256": "847fde9f47f0142553724f10684a418561d39fb12c14c8413f5d07d6cde67c72"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/component-lock.schema.json",
+        "sha256": "ef65cf4f7108a52e90a5feb2fa9561bf617c1cd675b80fc686a4f37348243166"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/component-project.schema.json",
+        "sha256": "2ed338f682f990b66c98ee2346c6362ec2278e7b3eace3aa02cb1c361acdef87"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/connector-profile.schema.json",
+        "sha256": "5fdf719fc6e3e33f12789ec88a116345bc7d56223b60c17915111e4c57384508"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/connector-status.schema.json",
+        "sha256": "337a347334376a154e9fa59a3846767df15c43d4ed0069a75e5082c6af111ee2"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/contract-bundle-fixture.schema.json",
+        "sha256": "42b28f6df8a3a13a868d59fb3c8d97dcda105cd8c7743f9ac693e2624257dc13"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/contract.schema.json",
+        "sha256": "ac6a0505fa8b80cceb17682da5e37b07b04ff311d8444628a3b9ba21a6dce7ac"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/definition-diff.schema.json",
+        "sha256": "e82835222234b2264b67065d21b61553d2880634b3ce7ea60fc8bcd84ece43e8"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/entity.schema.json",
+        "sha256": "671d282ca80b950de08c1771b882ebdf58b7113758f41bf808e662bc0eeb1e04"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/error-envelopes.schema.json",
+        "sha256": "87201f6b030a2493f242ebf579fe42aaeed6169b74e1ea1a113825edde83ad2d"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/errors.schema.json",
+        "sha256": "c1a91cdd92f6fd138cca2008fe683273584080aaa773d52e204b2afe9777342b"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/execution-status.schema.json",
+        "sha256": "2ba9a46f578f16b0ddeb65e1e70e67c9a051739ac111c81b3df99505748bcfdd"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/feature-decision-snapshot.schema.json",
+        "sha256": "d529694f72469582c99f3909191cc2427c499620c31de3f18567b6f9bee8e577"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/feature-decisions.schema.json",
+        "sha256": "fe7d8b6e17f438ffad9bc02118df30c570fedd018dfb898573825ad9b588c653"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.audit.append.v1-request.schema.json",
+        "sha256": "e7f6671a2a13a6f861027f3c1f0199137272a9eab2ae4f8bb49903afb33f6568"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.audit.append.v1-response.schema.json",
+        "sha256": "1c9c5b06c76d4c9833406cdf37014308d095eeb0020f440fa498219a0a86da91"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.audit.event.v1.schema.json",
+        "sha256": "777d4d97cdb35485966756a2915d06a81855f2faf60b42c057300d259736929d"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.audit.query.v1-request.schema.json",
+        "sha256": "a75349a27ea89da52bc754347ceebe4af3d4f4d8ff578cf46b40bdd4ddd6f2de"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.audit.query.v1-response.schema.json",
+        "sha256": "28ceb999be9d9364691df97eabd52c0710b0fbb94128a8a9bff821aa24149a18"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.cache.operation.v1-request.schema.json",
+        "sha256": "79de01f62707a27ea9e3b8c6659b8df41daead993803617689af5fa13e33c0b7"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.cache.operation.v1-response.schema.json",
+        "sha256": "7fdbe152569f735b0b2b10e2f159c892a8010deb971f4f77c982de8d74250233"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.http.graphql.v1-request.schema.json",
+        "sha256": "2a9a598a29367c4b5ce44e22acf7d7e8939e673ef3fe6f9262542dd3e75ac664"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.http.graphql.v1-response.schema.json",
+        "sha256": "b6523f6c05c4ae4ec088b010473922147afffcc891024163bda9cda8f29ed0cd"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.http.request.v1-request.schema.json",
+        "sha256": "62a368e4fc1fd3f2d23a3dd83b8221f90211b5237b43f82f1a71e79a7913dbf2"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.http.request.v1-response.schema.json",
+        "sha256": "30fb5d295cd371785501dea873b4609d3db2ec44f23809aa133632745324922b"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.messaging.ack.v1-request.schema.json",
+        "sha256": "9ae371c578e838fadfb5e3bc28898f114163499def4feccfab245fb8eec941f4"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.messaging.ack.v1-response.schema.json",
+        "sha256": "b6768dbd495c485333a8f7d6e35bc07206fc1ce8ab62846edc78270ac421beab"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.messaging.claim-check.v1.schema.json",
+        "sha256": "4842480d1d81ed22cd2ab1c9f8e770faad9147565c0a2969f5509267beb5bb49"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.messaging.consume.v1-request.schema.json",
+        "sha256": "b42d87e8ba443f18b9458688f6ae60de37777c2f511e6fe3be6ce238199af0e8"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.messaging.consume.v1-response.schema.json",
+        "sha256": "2f2d6bc439e54cda9707e6f9de0a681faef37360fc257cd3763dab4281231df8"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.messaging.publish-batch.v1-request.schema.json",
+        "sha256": "dd63856f8e6f57614b9ddd7ad8bbd5c49efe4d8480a05ae6dcfd77bd3a92deda"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.messaging.publish-batch.v1-response.schema.json",
+        "sha256": "9bbfa5c0ce69f2371914b948d851ecc2d2da978326bb2830b1c56832ef8481a3"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.messaging.publish.v1-request.schema.json",
+        "sha256": "a2669c2ca8b3d431017e65ab0597609f60c267ae9f92b838a8ef11a6a8119922"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.messaging.publish.v1-response.schema.json",
+        "sha256": "99fd7b5afeb756221ad71578f1acb4c70cb210f932be68f0837d03438ff05d5a"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.s3.transfer.v1-request.schema.json",
+        "sha256": "7d24f69bdb7a64ffb3e151e68ecffce0f9c3e449a2b9f89703fd62809fb6b6b2"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/flektor.s3.transfer.v1-response.schema.json",
+        "sha256": "46bcd03faed82a273345ee7ae22c807c2aefb03c72d06dfeb13ae4f42d3bd9e2"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/health-report.schema.json",
+        "sha256": "08698ca5a367ddeca5311e27cec7e73302bc7e68327a957d3135d6f8a0de7cb9"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/host-options.schema.json",
+        "sha256": "4e66c5ee82cf1f788187c42df954879121821f6fe46641d8c15d4392003d74aa"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/kernel-profile.schema.json",
+        "sha256": "3b0294be33ca7d7aaeaee298fbf42186c0e7247dfb633bb7c00863400bc90848"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/limits.schema.json",
+        "sha256": "040b547e811b298d8558e10c332d9ba217063af64f02d0abb83b90852b520137"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/native-bridge-abi.schema.json",
+        "sha256": "dfe383b20de88c44ab15f1c8658138481b80e32dd550104ac29d9680854087c3"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/node-manifest.schema.json",
+        "sha256": "dcd74fc3463bf30db5042c4dcc052f8a9043a06c4069caa08d02fcb45904390f"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/operation-catalog.schema.json",
+        "sha256": "e7e4d298f49ee7fb037707df5f3e754bf54eaf2e6f540193dad98de88a763533"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/operations.schema.json",
+        "sha256": "b56268ea68f8f9e75372655ae9cf4a417d9ef2ab3a8cc73df3d87680e3274d1f"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/operator-context.schema.json",
+        "sha256": "f32b5c23854da2b6b1e0ab136e1f6d834dbf9848c764d7ab5427678d3afb2d3b"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/operator-invocation.schema.json",
+        "sha256": "b7a20e823ba0fb079833251318d6307f29e1dd77133ee30d2889903eaaa89b9a"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/operator-manifest.schema.json",
+        "sha256": "ca5b969abce68ea9c952b7c83da3974995b189df1a89cb2caac211e30c50db9e"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/operator-result.schema.json",
+        "sha256": "d915c9c8a6a3e871182942751fcba02ef9d37d818b449be38165d80fb33a0f8c"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/port-bridge.schema.json",
+        "sha256": "f9ede9482a196ba398f9f90c4f5eda878b87ce691b1c8aa062b8a7fe438354c7"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/port-error.schema.json",
+        "sha256": "4a36e45d0426abd7952c93f33a276b80ecc127ad7cb37555c89845057c2cd435"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/port-invocation.schema.json",
+        "sha256": "eccac5e08bf70bd7c3842c9316628e83ae8682c27a387c321f614f16a1cc1524"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/port-manifest.schema.json",
+        "sha256": "66366518a87601fae19bd5cda8ab8f5119034c0e64e419c11b3136a5c0d9b224"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/port-reply.schema.json",
+        "sha256": "d964c698c904cbddf50fe6f75aef8487b2d189380f8baf32e4656c50594b726f"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/readiness-report.schema.json",
+        "sha256": "5f83b3cf475764d2b4a247deadbe3d15ae4793613cb545739e3980c965482d48"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/readiness.schema.json",
+        "sha256": "064d4a7622b0827d45fd55772141822c58c49fa1a4b44f074bfb9ce7688f5677"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/retry-catalog.schema.json",
+        "sha256": "50ebb7bd65fd2b1606a36f38f4e99e1776d515b8a622c66df9d02aad8fdcd166"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/runtime-config.schema.json",
+        "sha256": "803830cef51bc86549b418ac03d2ce7b93c6533b4ad2986b1d070b6ca280af0f"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/runtime-health.schema.json",
+        "sha256": "8bbccbc6c6df534cd32b078b35a165a476d4b7b7518fcfb6c05a087baee1c843"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/runtime-manifest.schema.json",
+        "sha256": "28d3f813e6463c18b1cb2465c0de68ef869c98321132aba7ecb2543914eacd80"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/sdk-abi.schema.json",
+        "sha256": "a0888bc7ec1b0bfa6b436bc3e0b207db1d43868ce0dde1b3075c7677b43e717f"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/sdk-capability-matrix.schema.json",
+        "sha256": "ecb8992d154f8692bb194ad74102eeac021cdd143a0868718e03d542c2becb0c"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/source-binding.schema.json",
+        "sha256": "bdfcb7240ee9cbbfab97f8ae6067873bc779f4220cb035d689fb78255ff39fbe"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/stream-event.schema.json",
+        "sha256": "1d03f001fb86cfd0625c2710f2beda40bd7a51203220d304d3320ecefa0761c2"
+      },
+      {
+        "path": "contracts/1.0.0/schemas/worker-manifest.schema.json",
+        "sha256": "1e16645d294f71a85dc229be6999e1809607c732547f28f25ca2aa350a0d7340"
+      },
+      {
+        "path": "contracts/1.0.0/sdk-abi.json",
+        "sha256": "bf5a94c091821b23ec877a8438a380c668117a97a71641e7a8e672f448b6156e"
+      },
+      {
+        "path": "contracts/1.0.0/sdk-capability-matrix.json",
+        "sha256": "785c8d66e4220a3a0ca2a5c8b65ccebbf072ac4a3b9ad2e324080067d4420a16"
+      }
+    ],
+    "releaseInventories": [
+      {
+        "path": "api/compatibility-baseline.json",
+        "sha256": "f2090f79a557e2d39a0428ef59d043454d6a8bdf50ca73ba0af29df03aeff903"
+      },
+      {
+        "path": "plugins/manager/publication-catalog.json",
+        "sha256": "9791053169ab374ab350b9a36bc2d8db46fdf4914bca65beea0f7fd47d97ba2d"
+      },
+      {
+        "path": "scripts/internal/release-manifests.json",
+        "sha256": "c2b2cc128425dceb1441d731bbd21e6631062ef06f75e60b88823cba4e5b6a25"
+      },
+      {
+        "path": "sdk/metadata/inventory/host-options-inventory.json",
+        "sha256": "2ad0c66adc1800cb2171ffe9e4675b149a6b112e686eb06106262b68234668e4"
+      },
+      {
+        "path": "sdk/metadata/inventory/native-host-dependency-inventory.json",
+        "sha256": "5639531f255932b7d1be91e15132de13482f57670ed2d8fbdb1d46689f12e7f5"
+      },
+      {
+        "path": "sdk/metadata/inventory/native-host-support.json",
+        "sha256": "c7c54662064999be559a87cccdb8c98a9c822c293495c773d613887ce7d44171"
+      },
+      {
+        "path": "sdk/metadata/inventory/session-contract.json",
+        "sha256": "8944ca1183eb1167c5026f522d25d528baf65501121db3a245eb3a3a55d3ee60"
+      },
+      {
+        "path": "sdk/metadata/inventory/session-inventory.json",
+        "sha256": "ca8d748e3157a03e1a5c1e3100edf05af36f14585ad7777a940363ee610bded8"
+      }
+    ]
+  },
+  "inputDigest": "sha256:6e438c674b6d33e05ad5472a810b69ba30692f65a675a626b38524d2ae074ae8",
+  "releaseTargets": [
+    "aarch64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "x86_64-pc-windows-msvc"
+  ],
+  "artifacts": [
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-sdk",
+      "version": "0.1.3",
+      "manifest": "sdk/rust/Cargo.toml",
+      "manifestSha256": "234fde81ba9e56db8735560810ee49d2a84df2caa7f55fe1cef89992b8d52a2b",
+      "rustFeatures": {
+        "default": [
+          "authoring"
+        ],
+        "full": [
+          "flektor-core/full"
+        ],
+        "decimal": [
+          "flektor-core/decimal"
+        ],
+        "authoring": [
+          "full",
+          "remote-url",
+          "schedules-tz",
+          "yaml"
+        ],
+        "kernel": [
+          "flektor-core/kernel"
+        ],
+        "kernel-bindings": [
+          "kernel",
+          "flektor-core/kernel-bindings"
+        ],
+        "runtime": [
+          "authoring",
+          "host",
+          "protocol",
+          "egress",
+          "plugin-manager",
+          "node-cache-compression",
+          "dep:flektor-runtime"
+        ],
+        "server": [
+          "runtime",
+          "flektor-host/ingress-http"
+        ],
+        "client": [
+          "authoring",
+          "protocol"
+        ],
+        "testing": [
+          "runtime",
+          "flektor-contracts/testing",
+          "flektor-runtime/testing",
+          "flektor-host/testing"
+        ],
+        "host": [
+          "dep:flektor-host",
+          "dep:sysinfo",
+          "flektor-host/host"
+        ],
+        "secret-env": [
+          "runtime",
+          "flektor-host/secret-env"
+        ],
+        "secret-file": [
+          "runtime",
+          "flektor-host/secret-file"
+        ],
+        "code": [
+          "runtime",
+          "flektor-host/code"
+        ],
+        "identity-oidc": [
+          "runtime",
+          "flektor-host/identity-oidc"
+        ],
+        "plugins": [
+          "runtime",
+          "plugin-host",
+          "plugin-manager"
+        ],
+        "json-schema-derive": [
+          "flektor-plugin-sdk/json-schema-derive"
+        ],
+        "plugin-host": [
+          "flektor-host/plugin-host"
+        ],
+        "plugin-manager": [
+          "flektor-host/plugin-manager"
+        ],
+        "protocol": [
+          "dep:flektor-host",
+          "dep:flektor-runtime",
+          "flektor-host/protocol",
+          "flektor-contracts/protocol",
+          "flektor-core/protocol",
+          "flektor-runtime/protocol",
+          "flektor-plugin-sdk/protocol",
+          "dep:axum",
+          "dep:prost",
+          "dep:prost-types",
+          "dep:reqwest",
+          "dep:serde_path_to_error",
+          "dep:tonic",
+          "tonic/tls-ring",
+          "tonic/tls-webpki-roots",
+          "dep:tokio-stream",
+          "dep:tower",
+          "dep:tracing"
+        ],
+        "egress": [
+          "flektor-contracts/egress-policy",
+          "flektor-contracts/http-egress",
+          "dep:reqwest",
+          "dep:rustls",
+          "flektor-runtime?/egress",
+          "flektor-host?/egress"
+        ],
+        "remote-url": [
+          "flektor-contracts/remote-url",
+          "flektor-core/remote-url"
+        ],
+        "schedules-tz": [
+          "flektor-runtime?/schedules-tz"
+        ],
+        "node-cache-compression": [
+          "flektor-runtime/node-cache-compression"
+        ],
+        "yaml": [
+          "dep:serde_norway",
+          "flektor-contracts/yaml",
+          "flektor-host?/yaml",
+          "flektor-core/yaml"
+        ],
+        "metrics": [
+          "dep:metrics",
+          "flektor-core/metrics",
+          "flektor-contracts/metrics",
+          "flektor-runtime?/metrics"
+        ],
+        "campaign-metrics": [
+          "flektor-contracts/campaign-metrics",
+          "flektor-runtime?/campaign-metrics"
+        ],
+        "vault": [
+          "runtime",
+          "flektor-host/secret-vault"
+        ],
+        "postgres": [
+          "runtime",
+          "flektor-host/postgres",
+          "flektor-host/postgres-promises"
+        ],
+        "s3": [
+          "postgres",
+          "flektor-host/archive-s3"
+        ],
+        "memory-diagnostics": [
+          "runtime",
+          "flektor-host/memory-diagnostics"
+        ],
+        "kafka": [
+          "postgres",
+          "flektor-host/queue-kafka"
+        ],
+        "audit": [
+          "postgres",
+          "flektor-host/audit",
+          "flektor-host/host-support"
+        ],
+        "redis": [
+          "postgres",
+          "flektor-host/coordination-redis"
+        ]
+      },
+      "rustDefaultFeatures": [
+        "authoring"
+      ],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-plugin-sdk",
+      "version": "0.1.3",
+      "manifest": "plugins/api/Cargo.toml",
+      "manifestSha256": "ca743f252ec3f5b5c31cbdf7d9aed5b36c617077b2309490553287ab8df7b3d9",
+      "rustFeatures": {
+        "default": [],
+        "json-schema": [
+          "dep:regex-lite"
+        ],
+        "json-schema-derive": [
+          "json-schema",
+          "dep:schemars"
+        ],
+        "plugin-manager": [],
+        "plugin-host": [],
+        "protocol": [],
+        "sandbox-linux": [
+          "dep:libc",
+          "dep:tokio",
+          "dep:uuid"
+        ],
+        "security-test-support": [
+          "sandbox-linux"
+        ]
+      },
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-contracts",
+      "version": "0.1.3",
+      "manifest": "engine/host-api/Cargo.toml",
+      "manifestSha256": "e8178e05d57f7e821d34320cacf9f53efca1ee5d71df82c45aa6489e4f11f58c",
+      "rustFeatures": {
+        "default": [],
+        "protocol": [
+          "tls-provider"
+        ],
+        "testing": [],
+        "metrics": [
+          "dep:metrics"
+        ],
+        "campaign-metrics": [],
+        "egress-policy": [
+          "dep:url"
+        ],
+        "tls-provider": [
+          "dep:rustls"
+        ],
+        "http-egress": [
+          "egress-policy",
+          "tls-provider",
+          "dep:reqwest"
+        ],
+        "egress": [
+          "egress-policy",
+          "tls-provider"
+        ],
+        "remote-url": [
+          "dep:url"
+        ],
+        "yaml": [
+          "dep:serde_norway"
+        ]
+      },
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-core",
+      "version": "0.1.3",
+      "manifest": "engine/core/Cargo.toml",
+      "manifestSha256": "97d92f4b3b36a2c72c5b3c52ca73b0ba3e9224d241efa52c00b9db36eab9f0a5",
+      "rustFeatures": {
+        "default": [
+          "full"
+        ],
+        "full": [
+          "lite-composite",
+          "dep:base64",
+          "dep:chrono-tz",
+          "dep:fasteval",
+          "dep:hashlink",
+          "dep:hmac",
+          "dep:regex",
+          "dep:serde_json",
+          "dep:sha2",
+          "dep:sha3",
+          "dep:blake3",
+          "dep:crc32fast",
+          "dep:percent-encoding",
+          "dep:quick-xml",
+          "dep:subtle",
+          "dep:unicode-normalization",
+          "dep:unicode-segmentation",
+          "dep:url",
+          "dep:uuid",
+          "dep:xxhash-rust",
+          "dep:flektor-contracts",
+          "dep:async-trait",
+          "dep:futures",
+          "dep:chrono",
+          "dep:hex",
+          "dep:smallvec",
+          "dep:thiserror",
+          "dep:tokio"
+        ],
+        "decimal": [
+          "full",
+          "dep:ethnum"
+        ],
+        "kernel": [
+          "full"
+        ],
+        "kernel-bindings": [
+          "kernel",
+          "dep:js-sys",
+          "dep:wasm-bindgen"
+        ],
+        "lite": [],
+        "lite-composite": [
+          "lite"
+        ],
+        "metrics": [
+          "full",
+          "dep:metrics"
+        ],
+        "protocol": [
+          "full",
+          "flektor-contracts/protocol"
+        ],
+        "remote-url": [
+          "full",
+          "flektor-contracts/remote-url"
+        ],
+        "yaml": [
+          "full",
+          "flektor-contracts/yaml"
+        ]
+      },
+      "rustDefaultFeatures": [
+        "full"
+      ],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-runtime",
+      "version": "0.1.3",
+      "manifest": "engine/runtime/Cargo.toml",
+      "manifestSha256": "1492e9e8f141c5b7388171491d8c90953205b8bb90783bfef2b5f607c4e0725f",
+      "rustFeatures": {
+        "default": [],
+        "testing": [
+          "flektor-contracts/testing"
+        ],
+        "memory-diagnostics": [],
+        "protocol": [
+          "flektor-contracts/protocol",
+          "flektor-core/protocol"
+        ],
+        "bindings": [],
+        "metrics": [
+          "dep:metrics",
+          "flektor-contracts/metrics"
+        ],
+        "campaign-metrics": [
+          "flektor-contracts/campaign-metrics"
+        ],
+        "egress": [
+          "flektor-contracts/egress-policy"
+        ],
+        "schedules-tz": [
+          "dep:chrono-tz"
+        ],
+        "node-cache-compression": [
+          "dep:zstd"
+        ]
+      },
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-host",
+      "version": "0.1.3",
+      "manifest": "hosting/Cargo.toml",
+      "manifestSha256": "df6b01f1e5b5ece0d77769472500e93a06d6d562cec94291d43d7b48b90493cf",
+      "rustFeatures": {
+        "default": [],
+        "egress": [
+          "flektor-contracts/http-egress",
+          "flektor-contracts/egress",
+          "flektor-contracts/remote-url",
+          "dep:reqwest",
+          "dep:url"
+        ],
+        "archive-s3": [
+          "postgres",
+          "dep:serde",
+          "dep:serde_json",
+          "tokio/fs",
+          "dep:bytes",
+          "dep:reqwest",
+          "dep:url",
+          "flektor-contracts/tls-provider",
+          "dep:async-trait",
+          "dep:chrono",
+          "dep:flektor-core",
+          "dep:flektor-contracts",
+          "dep:flektor-runtime",
+          "dep:futures",
+          "dep:tokio"
+        ],
+        "external-execution": [
+          "dep:async-trait",
+          "dep:flektor-contracts",
+          "dep:serde_json",
+          "dep:sha2",
+          "dep:tokio"
+        ],
+        "host-support": [
+          "egress",
+          "external-execution",
+          "dep:flektor-core",
+          "dep:flektor-runtime",
+          "dep:serde",
+          "dep:chrono",
+          "dep:hex"
+        ],
+        "audit": [
+          "host"
+        ],
+        "secret-env": [
+          "host"
+        ],
+        "secret-file": [
+          "host",
+          "dep:libc"
+        ],
+        "secret-vault": [
+          "host",
+          "dep:reqwest",
+          "dep:url",
+          "flektor-contracts/tls-provider"
+        ],
+        "ingress-http": [
+          "dep:async-trait",
+          "dep:axum",
+          "dep:base64",
+          "dep:chrono",
+          "dep:flektor-contracts",
+          "dep:hex",
+          "dep:hmac",
+          "dep:metrics",
+          "dep:serde",
+          "dep:serde_json",
+          "dep:sha2",
+          "dep:subtle",
+          "dep:tokio",
+          "dep:tokio-util",
+          "dep:tower",
+          "dep:zeroize"
+        ],
+        "security-test-support": [
+          "ingress-http"
+        ],
+        "identity-oidc": [
+          "dep:async-trait",
+          "dep:base64",
+          "dep:chrono",
+          "dep:flektor-contracts",
+          "flektor-contracts/tls-provider",
+          "dep:jsonwebtoken",
+          "dep:reqwest",
+          "dep:serde_json",
+          "dep:sha2",
+          "dep:tokio",
+          "dep:url"
+        ],
+        "postgres-promises": [
+          "host",
+          "postgres"
+        ],
+        "postgres": [
+          "dep:async-trait",
+          "dep:chrono",
+          "dep:flektor-contracts",
+          "dep:futures",
+          "dep:hashlink",
+          "dep:hex",
+          "dep:hmac",
+          "dep:metrics",
+          "dep:ring",
+          "dep:serde",
+          "dep:serde_json",
+          "dep:sha2",
+          "dep:sqlx-core",
+          "dep:sqlx-postgres",
+          "dep:tokio",
+          "dep:tokio-util",
+          "dep:tracing",
+          "dep:uuid",
+          "dep:zeroize",
+          "sqlx-core/_rt-tokio",
+          "sqlx-core/_tls-rustls-ring-webpki",
+          "sqlx-core/chrono",
+          "sqlx-core/json",
+          "sqlx-postgres/chrono",
+          "sqlx-postgres/json",
+          "sqlx-postgres/migrate"
+        ],
+        "testing": [
+          "dep:hex",
+          "dep:ring",
+          "dep:sha2",
+          "dep:tokio",
+          "dep:url",
+          "flektor-runtime/testing",
+          "tokio/process"
+        ],
+        "memory-diagnostics": [
+          "flektor-runtime/memory-diagnostics"
+        ],
+        "yaml": [
+          "flektor-contracts?/yaml"
+        ],
+        "host": [
+          "external-execution",
+          "dep:async-trait",
+          "dep:hex",
+          "dep:sha2",
+          "dep:flektor-core",
+          "dep:flektor-contracts",
+          "dep:hmac",
+          "dep:ring",
+          "dep:flektor-runtime",
+          "dep:chrono",
+          "dep:futures",
+          "dep:serde",
+          "dep:serde_json",
+          "dep:tokio",
+          "dep:tokio-util",
+          "dep:tracing",
+          "dep:uuid",
+          "flektor-contracts/metrics"
+        ],
+        "host-memory": [
+          "host",
+          "dep:sysinfo"
+        ],
+        "queue-kafka": [
+          "host",
+          "postgres",
+          "dep:rdkafka",
+          "dep:rdkafka-sys",
+          "dep:sasl2-sys",
+          "dep:zeroize",
+          "rdkafka/tokio",
+          "rdkafka/ssl-vendored",
+          "rdkafka/sasl"
+        ],
+        "coordination-redis": [
+          "host",
+          "dep:redis",
+          "dep:url",
+          "dep:zeroize"
+        ],
+        "protocol": [
+          "host",
+          "dep:axum",
+          "dep:prost",
+          "dep:tokio-stream",
+          "dep:tonic",
+          "dep:base64",
+          "dep:http",
+          "dep:hyper",
+          "dep:hyper-util",
+          "dep:pin-project-lite",
+          "dep:prost-types",
+          "dep:semver",
+          "dep:tower",
+          "dep:tonic-prost",
+          "dep:reqwest",
+          "dep:url",
+          "flektor-contracts/protocol",
+          "flektor-contracts/tls-provider",
+          "flektor-runtime/protocol",
+          "tokio/process"
+        ],
+        "code": [
+          "host"
+        ],
+        "plugin-manager": [
+          "flektor-plugin-sdk/plugin-manager",
+          "dep:base64",
+          "dep:chrono",
+          "dep:hex",
+          "dep:ring",
+          "dep:semver",
+          "dep:serde",
+          "dep:serde_json",
+          "dep:sha2",
+          "dep:tar",
+          "dep:tempfile",
+          "dep:url",
+          "dep:zstd"
+        ],
+        "plugin-runtime": [
+          "dep:async-trait",
+          "dep:serde_json"
+        ],
+        "plugin-host": [
+          "plugin-runtime",
+          "flektor-plugin-sdk/plugin-host",
+          "dep:async-trait",
+          "dep:chrono",
+          "dep:hex",
+          "dep:hyper-util",
+          "dep:prost",
+          "dep:serde",
+          "dep:serde_json",
+          "dep:sha2",
+          "dep:sysinfo",
+          "dep:tokio",
+          "dep:tokio-stream",
+          "dep:tower",
+          "dep:tonic",
+          "dep:tonic-prost",
+          "dep:url",
+          "dep:uuid",
+          "dep:zeroize",
+          "flektor-plugin-sdk/sandbox-linux"
+        ],
+        "plugin-wasm": [
+          "plugin-host",
+          "dep:wasmtime"
+        ]
+      },
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/sdk",
+      "version": "0.1.3",
+      "manifest": "sdk/typescript/packages/sdk/package.json",
+      "manifestSha256": "bb1643437ce8274c75fc91ec9b6e852ac710d31ad0b6b935b6903c7c34797842",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "import": "./dist/index.js",
+          "require": "./dist/index.cjs"
+        },
+        "./nestjs": {
+          "types": "./dist/nestjs.d.ts",
+          "import": "./dist/nestjs.js",
+          "require": "./dist/nestjs.cjs"
+        },
+        "./kernel": {
+          "types": "./dist/kernel.d.ts",
+          "import": "./dist/kernel.js",
+          "require": "./dist/kernel.cjs"
+        },
+        "./code": {
+          "types": "./dist/code.d.ts",
+          "import": "./dist/code.js",
+          "require": "./dist/code.cjs"
+        },
+        "./runtime": {
+          "types": "./dist/runtime.d.ts",
+          "import": "./dist/runtime.js",
+          "require": "./dist/runtime.cjs"
+        },
+        "./connect": {
+          "types": "./dist/connect.d.ts",
+          "import": "./dist/connect.js",
+          "require": "./dist/connect.cjs"
+        },
+        "./plugins": {
+          "types": "./dist/plugins.d.ts",
+          "import": "./dist/plugins.js",
+          "require": "./dist/plugins.cjs"
+        },
+        "./testing": {
+          "types": "./dist/testing.d.ts",
+          "import": "./dist/testing.js",
+          "require": "./dist/testing.cjs"
+        },
+        "./unstable/authoring": {
+          "types": "./dist/unstable/authoring.d.ts",
+          "import": "./dist/unstable/authoring.js",
+          "require": "./dist/unstable/authoring.cjs"
+        }
+      },
+      "npmEntryPoints": {
+        "bin": {
+          "flektor": "./dist/bin/flektor.js"
+        }
+      },
+      "npmTarget": {},
+      "npmOptionalDependencies": {
+        "@flektor-io/runtime-darwin-arm64": "0.1.3",
+        "@flektor-io/runtime-linux-x64-gnu": "0.1.3",
+        "@flektor-io/runtime-linux-arm64-gnu": "0.1.3",
+        "@flektor-io/runtime-linux-x64-musl": "0.1.3",
+        "@flektor-io/runtime-linux-arm64-musl": "0.1.3",
+        "@flektor-io/runtime-win32-x64-msvc": "0.1.3"
+      },
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/runtime-darwin-arm64",
+      "version": "0.1.3",
+      "manifest": "sdk/typescript/packages/runtime-darwin-arm64/package.json",
+      "manifestSha256": "1b8b95f6f861141b4eb89591e599517e1034a51062dd5bb94cbec030abe898fd",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {
+        "main": "runtime/manifest.json"
+      },
+      "npmTarget": {
+        "os": [
+          "darwin"
+        ],
+        "cpu": [
+          "arm64"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/runtime-linux-x64-gnu",
+      "version": "0.1.3",
+      "manifest": "sdk/typescript/packages/runtime-linux-x64-gnu/package.json",
+      "manifestSha256": "87dff43fdd88ee868fa6fde80814cd586303e57cd490f9b4cace33636c0c3bc5",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {
+        "main": "runtime/manifest.json"
+      },
+      "npmTarget": {
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "x64"
+        ],
+        "libc": [
+          "glibc"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/runtime-linux-arm64-gnu",
+      "version": "0.1.3",
+      "manifest": "sdk/typescript/packages/runtime-linux-arm64-gnu/package.json",
+      "manifestSha256": "3f8ad4aa9b0cbddcbb3f4710786a7766f98e8ae6f335255bc6dd33b39060273d",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {
+        "main": "runtime/manifest.json"
+      },
+      "npmTarget": {
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "arm64"
+        ],
+        "libc": [
+          "glibc"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/runtime-linux-x64-musl",
+      "version": "0.1.3",
+      "manifest": "sdk/typescript/packages/runtime-linux-x64-musl/package.json",
+      "manifestSha256": "1348472518d4b05e44c2f019e152e75e50e54589190f8d75cb0e46e878f75687",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {
+        "main": "runtime/manifest.json"
+      },
+      "npmTarget": {
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "x64"
+        ],
+        "libc": [
+          "musl"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/runtime-linux-arm64-musl",
+      "version": "0.1.3",
+      "manifest": "sdk/typescript/packages/runtime-linux-arm64-musl/package.json",
+      "manifestSha256": "ffb9bf3f3203741442098c8aea5e22b05a120f6e3f7369162d41be9161fd9602",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {
+        "main": "runtime/manifest.json"
+      },
+      "npmTarget": {
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "arm64"
+        ],
+        "libc": [
+          "musl"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/runtime-win32-x64-msvc",
+      "version": "0.1.3",
+      "manifest": "sdk/typescript/packages/runtime-win32-x64-msvc/package.json",
+      "manifestSha256": "cb2d40716697edbf5b751d753a670a46dc95b9444052d871a55a78c7b4fe3439",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {
+        "main": "runtime/manifest.json"
+      },
+      "npmTarget": {
+        "os": [
+          "win32"
+        ],
+        "cpu": [
+          "x64"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-connector-http",
+      "version": "0.1.3",
+      "manifest": "connectors/http/Cargo.toml",
+      "manifestSha256": "8420a33c404614882a7047e5e2e0471c9756e3015a264b73cde462de09cdce72",
+      "rustFeatures": {
+        "default": [],
+        "http": []
+      },
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-connector-s3",
+      "version": "0.1.3",
+      "manifest": "connectors/s3/Cargo.toml",
+      "manifestSha256": "3008003606198af9c1581fd4a6bf14697093024e50a3755dcd8d9b011ba60676",
+      "rustFeatures": {
+        "default": [],
+        "s3": []
+      },
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-connector-decision-table",
+      "version": "0.1.3",
+      "manifest": "connectors/decision-table/Cargo.toml",
+      "manifestSha256": "9ab183b602d8971d3111e606423560804daa406663e1e83872215c8e262c026a",
+      "rustFeatures": {},
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-connector-http-provider",
+      "version": "0.1.3",
+      "manifest": "connectors/http/provider/Cargo.toml",
+      "manifestSha256": "9d27545346d920ac7cd1a279989ddc4de33160ed212d71d6162f58cb67e42244",
+      "rustFeatures": {},
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-connector-s3-provider",
+      "version": "0.1.3",
+      "manifest": "connectors/s3/provider/Cargo.toml",
+      "manifestSha256": "72b05500eadd530a7dcde15cb8889566dff668b6bec663147f319cb2e6ded517",
+      "rustFeatures": {},
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "flektor-cli",
+      "version": "0.1.3",
+      "manifest": "apps/cli/Cargo.toml",
+      "manifestSha256": "b9356e72e7477eafcfc39f7ae54ec24ef98c68c4b064e0a605be008e3e3dad42",
+      "rustFeatures": {
+        "kafka": [
+          "flektor-sdk/kafka"
+        ],
+        "code": [
+          "flektor-sdk/code"
+        ],
+        "server": []
+      },
+      "rustDefaultFeatures": [],
+      "npmExports": null,
+      "npmEntryPoints": null,
+      "npmTarget": null,
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/cli-darwin-arm64",
+      "version": "0.1.3",
+      "manifest": "apps/cli/npm/cli-darwin-arm64/package.json",
+      "manifestSha256": "13355e024498ca3d4e558db9dd4bfceb07e801c2359176634f7923f8486c1538",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {},
+      "npmTarget": {
+        "os": [
+          "darwin"
+        ],
+        "cpu": [
+          "arm64"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/cli-linux-x64-gnu",
+      "version": "0.1.3",
+      "manifest": "apps/cli/npm/cli-linux-x64-gnu/package.json",
+      "manifestSha256": "c96e438ddd5c81c227734a4fbc3f1c2799a5e023057ca85fb65a98109cf23606",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {},
+      "npmTarget": {
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "x64"
+        ],
+        "libc": [
+          "glibc"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/cli-linux-arm64-gnu",
+      "version": "0.1.3",
+      "manifest": "apps/cli/npm/cli-linux-arm64-gnu/package.json",
+      "manifestSha256": "56a8b05e3bb52d69d82d793bafa50387c06c93631b6ee9f33b23cb8ac5cfee7c",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {},
+      "npmTarget": {
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "arm64"
+        ],
+        "libc": [
+          "glibc"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/cli-linux-x64-musl",
+      "version": "0.1.3",
+      "manifest": "apps/cli/npm/cli-linux-x64-musl/package.json",
+      "manifestSha256": "a3191bc27cc51af6a4e534c7a08380f2f0ef847a27c9d2fe86a784ae0938b99a",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {},
+      "npmTarget": {
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "x64"
+        ],
+        "libc": [
+          "musl"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/cli-linux-arm64-musl",
+      "version": "0.1.3",
+      "manifest": "apps/cli/npm/cli-linux-arm64-musl/package.json",
+      "manifestSha256": "9a1b8700aff04b18ac0d3eb332bd5563a7913463f6ecc6c3c6bd97023f9f798a",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {},
+      "npmTarget": {
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "arm64"
+        ],
+        "libc": [
+          "musl"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/cli-win32-x64-msvc",
+      "version": "0.1.3",
+      "manifest": "apps/cli/npm/cli-win32-x64-msvc/package.json",
+      "manifestSha256": "a0cf7ccb50584acb8be3ab2859008c51ed0e2840edeac8b9889dff71364cb91c",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {},
+      "npmTarget": {
+        "os": [
+          "win32"
+        ],
+        "cpu": [
+          "x64"
+        ]
+      },
+      "npmOptionalDependencies": null,
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@flektor-io/cli",
+      "version": "0.1.3",
+      "manifest": "apps/cli/npm/cli/package.json",
+      "manifestSha256": "71ff10fc5035c6d37a1ab66e977b8ccd802344c447c3ee30c10c23a94704a5de",
+      "rustFeatures": null,
+      "rustDefaultFeatures": null,
+      "npmExports": null,
+      "npmEntryPoints": {
+        "bin": {
+          "flektorctl": "bin/flektorctl.js"
+        }
+      },
+      "npmTarget": {},
+      "npmOptionalDependencies": {
+        "@flektor-io/cli-darwin-arm64": "0.1.3",
+        "@flektor-io/cli-linux-arm64-gnu": "0.1.3",
+        "@flektor-io/cli-linux-arm64-musl": "0.1.3",
+        "@flektor-io/cli-linux-x64-gnu": "0.1.3",
+        "@flektor-io/cli-linux-x64-musl": "0.1.3",
+        "@flektor-io/cli-win32-x64-msvc": "0.1.3"
+      },
+      "artifactSha256": null,
+      "publicationState": "not-published"
+    }
+  ]
+}

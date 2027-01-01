@@ -1163,6 +1163,122 @@ async fn built_in_host_negotiates_the_digest_of_0_1_1_peers() {
 }
 
 #[tokio::test]
+async fn release_compatibility_fixture_covers_both_directions_workers_and_minor_rejection() {
+    // Arrange
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../resources/contract-fixtures/release-compatibility-0.2.0.json"
+    ))
+    .expect("release compatibility fixture is valid JSON");
+    assert_eq!(fixture["host"]["contractDigest"], CONTRACT_DIGEST);
+
+    // Act and assert
+    let previous_host = &fixture["previousHost"];
+    let current_client = &fixture["currentClient"];
+    assert_eq!(current_client["expected"].as_str(), Some("accepted"));
+    assert_eq!(
+        previous_host["contractVersion"], current_client["contractVersion"],
+        "the previous Host and current client retain the same contract version"
+    );
+    let reverse_negotiated = negotiate_with_host(
+        previous_host["contractDigest"]
+            .as_str()
+            .expect("previous Host digest is present"),
+        negotiate_request(
+            current_client["contractDigest"]
+                .as_str()
+                .expect("current client digest is present"),
+        ),
+    )
+    .await
+    .expect("current client should negotiate with the previous Host");
+    assert_eq!(
+        reverse_negotiated,
+        current_client["contractDigest"]
+            .as_str()
+            .expect("current client digest is present")
+    );
+    let clients = fixture["previousClients"]
+        .as_array()
+        .expect("previous clients are an array");
+
+    // Act and assert
+    for client in clients {
+        let sdk = client["sdk"].as_str().expect("SDK name is present");
+        let package_version = client["packageVersion"]
+            .as_str()
+            .expect("SDK package version is present");
+        let digest = client["contractDigest"]
+            .as_str()
+            .expect("client contract digest is present");
+        let mut request = negotiate_request(digest);
+        request.product_version = client["contractVersion"]
+            .as_str()
+            .expect("client contract version is present")
+            .into();
+        let negotiated = negotiate_with_host(CONTRACT_DIGEST, request)
+            .await
+            .unwrap_or_else(|error| {
+                panic!("{sdk} {package_version} client should negotiate: {error}")
+            });
+        assert_eq!(client["expected"].as_str(), Some("accepted"));
+        assert_eq!(
+            negotiated, digest,
+            "{sdk} client keeps its own compatible digest"
+        );
+    }
+
+    for previous_worker in fixture["previousDurableWorkers"]
+        .as_array()
+        .expect("previous workers are an array")
+    {
+        let package_version = previous_worker["packageVersion"]
+            .as_str()
+            .expect("worker package version is present");
+        assert_eq!(
+            previous_worker["durableActivation"].as_bool(),
+            Some(true),
+            "worker {package_version} is checking durable activation"
+        );
+        let worker_id = format!("worker-release-{}", package_version.replace('.', "-"));
+        let mut worker = broker_hello(&worker_id, 1);
+        worker.contract_digest = previous_worker["contractDigest"]
+            .as_str()
+            .expect("previous worker digest is present")
+            .into();
+        let worker_error = validate_worker_contract_digest(&worker, Some(CONTRACT_DIGEST))
+            .expect_err("durable activation requires the exact Host digest");
+        assert_eq!(
+            previous_worker["expected"].as_str(),
+            Some("rejected"),
+            "worker {package_version} remains explicitly incompatible"
+        );
+        assert_eq!(
+            negotiation_reason(&worker_error),
+            previous_worker["reason"]
+                .as_str()
+                .expect("worker rejection reason is present")
+        );
+    }
+
+    let minor = &fixture["incompatibleMinor"];
+    let minor_error = validate_product_version(
+        minor["clientContractVersion"]
+            .as_str()
+            .expect("incompatible client version is present"),
+        minor["hostContractVersion"]
+            .as_str()
+            .expect("Host contract version is present"),
+    )
+    .expect_err("an incompatible contract minor must be rejected");
+    assert_eq!(
+        negotiation_reason(&minor_error),
+        minor["reason"]
+            .as_str()
+            .expect("minor rejection reason is present")
+    );
+}
+
+#[tokio::test]
 async fn custom_digest_host_negotiates_only_its_own_digest() {
     // Arrange
     let host = custom_contract_digest();
