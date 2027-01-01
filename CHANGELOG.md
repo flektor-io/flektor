@@ -59,9 +59,7 @@ Release notes are generated from Conventional Commits. Published sections are ve
 
 ### Maintenance
 
-- **chore(merge):** bring main into prepare-0.1.3 (`740cec99`)
-- **chore(release):** write the 0.1.3 changelog and notes (`6e64b17f`)
-- **chore(release):** prepare 0.1.3 (`de158ba7`)
+- **chore(release):** prepare 0.1.3 (#145) (`53c06337`)
 
 
 ## 0.1.2
