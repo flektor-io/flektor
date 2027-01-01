@@ -8,7 +8,7 @@ A passed library test alone cannot close a service case.
 
 | PR | Earlier test or search key | Additional assertion |
 | --- | --- | --- |
-| 12B | domain::context::target::tests::the_canonical_form_is_stable_for_every_variant | Old writer to both readers preserves canonical bytes |
+| 12B | `rfc020_12b_internal_worker_archive_does_not_replace_the_session_consumer`; `rfc020_12b_session_archive_routes_all_operations_with_the_selected_scope`; `rfc020_12b_session_inventory_covers_archive_and_worker_operations`; `rfc020_12b_exposes_the_archive_on_the_session_and_its_scoped_view`; `rfc020_12b_exercises_all_archive_operations_through_the_sdk_client` | Reject an internal-only Worker route at equal inventory size; invoke all nine operations from public session facades and verify base and derived scope on each wire request. |
 | 17B | application::domain_expressions::consts::tests::a_constant_name_over_the_length_limit_is_rejected | Compare numeric boundaries and illegal references in both runtimes |
 | 17A | domain::error::code::tests::workflow_version_lifecycle_errors_are_terminal_conflicts | Stable paths for malformed graphs and contradictory aliases |
 | 19B | domain::state::snapshot::durable::tests::a_pending_outbox_a_claim_or_a_subscription_blocks_compaction | No partial intent after interrupting either side of commit |

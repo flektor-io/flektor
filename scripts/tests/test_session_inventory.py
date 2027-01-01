@@ -108,6 +108,42 @@ class SessionInventoryTests(unittest.TestCase):
         errors = self.validate(inventory=inventory)
         self.assertTrue(any("no symbol-specific consumer" in error for error in errors))
 
+    def test_rfc020_12b_internal_worker_archive_does_not_replace_the_session_consumer(self) -> None:
+        inventory = copy.deepcopy(self.inventory)
+        rows = inventory["currentSurface"]["rows"]
+        session_archive_index = next(
+            index for index, row in enumerate(rows)
+            if row[0] == "typescript" and row[1] == "property"
+            and row[2] == "root.Flektor" and row[3] == "archive"
+        )
+        original_count = len(rows)
+
+        # Keep the aggregate unchanged while exposing the symbol only on an internal type.
+        rows[session_archive_index] = [
+            "typescript",
+            "property",
+            "internal.Worker",
+            "archive",
+            "sdk/typescript/packages/sdk/src/runtime-api.ts",
+            "integration.internal.Worker.archive",
+            "surface.typescript.internal.Worker.archive",
+        ]
+        self.assertEqual(len(rows), original_count)
+
+        errors = self.validate(inventory=inventory)
+
+        self.assertTrue(
+            any("installed session consumer is missing: TypeScript Flektor.archive" in error for error in errors)
+        )
+
+    def test_rfc020_12b_tracks_the_archive_wire_methods_by_operation_identity(self) -> None:
+        contract = copy.deepcopy(self.contract)
+        contract["controlWireMethods"].pop("archive.export")
+
+        errors = self.validate(contract=contract)
+
+        self.assertTrue(any("session route has no control wire method: archive.export" in error for error in errors))
+
     def test_non_exhaustive_rust_declaration_matches_its_api_baseline(self) -> None:
         inventory = copy.deepcopy(self.inventory)
         self.complete_rust_api_rows(inventory)

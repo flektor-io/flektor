@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Scope } from '@flektor-io/client';
 import { FlektorError, WorkflowRef } from '@flektor-io/core';
+import type { ArchiveOperations } from '../archive.js';
 import { readFileSync } from 'node:fs';
 import {
   Diagnostics,
@@ -422,6 +423,37 @@ test('session exposes all six family objects as stable properties', async () => 
     expect(session.activations).toBe(session.activations);
     expect(session.plugins).toBe(session.plugins);
     expect(session.diagnostics).toBe(session.diagnostics);
+  } finally {
+    await session.close();
+    override.restore();
+  }
+});
+
+test('rfc020_12b exposes the archive on the session and its scoped view', async () => {
+  // Arrange
+  const archive = {} as ArchiveOperations;
+  const scopedArchive = {} as ArchiveOperations;
+  const runtime = {
+    archive,
+    withScope: () => ({
+      archive: scopedArchive,
+      close: async () => undefined,
+    }),
+    close: async () => undefined,
+  } as unknown as Worker;
+  const override = new RuntimeOverride();
+  const session = await override.open(runtime);
+
+  try {
+    // Act
+    const scoped = session.withScope({
+      project: 'billing',
+      environment: 'staging',
+    });
+
+    // Assert
+    expect(session.archive).toBe(archive);
+    expect(scoped.archive).toBe(scopedArchive);
   } finally {
     await session.close();
     override.restore();

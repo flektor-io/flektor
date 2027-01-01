@@ -65,8 +65,184 @@ class SessionInventory:
         self.validate_scenarios(contract, scenarios, errors)
         self.validate_parity(inventory, errors)
         self.validate_current_surface(inventory, errors)
+        self.validate_release_evidence(contract, inventory, errors)
         self.validate_generated_sources(generated_manifest, errors)
         return errors
+
+    def validate_release_evidence(
+        self,
+        contract: dict[str, Any],
+        inventory: dict[str, Any],
+        errors: list[str],
+    ) -> None:
+        """Join SDK routes and archive consumers to the installed public surfaces and wire registry."""
+        capabilities = self.load_json("contracts/1.0.0/sdk-capability-matrix.json").get("rows", [])
+        if not isinstance(capabilities, list):
+            errors.append("SDK capability matrix rows must be an array")
+            capabilities = []
+        baseline = contract.get("mainBaseline")
+        if not isinstance(baseline, dict):
+            errors.append("session contract must pin its main baseline evidence")
+            baseline = {}
+        expected_baseline = {
+            "sdkCapabilityRows": 68,
+            "sessionInventoryRows": 145,
+            "controlMethodRows": 28,
+        }
+        if not re.fullmatch(r"[0-9a-f]{40}", str(baseline.get("revision", ""))):
+            errors.append("session contract main baseline must pin a full Git revision")
+        for field, expected in expected_baseline.items():
+            if baseline.get(field) != expected:
+                errors.append(f"session contract main baseline {field} must be {expected}")
+
+        rows = inventory.get("rows")
+        if not isinstance(rows, list):
+            errors.append("session inventory rows must be an array")
+            rows = []
+        row_ids: set[str] = set()
+        route_keys: set[tuple[str, str]] = set()
+        for row in rows:
+            if (
+                not isinstance(row, list)
+                or len(row) != 8
+                or not all(isinstance(value, str) for value in row)
+            ):
+                errors.append("session inventory row does not match its declared columns")
+                continue
+            identifier, language, kind, owner, symbol, source, route, consumer = row
+            if not identifier:
+                errors.append("session inventory row has no stable ID")
+            elif identifier in row_ids:
+                errors.append(f"duplicate session inventory ID: {identifier}")
+            row_ids.add(identifier)
+            if language not in LANGUAGES or kind not in {"type", "method", "property"}:
+                errors.append(f"session inventory row has invalid language or kind: {identifier}")
+            required_fields = (symbol, source, route, consumer)
+            if not all(required_fields) or (kind != "type" and not owner):
+                errors.append(f"session inventory row is incomplete: {identifier}")
+            route_key = (language, route)
+            route_keys.add(route_key)
+
+        families = {
+            family.get("id"): family
+            for family in contract.get("families", [])
+            if isinstance(family, dict) and isinstance(family.get("id"), str)
+        }
+        archive = families.get("archive")
+        archive_operations = archive.get("operations") if isinstance(archive, dict) else None
+        if not isinstance(archive_operations, list) or not archive_operations:
+            errors.append("session contract must declare archive operations")
+            archive_operations = []
+        optional_archive = contract.get("optionalSurfaces", {}).get("archive", {})
+        if optional_archive.get("operations") != archive_operations:
+            errors.append("archive optional surface and family operations must agree")
+
+        required_routes = {
+            (language, f"archive.{operation}")
+            for language in LANGUAGES
+            for operation in archive_operations
+            if isinstance(operation, str)
+        }
+        required_routes.update(
+            {
+                ("rust", "core.session.archive"),
+                ("rust", "core.scoped.archive"),
+                ("typescript", "core.session.archive"),
+                ("rust", "executions.humanTasks"),
+                ("typescript", "executions.humanTasks"),
+            }
+        )
+        missing_routes = sorted(required_routes - route_keys)
+        for language, route in missing_routes:
+            errors.append(f"session inventory is missing consumer route: {language}.{route}")
+
+        control_wire_methods = contract.get("controlWireMethods")
+        if not isinstance(control_wire_methods, dict):
+            errors.append("session contract controlWireMethods must be an object")
+            control_wire_methods = {}
+        declared_routes = {
+            f"{family_id}.{operation}"
+            for family_id, family in families.items()
+            if isinstance(family.get("operations"), list)
+            for operation in family["operations"]
+            if isinstance(operation, str)
+        }
+        for route, method in control_wire_methods.items():
+            if route not in declared_routes:
+                errors.append(f"control wire mapping references an unknown session route: {route}")
+            if not isinstance(method, str) or not method:
+                errors.append(f"control wire mapping has no method for session route: {route}")
+
+        operations = self.load_json("contracts/1.0.0/operations.json")
+        control_rows = operations.get("controlReadOperations", []) + operations.get("controlOperations", [])
+        if len(control_rows) < expected_baseline["controlMethodRows"]:
+            errors.append(
+                "control wire registry has fewer methods than the pinned main baseline: "
+                f"{len(control_rows)} < {expected_baseline['controlMethodRows']}"
+            )
+        wire_names = {
+            row["name"].rsplit(".", 1)[-1]
+            for row in control_rows
+            if isinstance(row, dict) and isinstance(row.get("name"), str)
+        }
+        if len(wire_names) != len(control_rows):
+            errors.append("control wire registry has duplicate or invalid method names")
+        for required in ("ListHumanTasks", "InvokeArchive"):
+            if required not in wire_names:
+                errors.append(f"control wire registry is missing {required}")
+        for route, method in control_wire_methods.items():
+            if isinstance(method, str) and method not in wire_names:
+                errors.append(f"control wire mapping points to an unknown method: {route} -> {method}")
+
+        for route in ("executions.humanTasks", *(f"archive.{operation}" for operation in archive_operations)):
+            if route not in control_wire_methods:
+                errors.append(f"session route has no control wire method: {route}")
+
+        if len(capabilities) < expected_baseline["sdkCapabilityRows"]:
+            errors.append(
+                "SDK capability inventory has fewer rows than the pinned main baseline: "
+                f"{len(capabilities)} < {expected_baseline['sdkCapabilityRows']}"
+            )
+        if len(rows) < expected_baseline["sessionInventoryRows"]:
+            errors.append(
+                "session inventory has fewer rows than the pinned main baseline: "
+                f"{len(rows)} < {expected_baseline['sessionInventoryRows']}"
+            )
+
+        surface_rows = inventory.get("currentSurface", {}).get("rows", [])
+        surface_keys = {
+            (row[0], row[1], row[2], row[3])
+            for row in surface_rows
+            if isinstance(row, list) and len(row) == 7
+        }
+        for key, description in (
+            (("typescript", "property", "root.Flektor", "archive"), "TypeScript Flektor.archive"),
+        ):
+            if key not in surface_keys:
+                errors.append(f"installed session consumer is missing: {description}")
+        for key, description in (
+            (("rust", "method", "", "pub fn flektor_sdk::Flektor::archive(&self) -> flektor_sdk::client::ArchiveOperations<'_>"), "Rust Flektor::archive"),
+            (("rust", "method", "", "pub fn flektor_sdk::ScopedFlektor<'_>::archive(&self) -> flektor_sdk::client::ArchiveOperations<'_>"), "Rust ScopedFlektor::archive"),
+        ):
+            if key not in surface_keys:
+                errors.append(f"installed session consumer is missing: {description}")
+        for operation in archive_operations:
+            if not isinstance(operation, str):
+                continue
+            if ("typescript", "method", "root.ArchiveOperations", operation) not in surface_keys:
+                errors.append(f"installed TypeScript archive consumer is missing: ArchiveOperations.{operation}")
+            rust_name = {
+                "purgeBlockers": "purge_blockers",
+                "setHold": "set_hold",
+                "setPolicy": "set_policy",
+            }.get(operation, operation)
+            if not any(
+                language == "rust"
+                and kind == "method"
+                and symbol.startswith(f"pub async fn flektor_sdk::client::ArchiveOperations<'a>::{rust_name}(")
+                for language, kind, _owner, symbol in surface_keys
+            ):
+                errors.append(f"installed Rust archive consumer is missing: ArchiveOperations::{rust_name}")
 
     def validate_route_templates(self, contract: dict[str, Any], errors: list[str]) -> None:
         accessors = contract.get("familyAccessors")
@@ -269,7 +445,7 @@ class SessionInventory:
                 continue
             language, kind, owner, symbol, location, target, consumer = row
             key = (language, kind, owner, symbol)
-            if language not in LANGUAGES or kind not in {"type", "method", "function"} or not symbol:
+            if language not in LANGUAGES or kind not in {"type", "method", "function", "property"} or not symbol:
                 errors.append(f"current surface symbol is invalid: {key}")
             if key in symbols:
                 errors.append(f"current surface symbol is duplicated: {key}")
@@ -302,7 +478,7 @@ class SessionInventory:
                 errors.append(f"current surface consumer identity is duplicated: {consumer}")
             consumers.add(consumer)
         for language, kind, owner, symbol in symbols:
-            if kind == "method" and not (language == "rust" and symbol.startswith("pub ")) and (language, owner) not in types:
+            if kind in {"method", "property"} and not (language == "rust" and symbol.startswith("pub ")) and (language, owner) not in types:
                 errors.append(f"current surface method has no public owner type: {language}.{owner}.{symbol}")
         if languages != set(LANGUAGES):
             errors.append("current surface rows must cover Rust and TypeScript")
@@ -345,7 +521,17 @@ class SessionInventory:
         if errors:
             return "\n".join(f"session inventory error: {error}" for error in errors)
         current = inventory.get("currentSurface", {}).get("rows", [])
-        return f"Session contract valid: {len(current)} current Rust and TypeScript declarations."
+        contract = self.load_json("sdk/metadata/inventory/session-contract.json")
+        baseline = contract["mainBaseline"]
+        capabilities = self.load_json("contracts/1.0.0/sdk-capability-matrix.json")["rows"]
+        operations = self.load_json("contracts/1.0.0/operations.json")
+        control_count = len(operations["controlReadOperations"]) + len(operations["controlOperations"])
+        return (
+            f"Session evidence valid: {len(capabilities)} SDK capabilities, {len(inventory['rows'])} "
+            f"session routes, {control_count} control methods, and {len(current)} current declarations; "
+            f"pinned main {baseline['revision'][:12]} baseline is "
+            f"{baseline['sdkCapabilityRows']}/{baseline['sessionInventoryRows']}/{baseline['controlMethodRows']}."
+        )
 
 
 def main() -> int:

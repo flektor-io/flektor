@@ -100,7 +100,7 @@ fn evolving_public_options_and_errors_support_external_construction_and_matching
 
 #[test]
 #[cfg(feature = "protocol")]
-fn rust_session_inventory_covers_every_worker_operation() {
+fn rfc020_12b_session_inventory_covers_archive_and_worker_operations() {
     // Arrange
     let inventory: Value = serde_json::from_str(include_str!(
         "../../../sdk/metadata/inventory/session-inventory.json"
@@ -117,6 +117,7 @@ fn rust_session_inventory_covers_every_worker_operation() {
         "diagnostics.effectiveConfig",
         "executions.list",
         "executions.get",
+        "executions.humanTasks",
         "executions.pendingStatus",
         "executions.holdPendingGate",
         "executions.releasePendingGate",
@@ -133,6 +134,17 @@ fn rust_session_inventory_covers_every_worker_operation() {
         "executions.previewReset",
         "executions.resetToPoint",
         "diagnostics.evaluatePolicyBatch",
+        "core.session.archive",
+        "core.scoped.archive",
+        "archive.export",
+        "archive.purge",
+        "archive.purgeBlockers",
+        "archive.setHold",
+        "archive.policy",
+        "archive.setPolicy",
+        "archive.query",
+        "archive.get",
+        "archive.restore",
     ];
 
     // Act

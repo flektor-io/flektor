@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "contractVersion": "1.0.0",
+  "mainBaseline": {
+    "revision": "e9a9445cc5973a06d0aeff7dced66bd914b2a829",
+    "sdkCapabilityRows": 68,
+    "sessionInventoryRows": 145,
+    "controlMethodRows": 28
+  },
   "languages": [
     "rust",
     "typescript"
@@ -101,6 +107,7 @@
         "search",
         "count",
         "get",
+        "humanTasks",
         "pendingStatus",
         "holdPendingGate",
         "releasePendingGate",
@@ -173,6 +180,23 @@
       ]
     },
     {
+      "id": "archive",
+      "hostCapabilities": [
+        "execution-control"
+      ],
+      "operations": [
+        "export",
+        "purge",
+        "purgeBlockers",
+        "setHold",
+        "policy",
+        "setPolicy",
+        "query",
+        "get",
+        "restore"
+      ]
+    },
+    {
       "id": "diagnostics",
       "hostCapabilities": [
         "engine-negotiation",
@@ -221,7 +245,35 @@
     "rust": "Flektor::{operation}()",
     "typescript": "Flektor.{operation}()"
   },
+  "controlWireMethods": {
+    "executions.humanTasks": "ListHumanTasks",
+    "archive.export": "InvokeArchive",
+    "archive.purge": "InvokeArchive",
+    "archive.purgeBlockers": "InvokeArchive",
+    "archive.setHold": "InvokeArchive",
+    "archive.policy": "InvokeArchive",
+    "archive.setPolicy": "InvokeArchive",
+    "archive.query": "QueryArchive",
+    "archive.get": "GetArchivedExecution",
+    "archive.restore": "RestoreArchive"
+  },
   "optionalSurfaces": {
+    "archive": {
+      "status": "available",
+      "introducedBy": "retention.archive",
+      "operations": [
+        "export",
+        "purge",
+        "purgeBlockers",
+        "setHold",
+        "policy",
+        "setPolicy",
+        "query",
+        "get",
+        "restore"
+      ],
+      "availability": "Requires Host retention.archive, artifact storage, and business audit; exposed by Flektor.archive in TypeScript and Flektor::archive or ScopedFlektor::archive in Rust."
+    },
     "admin": {
       "status": "available",
       "introducedBy": "host-admin",

@@ -301,3 +301,6 @@ impl<'a> ArchiveOperations<'a> {
         self.worker.call(method, body).await
     }
 }
+
+#[cfg(all(test, feature = "protocol", not(target_arch = "wasm32")))]
+mod tests;

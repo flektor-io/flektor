@@ -11,8 +11,8 @@
         "12A"
       ],
       "owner": "sdk/metadata/inventory/session-inventory.json",
-      "inject": "Keep a method on Worker only and mark its session row exercised",
-      "assertion": "Report missing consumer and fail the claim even when totals match"
+      "inject": "Replace TypeScript root.Flektor.archive in currentSurface with an internal Worker.archive row while preserving the total row count",
+      "assertion": "Reject the missing installed session consumer, then verify both SDK session accessors and all nine Archive operations"
     },
     "13A": {
       "requires": [

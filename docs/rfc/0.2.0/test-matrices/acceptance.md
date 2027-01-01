@@ -17,7 +17,8 @@ mean due for expiry on an awaiting task. Test both winner orders against the sam
 
 | IDs | Required runner and evidence beyond parent check |
 | --- | --- |
-| 12 | Compare old and current manifests with a removed member and a missing consumer. |
+| 12A | Compare old and current manifests with a removed member. |
+| 12B | Run the compiler-backed entrypoint inventory, all nine Archive operations through Rust and TypeScript session clients, and an equal-row-count mutation that removes the installed TypeScript session consumer. |
 | 13 | Compile the matched configuration documents in both SDKs and run all invalid composition rows. |
 | 14–16 | Execute loader, control and read vectors. Use a real proxy for 15C and real object storage for 16C. |
 | 17 | Replay every expression and operation applicable to the kernel in native and packaged Wasm. |
