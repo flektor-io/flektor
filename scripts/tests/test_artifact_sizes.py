@@ -92,7 +92,7 @@ class ArtifactSizesTests(unittest.TestCase):
             self.assertEqual(budgets[artifact]["mode"], "hard-ceiling")
             self.assertEqual(budgets[artifact]["limitsBytes"], limits)
 
-    def test_runtime_packages_have_twenty_mib_hard_ceilings(self) -> None:
+    def test_runtime_packages_have_twenty_four_mib_hard_ceilings(self) -> None:
         budget_path = Path(__file__).parents[1] / "config/size-budgets.json"
         budgets = json.loads(budget_path.read_text(encoding="utf-8"))
         support_path = Path(__file__).parents[2] / "sdk/metadata/inventory/native-host-support.json"
@@ -102,7 +102,7 @@ class ArtifactSizesTests(unittest.TestCase):
             if target.get("release", True):
                 artifact = budgets["artifacts"][f"npm/{target['npmPackage']}"]
                 self.assertEqual(artifact["mode"], "hard-ceiling")
-                self.assertEqual(artifact["limitsBytes"]["tarballBytes"], 20 * 1024 * 1024)
+                self.assertEqual(artifact["limitsBytes"]["tarballBytes"], 24 * 1024 * 1024)
 
     def test_budget_entries_match_the_published_artifacts(self) -> None:
         # Arrange
