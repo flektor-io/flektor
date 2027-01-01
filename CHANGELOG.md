@@ -51,6 +51,7 @@ Release notes are generated from Conventional Commits. Published sections are ve
 
 ### Fixes
 
+- **fix(release):** update the third-party notices of the TypeScript SDK (#153) (`0ea22bcc`)
 - **fix(sdk):** run HTTP connector packages in Rust applications (#143) (`1362297b`)
 
 ### CI
@@ -59,6 +60,7 @@ Release notes are generated from Conventional Commits. Published sections are ve
 
 ### Maintenance
 
+- **chore(release):** regenerate the 0.1.3 changelog (#147) (`1cbc873a`)
 - **chore(release):** prepare 0.1.3 (#145) (`53c06337`)
 
 
