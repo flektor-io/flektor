@@ -1,6 +1,6 @@
 FROM python:3.15.3-slim-bookworm AS python315
 
-FROM rust:1.100.1-bookworm
+FROM rust:1.101.0-bookworm
 
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
