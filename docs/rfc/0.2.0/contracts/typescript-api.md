@@ -42,6 +42,31 @@ Map legacy completed to succeeded in the wrapper only. Keep raw.status unchanged
 decode(result) accepts an unrelated execution. See [provenance](../decisions.md#typed-execution). Keep raw access on failure and status narrowing
 without casts. Reject thenables from synchronous codecs. See [Rust parity](rust-api.md).
 
+## Start and definition-load deadlines
+
+`StartOptions` is public through `@flektor-io/sdk` and its `runtime` subpath. This interface fragment
+shows the two deadline fields; their meanings must remain separate in the runtime request:
+
+```ts
+interface StartOptions {
+  readonly timeoutMs?: number // shorter workflow timeout override; sent to the runtime
+  readonly definitionLoadTimeoutMs?: number // local wait only; 1–30,000 ms, default 30,000
+  readonly signal?: AbortSignal // cancels this caller's wait, not the shared loader or workflow
+}
+
+await app.start(ref, input, {
+  definitionLoadTimeoutMs: 250,
+})
+```
+
+Validate `definitionLoadTimeoutMs` as a finite integer from 1 through 30,000 before runtime or
+loader I/O. Omission means 30,000 ms. Each waiter gets its own deadline beginning when it attaches;
+one waiter's deadline rejects only that start with retryable
+`FLEKTOR.HOST.WORKFLOW_LOAD_FAILED`. Its abort signal rejects only that start with `CANCELLED`.
+The shared definition-load generation separately has a fixed 30,000 ms ceiling from creation.
+Never include `definitionLoadTimeoutMs` in `StartExecutionRequest` or use `timeoutMs` to bound the
+loader.
+
 ## Strict configuration
 
 Generate a companion type using the existing [wire definitions](../../../../sdk/typescript/packages/sdk/src/host-options-types.generated.ts).

@@ -82,7 +82,7 @@ receipts at release time. Never require production publication as a prerequisite
 | 13A | 12B | [Typed Host composition and preflight](0013-host-composition.md#pr-13a) | Add Rust constructors, canonical validation and a standalone crate test with only public SDK imports |
 | 13B | 13A | [Typed Host composition and preflight](0013-host-composition.md#pr-13b) | Generate strict TS options, validate dynamic inputs and compare diagnostics with Rust on the same invalid and valid documents |
 | 13C | 13B | [Typed Host composition and preflight](0013-host-composition.md#pr-13c) | Add a preflight API in both facades and failure injection at each acquisition |
-| 14A | 12B | [Session cancellation, deadlines and results](0014-session-lifecycle.md#pr-14a) | Use a barrier before aborting in the regression test |
+| 14A | 12B | [Session cancellation, deadlines and results](0014-session-lifecycle.md#pr-14a) | Add the per-waiter `definitionLoadTimeoutMs`; prove independent deadlines, the shared ceiling and stale-generation isolation with fake timers and an attachment barrier |
 | 14B | 14A | [Session cancellation, deadlines and results](0014-session-lifecycle.md#pr-14b) | Align handle diagnostics, close and result consumption examples in Rust and TS |
 | 15A | 12B | [Execution identity and recoverable commands](0015-control-recovery.md#pr-15a) | Fix the raw Rust path |
 | 15B | 15A | [Execution identity and recoverable commands](0015-control-recovery.md#pr-15b) | Expose caller-owned command identity in TS and typed recovery helpers in both SDKs |

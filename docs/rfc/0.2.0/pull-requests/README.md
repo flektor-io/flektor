@@ -9,7 +9,7 @@
 | [13A](13A.md) | 12B | Add fallible constructors and forward builder input to existing validators. Preserve non-exhaustive enums. |
 | [13B](13B.md) | 13A | Generate strict input beside the existing wire type. Keep schema, generator and generated output in one change. |
 | [13C](13C.md) | 13B | Build the ordered acquisition plan and its inverse. Share findings with the TS preflight surface. |
-| [14A](14A.md) | 12B | Replace the cached promise with a counted entry. Delay a generation one completion until generation two starts. |
+| [14A](14A.md) | 12B | Add `definitionLoadTimeoutMs` per waiter, retain a fixed generation ceiling, and prove a retired late load cannot register or remove its replacement. |
 | [14B](14B.md) | 14A | Add a consumed-result classifier without replacing the existing error. Exercise the equivalent TS handle. |
 | [15A](15A.md) | 12B | Use the same action encoder for legacy and typed calls. Record normalized wire messages. |
 | [15B](15B.md) | 15A | Accept caller command identity and retain the authoritative execution and run in recovery metadata. |

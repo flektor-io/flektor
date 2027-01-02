@@ -19,6 +19,16 @@ only the matching entry generation. Never lengthen workflow timeouts through wai
 Closing a handle releases its subscription. Explicit control is required to cancel a workflow.
 Use the authoritative start reply even when the caller proposed another ID. Never guess run-0.
 
+For TypeScript definition loading, `StartOptions.definitionLoadTimeoutMs` is a per-waiter deadline
+from attachment, with a default and maximum of 30,000 ms and a minimum of 1 ms. It does not alter
+`StartOptions.timeoutMs`, which remains the workflow timeout sent to the runtime. Each generation
+has its own non-extendable 30,000 ms ceiling from creation. A local waiter timeout yields retryable
+`FLEKTOR.HOST.WORKFLOW_LOAD_FAILED`; aborting that waiter's signal yields `CANCELLED`. A retired
+loader that ignores abort cannot register its late result or remove a replacement generation.
+`withScope` views share one logical session lifecycle: closing any view aborts active definition
+loads, drains SDK-owned waiter cleanup, and makes new starts through every view fail with
+`RUNTIME_CLOSED`. A late application loader that ignores abort is not awaited by close.
+
 For control, persist scope, execution ID, run ID, command ID, expected revision and normalized
 action before sending. Align the action oneof with the typed encoder. Keep the original reason.
 Reject ambiguous forms before I/O. An interrupted call after send is outcome_unknown. Query the

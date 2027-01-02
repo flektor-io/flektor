@@ -63,12 +63,18 @@ non-finite values to null. No implicit stringification. Do not change the raw JS
 
 ## Session, transport and effects
 
-- 14A uses one generation per scoped selector. Retain the current 30,000 ms default definition
-  load ceiling measured from creation. A waiter's shorter deadline detaches only that waiter.
-  The shared controller aborts when the count reaches zero, on close or at that ceiling. Delete
-  only the identical generation. Resolve a final abort/completion race by the first settled
-  waiter state. Allow one post-registration retry. 14B preserves the two historical consumed
-  codes. Set the Rust classifier only on an actual consumed reservation, never by broad code.
+- 14A adds TypeScript `StartOptions.definitionLoadTimeoutMs?: number`, validated as an integer from
+  1 through 30,000 ms; omission means 30,000 ms. Each waiter starts its own timer when attached.
+  `timeoutMs` remains the workflow timeout override and is never reused as the load-wait deadline.
+  Each shared generation has a fixed 30,000 ms ceiling from creation. A waiter timeout rejects only
+  that waiter with retryable `FLEKTOR.HOST.WORKFLOW_LOAD_FAILED`; its `signal` rejects it with
+  `CANCELLED`. Last departure, session close or the generation ceiling retires and aborts the shared
+  generation. Remove only the identical entry. Ignore late loader results from a retired generation,
+  and let a replacement generation start before the old application promise settles. Closing any
+  `withScope` view closes the shared logical session once, settles accepted waiters, and rejects new
+  starts with `RUNTIME_CLOSED`. Resolve abort/completion races by the first settled waiter state.
+  Allow one post-registration retry. 14B preserves the two historical consumed codes. Set the Rust
+  classifier only on an actual consumed reservation, never by broad code.
 - 15A accepts fieldless names already supported by the owner and exactly one valid JSON action.
   Preserve extension validation. 15B takes the caller command ID or generates it once per
   logical call, records the selected revision and reason, then uses the same encoder and receipt
