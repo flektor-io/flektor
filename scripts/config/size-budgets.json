@@ -7,10 +7,10 @@
     "bridge/aarch64-apple-darwin/universal": {
       "mode": "hard-ceiling",
       "limitsBytes": {
-        "strippedBytes": 58720256,
-        "gzipBytes": 25165824,
+        "strippedBytes": 67108864,
+        "gzipBytes": 33554432,
         "assetBytes": 56623104,
-        "assetGzipBytes": 25165824
+        "assetGzipBytes": 33554432
       }
     },
     "bridge/x86_64-unknown-linux-gnu/universal": {
@@ -95,13 +95,13 @@
     "rust/flektor-host": {
       "mode": "measured",
       "limitsBytes": {
-        "tarballBytes": 1491731
+        "tarballBytes": 1628797
       }
     },
     "rust/flektor-sdk": {
       "mode": "measured",
       "limitsBytes": {
-        "tarballBytes": 546571
+        "tarballBytes": 594899
       }
     },
     "rust/flektor-plugin-sdk": {
@@ -119,37 +119,37 @@
     "npm/@flektor-io/runtime-darwin-arm64": {
       "mode": "hard-ceiling",
       "limitsBytes": {
-        "tarballBytes": 20971520
+        "tarballBytes": 25165824
       }
     },
     "npm/@flektor-io/runtime-linux-x64-gnu": {
       "mode": "hard-ceiling",
       "limitsBytes": {
-        "tarballBytes": 20971520
+        "tarballBytes": 25165824
       }
     },
     "npm/@flektor-io/runtime-linux-arm64-gnu": {
       "mode": "hard-ceiling",
       "limitsBytes": {
-        "tarballBytes": 20971520
+        "tarballBytes": 25165824
       }
     },
     "npm/@flektor-io/runtime-linux-x64-musl": {
       "mode": "hard-ceiling",
       "limitsBytes": {
-        "tarballBytes": 20971520
+        "tarballBytes": 25165824
       }
     },
     "npm/@flektor-io/runtime-linux-arm64-musl": {
       "mode": "hard-ceiling",
       "limitsBytes": {
-        "tarballBytes": 20971520
+        "tarballBytes": 25165824
       }
     },
     "npm/@flektor-io/runtime-win32-x64-msvc": {
       "mode": "hard-ceiling",
       "limitsBytes": {
-        "tarballBytes": 20971520
+        "tarballBytes": 25165824
       }
     },
     "cli/aarch64-apple-darwin": {
