@@ -61,6 +61,32 @@ Captured failed-attempt inputs are redacted by the workflow policy and share a 2
 with captured outputs. The stateless managed Host retains terminal executions for five minutes and
 at most 256 records by default; process restart loses this in-memory history.
 
+## Execution archive
+
+Managed and remote `Flektor` sessions expose the archive through `app.archive`. It supports export,
+purge and blockers, holds and policy, search, history reads and restore. The Host must enable
+`retention.archive` and provide artifact storage and business audit.
+
+```ts
+import { Flektor, type ArchiveExecution } from '@flektor-io/sdk';
+
+const app = await Flektor.connect({
+  endpoint: 'https://engine.example.com',
+  scope: { organization: 'acme', project: 'shop', environment: 'production' },
+});
+const execution: ArchiveExecution = { executionId: 'exec-42', runId: 'run-3' };
+
+try {
+  const history = await app.archive.get(execution);
+  const page = await app.withScope({ environment: 'staging' }).archive.query({
+    workflowId: 'orders',
+  });
+  console.log(history.info.archiveId, page.executions.length);
+} finally {
+  await app.close();
+}
+```
+
 Advanced integrations use explicit subpaths:
 
 ```ts

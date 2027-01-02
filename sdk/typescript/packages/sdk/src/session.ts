@@ -39,6 +39,7 @@ import {
   Plugins,
   Workflows,
 } from './families.js';
+import type { ArchiveOperations } from './archive.js';
 
 const DEFAULT_DEFINITION_LOAD_TIMEOUT_MS = 30_000;
 
@@ -81,6 +82,7 @@ type SessionBackend = ManagedBackend | RemoteBackend;
 
 /** A managed or remote application session with one owner for its client lifecycle. */
 export class Flektor implements AsyncDisposable {
+  readonly archive: ArchiveOperations;
   readonly workflows: Workflows;
   readonly executions: Executions;
   readonly events: Events;
@@ -98,6 +100,7 @@ export class Flektor implements AsyncDisposable {
     private readonly backend: SessionBackend,
     private readonly expressionFunctionRegistry: ApplicationExpressionFunctionRegistry,
   ) {
+    this.archive = backend.runtime.archive;
     this.functions = new ApplicationFunctions(
       expressionFunctionRegistry,
       backend.kind === 'managed',

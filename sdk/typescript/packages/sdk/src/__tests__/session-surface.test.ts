@@ -22,6 +22,7 @@ const owners = {
 /** Inspect declarations, including erased interfaces and computed disposal methods. */
 class PublicSessionSurface {
   readonly declarations = new Map<string, string[]>();
+  private readonly publicPropertyOwners = new Set(['root.Flektor']);
 
   private record(
     kind: string,
@@ -100,23 +101,22 @@ class PublicSessionSurface {
             )
               continue;
             const member = declarations[0];
-            if (
-              !member ||
-              (!ts.isMethodDeclaration(member) &&
-                !ts.isMethodSignature(member) &&
-                !checker
-                  .getNonNullableType(
-                    checker.getTypeOfSymbolAtLocation(property, member),
-                  )
-                  .getCallSignatures().length)
-            )
-              continue;
+            if (!member) continue;
+            const callable =
+              ts.isMethodDeclaration(member) ||
+              ts.isMethodSignature(member) ||
+              checker
+                .getNonNullableType(
+                  checker.getTypeOfSymbolAtLocation(property, member),
+                )
+                .getCallSignatures().length > 0;
+            if (!callable && !this.publicPropertyOwners.has(owner)) continue;
             const name =
               property.name.startsWith('__@') && 'name' in member
                 ? (member.name as ts.Node).getText()
                 : property.name;
-            surface.add(`method:${owner}:${name}`);
-            this.record('method', owner, name, member);
+            const kind = callable ? 'method' : 'property';
+            this.record(kind, owner, name, member);
           }
         }
       }
@@ -164,17 +164,7 @@ class PublicSessionSurface {
         for (const type of types) {
           for (const property of checker.getPropertiesOfType(type)) {
             const member = property.declarations?.[0];
-            if (
-              !member ||
-              (!ts.isMethodDeclaration(member) &&
-                !ts.isMethodSignature(member) &&
-                !checker
-                  .getNonNullableType(
-                    checker.getTypeOfSymbolAtLocation(property, member),
-                  )
-                  .getCallSignatures().length)
-            )
-              continue;
+            if (!member) continue;
             if (
               ts.canHaveModifiers(member) &&
               ts
@@ -186,11 +176,21 @@ class PublicSessionSurface {
                 )
             )
               continue;
+            const callable =
+              ts.isMethodDeclaration(member) ||
+              ts.isMethodSignature(member) ||
+              checker
+                .getNonNullableType(
+                  checker.getTypeOfSymbolAtLocation(property, member),
+                )
+                .getCallSignatures().length > 0;
+            if (!callable && !this.publicPropertyOwners.has(owner)) continue;
             const name =
               property.name.startsWith('__@') && 'name' in member
                 ? (member.name as ts.Node).getText()
                 : property.name;
-            this.record('method', owner, name, member);
+            const kind = callable ? 'method' : 'property';
+            this.record(kind, owner, name, member);
           }
         }
       }
@@ -229,6 +229,18 @@ test('public session surface matches the current inventory', () => {
   // Assert
   expect(actual.size).toBeGreaterThan(Object.values(owners).flat().length);
   expect({ unlisted, missing }).toEqual({ unlisted: [], missing: [] });
+});
+
+test('rfc020_12b exposes archive from the installed session facade', () => {
+  // Arrange
+  const inspector = new PublicSessionSurface();
+
+  // Act
+  const actual = inspector.inspect();
+
+  // Assert
+  expect(actual.has('property:root.Flektor:archive')).toBe(true);
+  expect(actual.has('property:runtime.Worker:archive')).toBe(false);
 });
 
 test('optional public adapter methods remain in the inspected surface', () => {

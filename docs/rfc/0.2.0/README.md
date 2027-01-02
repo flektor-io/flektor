@@ -32,7 +32,7 @@ Availability remains unverified until the owning change passes its gates.
 
 | Question | Reference |
 | --- | --- |
-| What is promised and what can consumers import? | [68 commitments](inventories/sdk-capabilities.md), [145 session entries](inventories/session-surface.md) |
+| What is promised and what can consumers import? | [68 commitments](inventories/sdk-capabilities.md), [166 planned session entries (145 at main)](inventories/session-surface.md) |
 | Which action, grant and retry key apply? | [35 administrative actions](inventories/admin-operations.md), [28 control methods](inventories/control-wire.md) |
 | What executes where? | [48 operations](inventories/operations.md), [211 expressions](inventories/kernel-expressions.md) |
 | Which integrations need live evidence? | [15 connectors](inventories/connectors.md), [6 original infrastructure packages](inventories/infrastructure.md), [57 ports](inventories/ports.md) |

@@ -1,8 +1,8 @@
 # Session surface snapshot
 
-[0.2.0 guide](../README.md) · 145 rows · source snapshot `3d247510ee7d`
+[0.2.0 guide](../README.md) · 166 planned rows (145 at the pinned main baseline) · source baseline `e9a9445cc5973a06d0aeff7dced66bd914b2a829`
 
-Use the [inventory](../../../../sdk/metadata/inventory/session-inventory.json) to locate each declaration. PR 12B must also instantiate each family through public imports. In 16A add the TS session artifact route. A generated name without a consumer remains unverified.
+Use the [inventory](../../../../sdk/metadata/inventory/session-inventory.json) to locate each declared route. The compiler-backed `currentSurface` section separately records installed public declarations and catches entrypoint mismatches. A generated name without an installed consumer remains unverified.
 
 | id | language | kind | owner | symbol | currentLocation | targetRoute | consumerTestId |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -65,6 +65,27 @@ Use the [inventory](../../../../sdk/metadata/inventory/session-inventory.json) t
 | rust.method.handle.terminate | rust | method | ExecutionHandle | terminate | sdk/rust/src/client/session.rs | executions.handle.terminate | session.remote-register-run |
 | rust.method.workflows.register | rust | method | Workflows | register | sdk/rust/src/client/families.rs | workflows.register | session.local-register-run |
 | rust.method.workflows.schedules | rust | method | Workflows | schedules | sdk/rust/src/client/families.rs | workflows.schedules | session.local-register-run |
+| rust.method.session.archive | rust | method | Flektor | archive | sdk/rust/src/client/session.rs | core.session.archive | rfc020_12b.archive-access |
+| rust.method.scoped.archive | rust | method | ScopedFlektor | archive | sdk/rust/src/client/session.rs | core.scoped.archive | rfc020_12b.archive-access |
+| rust.method.archive.export | rust | method | ArchiveOperations | export | sdk/rust/src/client/archive.rs | archive.export | rfc020_12b.archive-operations |
+| rust.method.archive.purge | rust | method | ArchiveOperations | purge | sdk/rust/src/client/archive.rs | archive.purge | rfc020_12b.archive-operations |
+| rust.method.archive.purge_blockers | rust | method | ArchiveOperations | purge_blockers | sdk/rust/src/client/archive.rs | archive.purgeBlockers | rfc020_12b.archive-operations |
+| rust.method.archive.set_hold | rust | method | ArchiveOperations | set_hold | sdk/rust/src/client/archive.rs | archive.setHold | rfc020_12b.archive-operations |
+| rust.method.archive.policy | rust | method | ArchiveOperations | policy | sdk/rust/src/client/archive.rs | archive.policy | rfc020_12b.archive-operations |
+| rust.method.archive.set_policy | rust | method | ArchiveOperations | set_policy | sdk/rust/src/client/archive.rs | archive.setPolicy | rfc020_12b.archive-operations |
+| rust.method.archive.query | rust | method | ArchiveOperations | query | sdk/rust/src/client/archive.rs | archive.query | rfc020_12b.archive-operations |
+| rust.method.archive.get | rust | method | ArchiveOperations | get | sdk/rust/src/client/archive.rs | archive.get | rfc020_12b.archive-operations |
+| rust.method.archive.restore | rust | method | ArchiveOperations | restore | sdk/rust/src/client/archive.rs | archive.restore | rfc020_12b.archive-operations |
+| typescript.property.session.archive | typescript | property | Flektor | archive | sdk/typescript/packages/sdk/src/session.ts | core.session.archive | rfc020_12b.archive-access |
+| typescript.method.archive.export | typescript | method | ArchiveOperations | export | sdk/typescript/packages/sdk/src/archive.ts | archive.export | rfc020_12b.archive-operations |
+| typescript.method.archive.purge | typescript | method | ArchiveOperations | purge | sdk/typescript/packages/sdk/src/archive.ts | archive.purge | rfc020_12b.archive-operations |
+| typescript.method.archive.purgeBlockers | typescript | method | ArchiveOperations | purgeBlockers | sdk/typescript/packages/sdk/src/archive.ts | archive.purgeBlockers | rfc020_12b.archive-operations |
+| typescript.method.archive.setHold | typescript | method | ArchiveOperations | setHold | sdk/typescript/packages/sdk/src/archive.ts | archive.setHold | rfc020_12b.archive-operations |
+| typescript.method.archive.policy | typescript | method | ArchiveOperations | policy | sdk/typescript/packages/sdk/src/archive.ts | archive.policy | rfc020_12b.archive-operations |
+| typescript.method.archive.setPolicy | typescript | method | ArchiveOperations | setPolicy | sdk/typescript/packages/sdk/src/archive.ts | archive.setPolicy | rfc020_12b.archive-operations |
+| typescript.method.archive.query | typescript | method | ArchiveOperations | query | sdk/typescript/packages/sdk/src/archive.ts | archive.query | rfc020_12b.archive-operations |
+| typescript.method.archive.get | typescript | method | ArchiveOperations | get | sdk/typescript/packages/sdk/src/archive.ts | archive.get | rfc020_12b.archive-operations |
+| typescript.method.archive.restore | typescript | method | ArchiveOperations | restore | sdk/typescript/packages/sdk/src/archive.ts | archive.restore | rfc020_12b.archive-operations |
 | typescript.type.flektor | typescript | type | — | Flektor | sdk/typescript/packages/sdk/src/session.ts | core.session | session.local-register-run |
 | typescript.type.workflow-registration | typescript | type | — | WorkflowRegistration | sdk/typescript/packages/sdk/src/runtime-api.ts | workflows.registration | session.local-register-run |
 | typescript.type.start-options | typescript | type | — | StartOptions | sdk/typescript/packages/sdk/src/session.ts | core.start | session.reference-options-conflict |

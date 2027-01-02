@@ -39,7 +39,7 @@ A regex can miss a reformatted entry. Compare the native inventory count before 
 
 | PR | Evidence available now | Experiment, decision and required proof |
 | --- | --- | --- |
-| 12B | Inventory tests passed with a missing TS session family. | Require a consumer invocation per advertised path. A descriptor without the method fails. |
+| 12B | Main pinned 145 routes; the implementation adds 21 routes, compiler-backed TypeScript surface evidence, and nine-operation Archive coverage through both SDK session facades. The equal-row-count internal Worker mutation fails as expected. | Keep archive availability conditional on Host archive storage and audit composition; retain the Rust Host integration's Docker/service precondition as separate infrastructure evidence. |
 | 14A | One pending loader cancelled both starts. | Barrier before abort. Record calls, registrations, peer state and remaining listeners. |
 | 15C | Earlier PostgreSQL recovery succeeded for a lost approval reply at 3951aaed. | Repeat against the candidate in both SDKs with restart and altered payload. Compare persisted revision and receipt. |
 | 16B | Stub returned one byte for four, TS supplied three zeroes. | Separate malformed transport from real S3. Capture requested ranges and decoded lengths on both. |
