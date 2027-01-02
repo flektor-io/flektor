@@ -48,7 +48,7 @@
     "flektor-operation-catalog-exporter": 0,
     "flektor-plugin-sdk": 43,
     "flektor-runtime": 606,
-    "flektor-sdk": 188,
+    "flektor-sdk": 196,
     "flektor-sdk-wasm-authoring": 13
   },
   "allowlist": {}

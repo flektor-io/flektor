@@ -29201,6 +29201,870 @@
         "surface.rust.api.3c3825be1202804f"
       ],
       [
+        "rust",
+        "method",
+        "",
+        "pub const fn flektor_sdk::host::HostAuditQueryOptions::new(bool) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.8cbf2958e22a8ce3"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAdapterSections::with_business_audit(self, flektor_sdk::host::HostBusinessAuditOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.0b8c2b1152052722"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAdapterSections::with_coordination(self, flektor_sdk::host::HostCoordinationOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.2e8c99c96cb2a423"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAdapterSections::with_event_sources(self, alloc::vec::Vec<flektor_sdk::host::HostEventSourceOptions>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.bad3ead6631d01d1"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAdapterSections::with_http_ingress(self, flektor_sdk::host::HostHttpIngressOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.4ebfeea8cfb235f8"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAdapterSections::with_identity(self, flektor_sdk::host::HostIdentityOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.e9469e022213c7b0"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAdapterSections::with_job_queue(self, flektor_sdk::host::HostJobQueueOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.eb27f5142d98ceb7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAdapterSections::with_object_storage(self, flektor_sdk::host::HostObjectStorageOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.ff5605e6453dd013"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAdapterSections::with_secrets(self, flektor_sdk::host::HostSecretsOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.d5167178dc49ab5d"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAdapterSections::with_visibility(self, flektor_sdk::host::HostVisibilityOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.93706244b3fa1a4b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostAuditProducerOptions::new(impl core::convert::Into<alloc::string::String>, serde_json::value::Value) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.df927cd38fe81bb1"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostBusinessAuditOptions::postgres(flektor_contracts::ports::secrets::SecretRef, alloc::vec::Vec<flektor_sdk::host::HostAuditProducerOptions>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.5714c27e3aeb4961"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostBusinessAuditOptions::with_query(self, flektor_sdk::host::HostAuditQueryOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.3a74bd811ea3de65"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCallerOptions::new(impl core::convert::Into<alloc::string::String>, alloc::vec::Vec<flektor_contracts::ports::authorization::ScopeGrant>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.e8c39418deae3483"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationOptions::redis(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.11881a972c334b7a"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationOptions::with_command_timeout_ms(self, u64) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.c707deec7e4dd0eb"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationOptions::with_components(self, alloc::collections::btree::set::BTreeSet<flektor_sdk::host::HostCoordinationComponent>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.355de6f1cb693d3d"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationOptions::with_connect_timeout_ms(self, u64) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.0d3b2b7b8a52fc68"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationOptions::with_password(self, flektor_contracts::ports::secrets::SecretRef) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.ac604a1736f71d2e"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationOptions::with_pool_size(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.2dce32c2cc23d3a7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostCoordinationOptions::with_username(self, impl core::convert::Into<alloc::string::String>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.9a9d7c16ffa5529e"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostDurabilityOptions::postgres(flektor_contracts::ports::secrets::SecretRef) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.ef5134f32cafa17f"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostDurabilityOptions::with_base(self, flektor_sdk::host::HostStorageBase) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.83133c9711444db8"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostDurabilityOptions::with_modules(self, alloc::vec::Vec<flektor_sdk::host::HostStorageModule>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.1ec93ee1a9d67d26"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostDurabilityOptions::with_promise_escrow_key(self, flektor_contracts::ports::secrets::SecretRef) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.f4ec699866d12e04"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostDurabilityOptions::with_schema(self, impl core::convert::Into<alloc::string::String>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.fec859d8b8fed0c7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceOptions::kafka(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, flektor_sdk::host::HostEventSourceScope) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.213544480fc097f4"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceOptions::with_binding_id(self, impl core::convert::Into<alloc::string::String>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.0ac0a78fe64d4ba6"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceOptions::with_max_message_bytes(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.4b6e029138b7465a"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceOptions::with_security(self, flektor_sdk::host::HostKafkaSecurity) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.17b0622cb35feae8"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceOptions::with_topology(self, flektor_sdk::host::HostKafkaTopology) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.53d814131c35c1b3"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostEventSourceScope::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.169a1d32742e902d"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostGitHubEvent::new(alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.c6091156006af523"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostGitHubEvent::with_identity(self, flektor_sdk::host::HostGitHubIdentity) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.4a4a81b69bfa6f31"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostGitHubInstallation::new(impl core::convert::Into<alloc::string::String>, alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.1715998316143c5a"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressLimits::with_max_body_bytes(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.627170eba907d9f7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressLimits::with_max_concurrency(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.f10f949b54085a02"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressLimits::with_request_deadline_ms(self, u64) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.ebcdd91e8c01ba09"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressLimits::with_requests_per_second(self, u32) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.9cb94c5e8dadc95b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressOptions::new(core::net::socket_addr::SocketAddr, alloc::vec::Vec<flektor_sdk::host::HostHttpIngressRoute>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.ca50ef621442bec1"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressOptions::with_global_concurrency(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.07926fde496152aa"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressOptions::with_max_connections(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.feb7f77c359a0a13"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressProfile::cloud_events() -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.dae859d68221e79c"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressProfile::github(flektor_sdk::host::HostHttpIngressSecrets, impl core::convert::Into<alloc::string::String>, alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_sdk::host::HostGitHubEvent>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.7047dcc87e5a209b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressProfile::with_installation(self, flektor_sdk::host::HostGitHubInstallation) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.9b8e0566f732f78b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressRoute::builder(impl core::convert::Into<alloc::string::String>, flektor_sdk::host::HostHttpIngressScope, impl core::convert::Into<alloc::string::String>, flektor_contracts::domain::context::propagation::Principal, flektor_sdk::host::HostHttpIngressProfile) -> flektor_sdk::host::HostHttpIngressRouteBuilder",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.82a70bd7a0aa7bfa"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::build(self) -> core::result::Result<flektor_sdk::host::HostHttpIngressRoute, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.37bb1aece7321621"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::clone(&self) -> flektor_sdk::host::HostHttpIngressRouteBuilder",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.9f3c225e160c53e9"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.a73e7c11fa3882af"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::with_allowed_remote_ips(self, alloc::vec::Vec<core::net::ip_addr::IpAddr>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.b8eb763ddd279749"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::with_bearer(self, flektor_sdk::host::HostHttpIngressSecrets) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.05615cefa38cd02c"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::with_limits(self, flektor_sdk::host::HostHttpIngressLimits) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.926b846025838796"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressScope::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.3ed7beb8d1662879"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressSecret::new(flektor_contracts::ports::secrets::SecretRef, chrono::datetime::DateTime<chrono::offset::utc::Utc>, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.1479978869dc8fb7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressSecrets::new(flektor_sdk::host::HostHttpIngressSecret) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.0d499be435da2fea"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostHttpIngressSecrets::with_next(self, flektor_sdk::host::HostHttpIngressSecret) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.e2897bf537826e67"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostIdentityOptions::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, alloc::vec::Vec<flektor_sdk::host::HostCallerOptions>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.b4f8f15d4560d1eb"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostIdentityOptions::with_ca_file(self, impl core::convert::Into<alloc::string::String>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.dbee012767b5ffc4"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostJobQueueOptions::kafka(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.f34f7e44b3bb84e5"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostJobQueueOptions::with_max_in_flight(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.768ee4138cd5f674"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostJobQueueOptions::with_max_in_flight_bytes(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.dd587faf0142022f"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostJobQueueOptions::with_max_message_bytes(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.8c7e50b6dcac4636"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostJobQueueOptions::with_security(self, flektor_sdk::host::HostKafkaSecurity) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.c310d20607524598"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostJobQueueOptions::with_topology(self, flektor_sdk::host::HostKafkaTopology) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.d272e72cb90abf21"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaFlowControl::with_max_in_flight(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.21f6024a8c9aad63"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaFlowControl::with_max_in_flight_bytes(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.f99f1cbbd1dc6b73"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaFlowControl::with_max_message_bytes(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.b51d1908c9b65d93"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSecurity::plaintext() -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.06918d5e21a721b4"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSecurity::sasl_tls(flektor_sdk::host::HostKafkaSaslMechanism, flektor_contracts::ports::secrets::SecretRef, flektor_contracts::ports::secrets::SecretRef, core::option::Option<flektor_contracts::ports::secrets::SecretRef>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.538f34a1cd25aca6"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaSecurity::tls(core::option::Option<flektor_contracts::ports::secrets::SecretRef>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.b61697bc4a08ccb7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostKafkaTopology::new(i32, i32, u64) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.e8c40f67cc239a59"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostObjectStorageOptions::s3(flektor_sdk::host::HostS3ObjectStorageOptions) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.e069531e4a466494"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_access_key(self, flektor_contracts::ports::secrets::SecretRef) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.da87b00983aa06bd"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_addressing(self, flektor_sdk::host::HostS3Addressing) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.132f53f7ef2266ed"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_components(self, alloc::vec::Vec<flektor_sdk::host::HostObjectStorageComponent>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.5c111e1d023dd3aa"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_kms_key_id(self, impl core::convert::Into<alloc::string::String>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.9ea1f7706d14839a"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_max_blob_bytes(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.4223aa6a0e98d0e7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_max_retries(self, u8) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.054aa4b5024bea16"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_part_size_bytes(self, usize) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.fd30db4f5173dcb8"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_prefix(self, impl core::convert::Into<alloc::string::String>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.34e61b4f701a618b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_secret_key(self, flektor_contracts::ports::secrets::SecretRef) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.4cb187721a7eb6fd"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_server_side_encryption(self, flektor_sdk::host::HostS3Encryption) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.50bc7aa1e79c5d20"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_session_token(self, flektor_contracts::ports::secrets::SecretRef) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.e573f8bc29535b64"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_sts_endpoint(self, impl core::convert::Into<alloc::string::String>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.8d9ea056ef9e14f1"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_timeout_ms(self, u64) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.511250003d83be72"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostSecretsOptions::with_max_retries(self, u8) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.db50769da52f7353"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostSecretsOptions::with_mount(self, impl core::convert::Into<alloc::string::String>) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.112aaeac559c0287"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostSecretsOptions::with_refresh_before_expiry_ms(self, u64) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.d851ac0aafafed4f"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostSecretsOptions::with_request_timeout_ms(self, u64) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.e95432f84c687bcc"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostVaultAuthentication::app_role(flektor_contracts::ports::secrets::SecretRef, flektor_contracts::ports::secrets::SecretRef) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.9e382186a749653f"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostVaultAuthentication::kubernetes(impl core::convert::Into<alloc::string::String>, flektor_contracts::ports::secrets::SecretRef) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.4e28288803283fd8"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostVaultAuthentication::token(flektor_contracts::ports::secrets::SecretRef) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.abce60df92a893a7"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostVisibilityOptions::new(flektor_contracts::ports::secrets::SecretRef, alloc::vec::Vec<flektor_sdk::host::HostVisibilityScope>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.74f097863357303a"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostVisibilityOptions::with_previous_cursor_key(self, flektor_contracts::ports::secrets::SecretRef) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.7903333d5c331eed"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::HostVisibilityScope::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.2e32f9b662e6a126"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub struct flektor_sdk::host::HostHttpIngressRouteBuilder",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.a6b754573802174c"
+      ],
+      [
         "typescript",
         "function",
         "",

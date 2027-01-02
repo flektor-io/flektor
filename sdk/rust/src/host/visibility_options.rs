@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use chrono::Utc;
-#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::domain::context::ProductScope;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::domain::error::CoreError;
@@ -24,6 +23,8 @@ use flektor_host::storage_postgres_implementation::{
     VisibilityCursorKeys, VisibilityOptions,
 };
 use serde::{Deserialize, Serialize};
+
+use crate::host::HostConfigError;
 
 /// Execution search settings of a PostgreSQL Host that selects the `visibility` module.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -54,6 +55,37 @@ pub struct HostVisibilityScope {
 }
 
 impl HostVisibilityOptions {
+    /// Creates execution visibility settings without a previous cursor key.
+    pub fn new(
+        cursor_key: SecretRef,
+        scopes: Vec<HostVisibilityScope>,
+    ) -> Result<Self, HostConfigError> {
+        let value = Self {
+            cursor_key,
+            previous_cursor_key: None,
+            scopes,
+        };
+        value.validate()?;
+        Ok(value)
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), HostConfigError> {
+        for scope in &self.scopes {
+            scope.validate()?;
+        }
+        if !self.is_valid() {
+            return Err(HostConfigError::invalid("hostConfig.visibility"));
+        }
+        Ok(())
+    }
+
+    /// Sets the previous cursor key accepted during key rotation.
+    #[must_use]
+    pub fn with_previous_cursor_key(mut self, previous_cursor_key: SecretRef) -> Self {
+        self.previous_cursor_key = Some(previous_cursor_key);
+        self
+    }
+
     /// Reports whether the keys are secret references and every scope and workflow is distinct.
     pub(crate) fn is_valid(&self) -> bool {
         let keys_are_references = [Some(&self.cursor_key), self.previous_cursor_key.as_ref()]
@@ -66,6 +98,32 @@ impl HostVisibilityOptions {
             && self.scopes.iter().all(|scope| {
                 scopes.insert((&scope.organization, &scope.namespace, &scope.environment))
             })
+    }
+}
+
+impl HostVisibilityScope {
+    /// Creates a scope after validating each identifier.
+    pub fn new(
+        organization: impl Into<String>,
+        namespace: impl Into<String>,
+        environment: impl Into<String>,
+    ) -> Result<Self, HostConfigError> {
+        let organization = organization.into();
+        let namespace = namespace.into();
+        let environment = environment.into();
+        ProductScope::new(&organization, &namespace, &environment)
+            .map_err(|_| HostConfigError::invalid("hostConfig.visibility.scopes"))?;
+        Ok(Self {
+            organization,
+            namespace,
+            environment,
+        })
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), HostConfigError> {
+        ProductScope::new(&self.organization, &self.namespace, &self.environment)
+            .map(|_| ())
+            .map_err(|_| HostConfigError::invalid("hostConfig.visibility.scopes"))
     }
 }
 

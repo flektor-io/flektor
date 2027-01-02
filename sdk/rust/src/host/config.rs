@@ -31,8 +31,8 @@ use crate::host::internal::HostServerOptions;
 use crate::host::{
     CapacityFindingSeverity, HostAdapterSections, HostBusinessAuditOptions,
     HostCoordinationOptions, HostEventSourceOptions, HostHttpIngressOptions, HostIdentityOptions,
-    HostJobQueueOptions, HostObjectStorageOptions, HostProfileSelection, HostSecretsOptions,
-    HostVisibilityOptions,
+    HostJobQueueOptions, HostObjectStorageComponent, HostObjectStorageOptions, HostProfile,
+    HostProfileSelection, HostSecretsOptions, HostVisibilityOptions,
 };
 use crate::plugins::api::ConnectorProfile;
 use crate::runtime::{RemoteAuxiliaryPort, RuntimeConfig, WorkflowRegistryLimits};
@@ -610,6 +610,82 @@ impl FmtDisplay for HostStorageModule {
 }
 
 impl HostDurabilityOptions {
+    /// Selects PostgreSQL durability with the standard base and no extra modules.
+    #[must_use]
+    pub fn postgres(connection: SecretRef) -> Self {
+        Self::Postgres {
+            connection,
+            schema: None,
+            base: None,
+            modules: Vec::new(),
+            promise_escrow_key: None,
+        }
+    }
+
+    /// Sets the PostgreSQL schema when this value selects PostgreSQL.
+    ///
+    /// Stateless values remain stateless.
+    #[must_use]
+    pub fn with_schema(mut self, schema: impl Into<String>) -> Self {
+        if let Self::Postgres {
+            schema: current, ..
+        } = &mut self
+        {
+            *current = Some(schema.into());
+        }
+        self
+    }
+
+    /// Sets the PostgreSQL schema base when this value selects PostgreSQL.
+    ///
+    /// Stateless values remain stateless.
+    #[must_use]
+    pub fn with_base(mut self, base: HostStorageBase) -> Self {
+        if let Self::Postgres { base: current, .. } = &mut self {
+            *current = Some(base);
+        }
+        self
+    }
+
+    /// Sets the additional PostgreSQL modules.
+    ///
+    /// # Errors
+    /// Returns an error when this value is stateless.
+    pub fn with_modules(
+        mut self,
+        modules: Vec<HostStorageModule>,
+    ) -> Result<Self, HostConfigError> {
+        let Self::Postgres {
+            modules: current, ..
+        } = &mut self
+        else {
+            return Err(HostConfigError::invalid("hostConfig.durability.modules"));
+        };
+        *current = modules;
+        Ok(self)
+    }
+
+    /// Sets the PostgreSQL promise escrow key reference.
+    ///
+    /// # Errors
+    /// Returns an error when this value is stateless.
+    pub fn with_promise_escrow_key(
+        mut self,
+        promise_escrow_key: SecretRef,
+    ) -> Result<Self, HostConfigError> {
+        let Self::Postgres {
+            promise_escrow_key: current,
+            ..
+        } = &mut self
+        else {
+            return Err(HostConfigError::invalid(
+                "hostConfig.durability.promiseEscrowKey",
+            ));
+        };
+        *current = Some(promise_escrow_key);
+        Ok(self)
+    }
+
     fn validate(&self) -> Result<(), HostConfigError> {
         match self {
             Self::Stateless => Ok(()),
@@ -653,6 +729,24 @@ impl HostDurabilityOptions {
     fn selects_visibility(&self) -> bool {
         matches!(self, Self::Postgres { modules, .. }
             if modules.contains(&HostStorageModule::Visibility))
+    }
+
+    /// Reports whether PostgreSQL durability lists the `audit` module.
+    fn selects_audit(&self) -> bool {
+        matches!(self, Self::Postgres { modules, .. }
+            if modules.contains(&HostStorageModule::Audit))
+    }
+
+    /// Reports whether PostgreSQL durability lists the `artifacts` module.
+    fn selects_artifacts(&self) -> bool {
+        matches!(self, Self::Postgres { modules, .. }
+            if modules.contains(&HostStorageModule::Artifacts))
+    }
+
+    /// Reports whether PostgreSQL durability lists the `quarantine` module.
+    fn selects_quarantine(&self) -> bool {
+        matches!(self, Self::Postgres { modules, .. }
+            if modules.contains(&HostStorageModule::Quarantine))
     }
 
     /// Returns whether this configuration keeps workflow state in memory only.
@@ -2006,16 +2100,73 @@ impl HostConfigNormalizer {
                 .map_err(|_| HostConfigError::invalid("hostConfig.observability.metrics"))?;
         }
         envelope.durability.validate()?;
+        let durable_production = envelope
+            .host_profile
+            .is_some_and(|selection| selection.id == HostProfile::DurableProduction);
         let sections = envelope.take_adapter_sections();
+        if let Some(secrets) = &sections.secrets {
+            secrets.validate()?;
+        }
+        if let Some(coordination) = &sections.coordination {
+            coordination.validate(durable_production)?;
+        }
+        if let Some(job_queue) = &sections.job_queue {
+            job_queue.validate(durable_production)?;
+        }
+        if let Some(business_audit) = &sections.business_audit {
+            business_audit.validate()?;
+            if !envelope.durability.selects_audit() {
+                return Err(HostConfigError::invalid("hostConfig.businessAudit"));
+            }
+        }
+        if let Some(object_storage) = &sections.object_storage {
+            object_storage.validate()?;
+            if object_storage.uses(HostObjectStorageComponent::Artifacts)
+                && !envelope.durability.selects_artifacts()
+            {
+                return Err(HostConfigError::invalid("hostConfig.objectStorage"));
+            }
+        }
+        if let Some(http_ingress) = &sections.http_ingress {
+            http_ingress.validate()?;
+        }
+        let mut event_source_names = BTreeSet::new();
+        let mut event_source_bindings = BTreeSet::new();
+        for (index, source) in sections.event_sources.iter().enumerate() {
+            source.validate(durable_production)?;
+            if !event_source_names.insert(source.name()) {
+                return Err(HostConfigError::invalid(format!(
+                    "hostConfig.eventSources[{index}].name"
+                )));
+            }
+            if !event_source_bindings.insert(source.binding_key()) {
+                return Err(HostConfigError::invalid(format!(
+                    "hostConfig.eventSources[{index}].bindingId"
+                )));
+            }
+            if sections
+                .job_queue
+                .as_ref()
+                .is_some_and(|job_queue| source.topic() == job_queue.topic())
+            {
+                return Err(HostConfigError::invalid(format!(
+                    "hostConfig.eventSources[{index}].topic"
+                )));
+            }
+        }
+        if !sections.event_sources.is_empty() && !envelope.durability.selects_quarantine() {
+            return Err(HostConfigError::invalid("hostConfig.eventSources"));
+        }
         if envelope.durability.is_stateless()
             && let Some(section) = sections.first_section_that_needs_storage()
         {
             return Err(HostConfigError::invalid(format!("hostConfig.{section}")));
         }
-        if let Some(visibility) = &sections.visibility
-            && !(visibility.is_valid() && envelope.durability.selects_visibility())
-        {
-            return Err(HostConfigError::invalid("hostConfig.visibility"));
+        if let Some(visibility) = &sections.visibility {
+            visibility.validate()?;
+            if !envelope.durability.selects_visibility() {
+                return Err(HostConfigError::invalid("hostConfig.visibility"));
+            }
         }
         if envelope.listener.probe_endpoints == Some(true)
             && !envelope.listener.http_bind.ip().is_loopback()

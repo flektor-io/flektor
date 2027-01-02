@@ -1,10 +1,13 @@
 use std::collections::BTreeSet;
+use std::net::IpAddr;
 
 use flektor_contracts::domain::error::CoreError;
 use flektor_contracts::ports::SecretRef;
 use flektor_host::host::AdapterBundle;
 use serde::{Deserialize, Serialize};
+use url::Url;
 
+use crate::host::HostConfigError;
 use crate::host::sections::SectionContext;
 
 /// A part of the Host coordination that Redis can hold.
@@ -57,6 +60,168 @@ pub enum HostCoordinationOptions {
 }
 
 impl HostCoordinationOptions {
+    /// Selects Redis coordination with no credentials and all components enabled.
+    pub fn redis(
+        endpoint: impl Into<String>,
+        namespace: impl Into<String>,
+    ) -> Result<Self, HostConfigError> {
+        let value = Self::Redis {
+            endpoint: endpoint.into(),
+            username: None,
+            password: None,
+            namespace: namespace.into(),
+            components: BTreeSet::new(),
+            pool_size: None,
+            connect_timeout_ms: None,
+            command_timeout_ms: None,
+        };
+        value.validate(false)?;
+        Ok(value)
+    }
+
+    /// Sets the Redis ACL user.
+    #[must_use]
+    pub fn with_username(mut self, username: impl Into<String>) -> Self {
+        let Self::Redis {
+            username: current, ..
+        } = &mut self;
+        *current = Some(username.into());
+        self
+    }
+
+    /// Sets the Redis ACL password reference.
+    #[must_use]
+    pub fn with_password(mut self, password: SecretRef) -> Self {
+        let Self::Redis {
+            password: current, ..
+        } = &mut self;
+        *current = Some(password);
+        self
+    }
+
+    /// Selects the Redis coordination components.
+    #[must_use]
+    pub fn with_components(mut self, components: BTreeSet<HostCoordinationComponent>) -> Self {
+        let Self::Redis {
+            components: current,
+            ..
+        } = &mut self;
+        *current = components;
+        self
+    }
+
+    /// Sets the maximum number of Redis commands in flight.
+    #[must_use]
+    pub fn with_pool_size(mut self, pool_size: usize) -> Self {
+        let Self::Redis {
+            pool_size: current, ..
+        } = &mut self;
+        *current = Some(pool_size);
+        self
+    }
+
+    /// Sets the Redis connection deadline in milliseconds.
+    #[must_use]
+    pub fn with_connect_timeout_ms(mut self, connect_timeout_ms: u64) -> Self {
+        let Self::Redis {
+            connect_timeout_ms: current,
+            ..
+        } = &mut self;
+        *current = Some(connect_timeout_ms);
+        self
+    }
+
+    /// Sets the Redis command deadline in milliseconds.
+    #[must_use]
+    pub fn with_command_timeout_ms(mut self, command_timeout_ms: u64) -> Self {
+        let Self::Redis {
+            command_timeout_ms: current,
+            ..
+        } = &mut self;
+        *current = Some(command_timeout_ms);
+        self
+    }
+
+    pub(crate) fn validate(&self, durable_production: bool) -> Result<(), HostConfigError> {
+        let Self::Redis {
+            endpoint,
+            username,
+            password,
+            namespace,
+            pool_size,
+            connect_timeout_ms,
+            command_timeout_ms,
+            ..
+        } = self;
+        let parsed_endpoint = Url::parse(endpoint)
+            .map_err(|_| HostConfigError::invalid("hostConfig.coordination.endpoint"))?;
+        let Some(host) = parsed_endpoint.host_str() else {
+            return Err(HostConfigError::invalid("hostConfig.coordination.endpoint"));
+        };
+        let loopback = host == "localhost"
+            || host
+                .trim_matches(['[', ']'])
+                .parse::<IpAddr>()
+                .is_ok_and(|address| address.is_loopback());
+        if !matches!(parsed_endpoint.scheme(), "redis" | "rediss")
+            || !parsed_endpoint.username().is_empty()
+            || parsed_endpoint.password().is_some()
+            || parsed_endpoint.query().is_some()
+            || parsed_endpoint.fragment().is_some()
+            || !(matches!(parsed_endpoint.path(), "" | "/")
+                || parsed_endpoint
+                    .path()
+                    .strip_prefix('/')
+                    .and_then(|database| database.parse::<u16>().ok())
+                    .is_some_and(|database| database <= 255))
+            || parsed_endpoint.scheme() == "redis" && !loopback
+        {
+            return Err(HostConfigError::invalid("hostConfig.coordination.endpoint"));
+        }
+        if namespace.trim().is_empty()
+            || namespace.len() > 128
+            || namespace.bytes().any(|byte| byte.is_ascii_control())
+        {
+            return Err(HostConfigError::invalid(
+                "hostConfig.coordination.namespace",
+            ));
+        }
+        if username.as_deref().is_some_and(|value| {
+            value.trim().is_empty()
+                || value.len() > 128
+                || value.bytes().any(|byte| byte.is_ascii_control())
+        }) {
+            return Err(HostConfigError::invalid("hostConfig.coordination.username"));
+        }
+        if username.is_some() && password.is_none() {
+            return Err(HostConfigError::invalid("hostConfig.coordination.password"));
+        }
+        if password.as_ref().is_some_and(|value| {
+            value.r#type != "secret_ref"
+                || value.reference.trim().is_empty()
+                || value.reference.len() > 1_024
+                || value.reference.bytes().any(|byte| byte.is_ascii_control())
+        }) {
+            return Err(HostConfigError::invalid("hostConfig.coordination.password"));
+        }
+        if durable_production && (parsed_endpoint.scheme() != "rediss" || password.is_none()) {
+            return Err(HostConfigError::invalid("hostConfig.coordination"));
+        }
+        if pool_size.is_some_and(|value| value == 0)
+            || pool_size.is_some_and(|value| value > 256)
+            || connect_timeout_ms.is_some_and(|value| value == 0 || value > 60_000)
+            || command_timeout_ms.is_some_and(|value| value == 0 || value > 30_000)
+        {
+            return Err(HostConfigError::invalid("hostConfig.coordination"));
+        }
+        #[cfg(all(feature = "redis", not(target_arch = "wasm32")))]
+        redis::RedisSection::redis_options(self, durable_production)
+            .map_err(|_| HostConfigError::invalid("hostConfig.coordination"))?;
+        #[cfg(not(all(feature = "redis", not(target_arch = "wasm32"))))]
+        let _ = durable_production;
+        Ok(())
+    }
+
     /// Reports whether Redis, and not the storage, holds the flow-control admissions.
     pub(crate) fn holds_flow_control(&self) -> bool {
         match self {

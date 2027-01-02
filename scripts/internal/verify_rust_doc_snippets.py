@@ -143,6 +143,7 @@ def verify(root: Path = ROOT, cargo: str = "cargo") -> tuple[int, int, int, int]
     environment = os.environ.copy()
     environment["CARGO_TARGET_DIR"] = str(root / "target")
     packages = {
+        "flektor-contracts": root / "engine/host-api",
         "flektor-sdk": root / "sdk/rust",
         "flektor-plugin-sdk": root / "plugins/api",
     }
@@ -190,6 +191,7 @@ def verify(root: Path = ROOT, cargo: str = "cargo") -> tuple[int, int, int, int]
                     'edition = "2024"',
                     "",
                     "[dependencies]",
+                    f"flektor-contracts = {{ path = {json.dumps(str(packages['flektor-contracts']))} }}",
                     f"flektor-sdk = {{ path = {sdk_path}, features = [\"code\", \"json-schema-derive\"] }}",
                     f"flektor-plugin-sdk = {{ path = {plugin_path} }}",
                     'async-trait = "0.1"',

@@ -21,8 +21,9 @@ pub use coordination::{HostCoordinationComponent, HostCoordinationOptions};
 pub use event_sources::{HostEventSourceOptions, HostEventSourceScope};
 pub use http_ingress::{
     HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation, HostHttpIngressLimits,
-    HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute, HostHttpIngressScope,
-    HostHttpIngressSecret, HostHttpIngressSecrets,
+    HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute,
+    HostHttpIngressRouteBuilder, HostHttpIngressScope, HostHttpIngressSecret,
+    HostHttpIngressSecrets,
 };
 pub use identity::{HostCallerOptions, HostIdentityOptions};
 pub use job_queue::HostJobQueueOptions;
@@ -40,7 +41,9 @@ use std::sync::Arc;
 
 use crate::host::HostVisibilityOptions;
 use flektor_contracts::domain::error::CoreError;
+#[cfg(all(feature = "s3", feature = "audit", not(target_arch = "wasm32")))]
 use flektor_contracts::domain::state::RetentionPolicy;
+#[cfg(all(feature = "redis", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::CircuitBreakerDecisionStore;
 use flektor_host::host::AdapterBundle;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
@@ -58,17 +61,25 @@ pub(crate) struct SectionContext<'a> {
     /// The only resolver that adapters receive.
     pub(crate) secrets: Arc<dyn SecretHandleResolver>,
     /// Whether the options select the `durable-production` profile.
+    #[cfg(all(any(feature = "kafka", feature = "redis"), not(target_arch = "wasm32")))]
     pub(crate) production: bool,
     /// The durable storage of the Host.
     #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
     pub(crate) storage: Option<PostgresStorage>,
     /// Whether the storage has the `quarantine` module.
+    #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
     pub(crate) quarantine: bool,
     /// The durable record of circuit-breaker decisions.
+    #[cfg(all(feature = "redis", not(target_arch = "wasm32")))]
     pub(crate) decisions: Option<Arc<dyn CircuitBreakerDecisionStore>>,
     /// The topic of the Kafka job queue, when the options select it.
+    #[cfg_attr(
+        not(all(feature = "kafka", not(target_arch = "wasm32"))),
+        allow(dead_code)
+    )]
     pub(crate) jobs_topic: Option<&'a str>,
     /// The retention windows of the Host, with the settings of its execution archive.
+    #[cfg(all(feature = "s3", feature = "audit", not(target_arch = "wasm32")))]
     pub(crate) retention: RetentionPolicy,
 }
 
@@ -120,6 +131,69 @@ pub struct HostAdapterSections {
 }
 
 impl HostAdapterSections {
+    /// Replaces the secret-reference provider.
+    #[must_use]
+    pub fn with_secrets(mut self, secrets: HostSecretsOptions) -> Self {
+        self.secrets = Some(secrets);
+        self
+    }
+
+    /// Replaces the shared coordination provider.
+    #[must_use]
+    pub fn with_coordination(mut self, coordination: HostCoordinationOptions) -> Self {
+        self.coordination = Some(coordination);
+        self
+    }
+
+    /// Replaces the durable job queue provider.
+    #[must_use]
+    pub fn with_job_queue(mut self, job_queue: HostJobQueueOptions) -> Self {
+        self.job_queue = Some(job_queue);
+        self
+    }
+
+    /// Replaces the complete set of event sources.
+    #[must_use]
+    pub fn with_event_sources(mut self, event_sources: Vec<HostEventSourceOptions>) -> Self {
+        self.event_sources = event_sources;
+        self
+    }
+
+    /// Replaces the object-storage provider.
+    #[must_use]
+    pub fn with_object_storage(mut self, object_storage: HostObjectStorageOptions) -> Self {
+        self.object_storage = Some(object_storage);
+        self
+    }
+
+    /// Replaces the HTTP ingress listener.
+    #[must_use]
+    pub fn with_http_ingress(mut self, http_ingress: HostHttpIngressOptions) -> Self {
+        self.http_ingress = Some(http_ingress);
+        self
+    }
+
+    /// Replaces the business-audit provider.
+    #[must_use]
+    pub fn with_business_audit(mut self, business_audit: HostBusinessAuditOptions) -> Self {
+        self.business_audit = Some(business_audit);
+        self
+    }
+
+    /// Replaces the execution-visibility configuration.
+    #[must_use]
+    pub fn with_visibility(mut self, visibility: HostVisibilityOptions) -> Self {
+        self.visibility = Some(visibility);
+        self
+    }
+
+    /// Replaces the identity provider.
+    #[must_use]
+    pub fn with_identity(mut self, identity: HostIdentityOptions) -> Self {
+        self.identity = Some(identity);
+        self
+    }
+
     /// Returns the name of the first selected section that needs durable storage.
     pub(crate) fn first_section_that_needs_storage(&self) -> Option<&'static str> {
         [
@@ -214,13 +288,20 @@ mod tests {
             .expect("sections");
             let context = SectionContext {
                 secrets: Arc::new(NoSecrets),
+                #[cfg(all(
+                    any(feature = "kafka", feature = "redis"),
+                    not(target_arch = "wasm32")
+                ))]
                 production: false,
                 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
                 storage: None,
+                #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
                 quarantine: false,
                 jobs_topic: None,
-                retention: Default::default(),
+                #[cfg(all(feature = "redis", not(target_arch = "wasm32")))]
                 decisions: None,
+                #[cfg(all(feature = "s3", feature = "audit", not(target_arch = "wasm32")))]
+                retention: Default::default(),
             };
 
             // Act

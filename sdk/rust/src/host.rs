@@ -102,10 +102,11 @@ pub use sections::{
     HostCallerOptions, HostCoordinationComponent, HostCoordinationOptions, HostEventSourceOptions,
     HostEventSourceScope, HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation,
     HostHttpIngressLimits, HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute,
-    HostHttpIngressScope, HostHttpIngressSecret, HostHttpIngressSecrets, HostIdentityOptions,
-    HostJobQueueOptions, HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity,
-    HostKafkaTopology, HostObjectStorageComponent, HostObjectStorageOptions, HostS3Addressing,
-    HostS3Encryption, HostS3ObjectStorageOptions, HostSecretsOptions, HostVaultAuthentication,
+    HostHttpIngressRouteBuilder, HostHttpIngressScope, HostHttpIngressSecret,
+    HostHttpIngressSecrets, HostIdentityOptions, HostJobQueueOptions, HostKafkaFlowControl,
+    HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology, HostObjectStorageComponent,
+    HostObjectStorageOptions, HostS3Addressing, HostS3Encryption, HostS3ObjectStorageOptions,
+    HostSecretsOptions, HostVaultAuthentication,
 };
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]

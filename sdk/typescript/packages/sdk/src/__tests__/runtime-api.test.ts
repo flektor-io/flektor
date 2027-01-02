@@ -137,6 +137,101 @@ describe('public runtime facade', () => {
     });
   });
 
+  it('rfc020_13a projects every adapter section for Rust constructor wire compatibility', () => {
+    // Arrange
+    const secret = { type: 'secret_ref', ref: 'env:FLEKTOR_TEST_SECRET' } as const;
+    const sections = {
+      secrets: {
+        backend: 'vault',
+        address: 'https://vault.example',
+        authentication: { method: 'token', token: secret },
+      },
+      coordination: {
+        backend: 'redis',
+        endpoint: 'rediss://redis.example:6380',
+        namespace: 'orders',
+        password: secret,
+      },
+      jobQueue: {
+        backend: 'kafka',
+        bootstrapServers: 'broker.example:9093',
+        topic: 'jobs',
+        groupId: 'workers',
+        security: { protocol: 'tls' },
+      },
+      eventSources: [
+        {
+          backend: 'kafka',
+          name: 'orders',
+          bootstrapServers: 'broker.example:9093',
+          topic: 'orders',
+          groupId: 'orders-workers',
+          scope: {
+            organization: 'acme',
+            project: 'shop',
+            environment: 'production',
+          },
+        },
+      ],
+      objectStorage: {
+        backend: 's3',
+        endpoint: 'https://objects.example',
+        region: 'us-east-1',
+        bucket: 'flektor-data',
+        components: ['artifacts'],
+      },
+      httpIngress: {
+        listen: '127.0.0.1:8080',
+        routes: [
+          {
+            path: '/hooks/orders',
+            scope: {
+              organization: 'acme',
+              project: 'shop',
+              environment: 'production',
+            },
+            bindingId: 'orders-events',
+            principal: { subject: 'orders-service', kind: 'service' },
+            profile: { type: 'cloudEvents' },
+          },
+        ],
+      },
+      businessAudit: {
+        backend: 'postgres',
+        cursorKey: secret,
+        producers: [
+          { producerId: 'orders', attributesSchema: { type: 'object' } },
+        ],
+      },
+      visibility: {
+        cursorKey: secret,
+        scopes: [
+          {
+            organization: 'acme',
+            namespace: 'shop',
+            environment: 'production',
+          },
+        ],
+      },
+      identity: {
+        issuer: 'https://issuer.example',
+        jwksUrl: 'https://issuer.example/jwks',
+        callers: [
+          {
+            subject: 'orders-service',
+            grants: [{ organization: 'acme', role: 'workflow_user' }],
+          },
+        ],
+      },
+    } satisfies HostOptions;
+
+    // Act
+    const projected = HostOptionsProjection.hostConfig(sections, {}, undefined);
+
+    // Assert
+    expect(projected).toEqual(sections);
+  });
+
   it('projects the node-cache compatibility switch as a loopback startup option', () => {
     expect(
       HostOptionsProjection.nodeCachePolicy({ nodeCachePolicy: 'off' }),

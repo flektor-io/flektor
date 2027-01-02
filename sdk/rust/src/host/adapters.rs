@@ -14,9 +14,11 @@ use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_host::secrets::file::FileSecretProvider;
 use serde_json::Value;
 
+#[cfg(all(any(feature = "kafka", feature = "redis"), not(target_arch = "wasm32")))]
+use crate::host::HostProfile;
 use crate::host::durability::{DurabilityComposer, secrets_directory_from_environment};
 use crate::host::sections::SectionContext;
-use crate::host::{HostDurabilityOptions, HostJobQueueOptions, HostProfile, NormalizedHostConfig};
+use crate::host::{HostDurabilityOptions, HostJobQueueOptions, NormalizedHostConfig};
 use crate::plugins::api::SecretHandleResolver;
 
 /// The verifier and the scope grants of the `identity` section.
@@ -102,18 +104,22 @@ impl NormalizedHostConfig {
         };
         let context = SectionContext {
             secrets,
+            #[cfg(all(any(feature = "kafka", feature = "redis"), not(target_arch = "wasm32")))]
             production: self
                 .host_profile
                 .is_some_and(|selection| selection.id == HostProfile::DurableProduction),
             #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
             storage: Some(durability.storage),
+            #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
             quarantine: durability.quarantine,
+            #[cfg(all(feature = "redis", not(target_arch = "wasm32")))]
             decisions: durability.decisions,
             jobs_topic: self
                 .sections
                 .job_queue
                 .as_ref()
                 .map(HostJobQueueOptions::topic),
+            #[cfg(all(feature = "s3", feature = "audit", not(target_arch = "wasm32")))]
             retention: self.runtime.host.retention.clone().unwrap_or_default(),
         };
         let adapters = match &self.sections.secrets {
