@@ -18,6 +18,7 @@ export type StartOptions = {
   readonly idempotencyKey?: string;
   readonly includeNodeOutputs?: boolean;
   readonly timeoutMs?: number;
+  readonly definitionLoadTimeoutMs?: number;
   readonly signal?: AbortSignal;
 };
 
@@ -27,6 +28,17 @@ export class WorkflowTargetResolver {
     options: StartOptions,
     defaultScope: Scope,
   ): Pick<StartExecutionRequest, 'workflow' | 'scope'> {
+    if (
+      options.definitionLoadTimeoutMs !== undefined &&
+      (!Number.isInteger(options.definitionLoadTimeoutMs) ||
+        options.definitionLoadTimeoutMs < 1 ||
+        options.definitionLoadTimeoutMs > 30_000)
+    )
+      throw new FlektorError(
+        'INVALID_INPUT',
+        'definition load timeout must be an integer between 1 and 30000 milliseconds',
+      );
+
     let reference: WorkflowRef | undefined;
     let workflow: StartExecutionRequest['workflow'];
     if (typeof target === 'string') {

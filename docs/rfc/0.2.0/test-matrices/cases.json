@@ -43,8 +43,8 @@
         "12B"
       ],
       "owner": "sdk/typescript/packages/sdk/src/session.ts",
-      "inject": "Abort the first of two waiters, then repeat with both aborted",
-      "assertion": "One registration in the first case, last departure cancels the second case, stale cleanup leaves the new entry"
+      "inject": "Attach a follower before aborting the leader; then expire one waiter, detach all waiters, start a replacement generation and resolve the retired loader late",
+      "assertion": "A waiter deadline or signal affects only that waiter; the last departure aborts the shared load, late results never register or delete the replacement, and a third waiter coalesces with the active generation"
     },
     "14B": {
       "requires": [

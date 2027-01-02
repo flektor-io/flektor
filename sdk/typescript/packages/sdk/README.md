@@ -261,8 +261,12 @@ reloaded after the process cache evicts them.
 For stateless Hosts, `Flektor.create` and `Flektor.connect` accept an optional application-owned
 `definitionLoader`. It receives the workflow ID, exact version, scope, and an `AbortSignal`, then
 returns the authoring definition and its expected digest. The loader runs once per key for concurrent
-starts and is bounded by the start timeout (30 seconds by default). A bad digest, invalid document,
-or registry limit fails the start before execution.
+starts. Each `start` waiter can set `definitionLoadTimeoutMs` from 1 through 30,000 ms; it defaults
+to 30,000 ms and applies only to that wait. The shared load also has a fixed 30-second ceiling from
+when its generation starts. A waiter timeout does not stop other waiters; when the last waiter
+leaves, the SDK aborts the loader. `timeoutMs` remains the workflow timeout override and is not used
+for definition loading. A bad digest, invalid document or registry limit fails the start before
+execution.
 
 ```ts
 const app = await Flektor.create({

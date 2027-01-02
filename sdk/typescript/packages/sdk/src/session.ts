@@ -43,6 +43,41 @@ import type { ArchiveOperations } from './archive.js';
 
 const DEFAULT_DEFINITION_LOAD_TIMEOUT_MS = 30_000;
 
+type DefinitionLoadWaiter = {
+  readonly resolve: () => void;
+  readonly reject: (error: unknown) => void;
+  readonly signal?: AbortSignal;
+  readonly onAbort?: () => void;
+  timer?: ReturnType<typeof setTimeout>;
+  settled: boolean;
+};
+
+type DefinitionLoadEntry = {
+  readonly key: string;
+  readonly generation: number;
+  readonly controller: AbortController;
+  readonly waiters: Set<DefinitionLoadWaiter>;
+  sharedTimer: ReturnType<typeof setTimeout> | undefined;
+  retired: boolean;
+  settled: boolean;
+};
+
+type SessionLifecycle = {
+  readonly definitionLoads: Map<string, DefinitionLoadEntry>;
+  nextGeneration: number;
+  closed: boolean;
+  closePromise: Promise<void> | undefined;
+};
+
+function createSessionLifecycle(): SessionLifecycle {
+  return {
+    definitionLoads: new Map(),
+    nextGeneration: 1,
+    closed: false,
+    closePromise: undefined,
+  };
+}
+
 export type FlektorCreateOptions = HostOptions & {
   readonly scope: Scope;
   readonly bootstrap?: ComponentBootstrapOptions;
@@ -67,7 +102,7 @@ type ManagedBackend = {
   readonly scope: Scope;
   readonly hostOperators: readonly DefinedHostOperator[];
   readonly definitionLoader?: WorkflowDefinitionLoader;
-  readonly definitionLoads: Map<string, Promise<void>>;
+  readonly lifecycle: SessionLifecycle;
 };
 
 type RemoteBackend = {
@@ -75,7 +110,7 @@ type RemoteBackend = {
   readonly runtime: Worker;
   readonly scope: Scope;
   readonly definitionLoader?: WorkflowDefinitionLoader;
-  readonly definitionLoads: Map<string, Promise<void>>;
+  readonly lifecycle: SessionLifecycle;
 };
 
 type SessionBackend = ManagedBackend | RemoteBackend;
@@ -94,7 +129,6 @@ export class Flektor implements AsyncDisposable {
   readonly admin: HostAdminClient | undefined;
 
   private readonly targetResolver = new WorkflowTargetResolver();
-  private closePromise: Promise<void> | undefined;
 
   private constructor(
     private readonly backend: SessionBackend,
@@ -163,7 +197,7 @@ export class Flektor implements AsyncDisposable {
         scope,
         hostOperators: options.hostOperators ?? [],
         ...(definitionLoader === undefined ? {} : { definitionLoader }),
-        definitionLoads: new Map(),
+        lifecycle: createSessionLifecycle(),
       },
       expressionFunctionRegistry,
     );
@@ -182,7 +216,7 @@ export class Flektor implements AsyncDisposable {
         ...(options.definitionLoader === undefined
           ? {}
           : { definitionLoader: options.definitionLoader }),
-        definitionLoads: new Map(),
+        lifecycle: createSessionLifecycle(),
       },
       new ApplicationExpressionFunctionRegistry(),
     );
@@ -233,6 +267,7 @@ export class Flektor implements AsyncDisposable {
     input: JsonValue,
     options: StartOptions = {},
   ): Promise<ExecutionHandle> {
+    this.ensureOpen();
     const resolved = this.targetResolver.resolve(
       target,
       options,
@@ -282,9 +317,10 @@ export class Flektor implements AsyncDisposable {
         workflow.id,
         version,
         request.scope ?? this.backend.scope,
-        request.signal,
-        request.timeoutMs,
+        options.signal,
+        options.definitionLoadTimeoutMs,
       );
+      this.ensureOpen();
       return this.backend.runtime.start(request);
     }
   }
@@ -294,9 +330,10 @@ export class Flektor implements AsyncDisposable {
     workflowId: string,
     version: string,
     scope: Scope,
-    parentSignal: AbortSignal | undefined,
+    signal: AbortSignal | undefined,
     timeoutMs: number | undefined,
   ): Promise<void> {
+    this.ensureOpen();
     const key = JSON.stringify([
       scope.organization,
       scope.project,
@@ -304,63 +341,67 @@ export class Flektor implements AsyncDisposable {
       workflowId,
       version,
     ]);
-    const existing = this.backend.definitionLoads.get(key);
-    if (existing !== undefined) {
-      await awaitWithAbort(existing, parentSignal);
-      return;
+    let entry = this.backend.lifecycle.definitionLoads.get(key);
+    const isNew = entry === undefined;
+    if (entry === undefined) {
+      const createdEntry: DefinitionLoadEntry = {
+        key,
+        generation: this.backend.lifecycle.nextGeneration,
+        controller: new AbortController(),
+        waiters: new Set(),
+        sharedTimer: undefined,
+        retired: false,
+        settled: false,
+      };
+      this.backend.lifecycle.nextGeneration += 1;
+      entry = createdEntry;
+      this.backend.lifecycle.definitionLoads.set(key, createdEntry);
+      createdEntry.sharedTimer = setTimeout(() => {
+        this.finishDefinitionLoad(
+          createdEntry,
+          {
+            ok: false,
+            error: workflowLoadFailure(
+              new WorkflowDefinitionLoadError('retryable'),
+              'retryable',
+            ),
+          },
+          true,
+        );
+      }, DEFAULT_DEFINITION_LOAD_TIMEOUT_MS);
     }
-    const pending = this.fetchAndRegisterDefinition(
-      loader,
-      workflowId,
-      version,
-      scope,
-      parentSignal,
-      timeoutMs,
+    const currentEntry = entry;
+    const waiterPromise = this.waitForDefinitionLoad(
+      currentEntry,
+      signal,
+      timeoutMs ?? DEFAULT_DEFINITION_LOAD_TIMEOUT_MS,
     );
-    this.backend.definitionLoads.set(key, pending);
-    try {
-      await pending;
-    } finally {
-      if (this.backend.definitionLoads.get(key) === pending)
-        this.backend.definitionLoads.delete(key);
-    }
+    if (isNew && currentEntry.waiters.size > 0)
+      void this.fetchAndRegisterDefinition(
+        currentEntry,
+        loader,
+        workflowId,
+        version,
+        scope,
+      );
+    return waiterPromise;
   }
 
   private async fetchAndRegisterDefinition(
+    entry: DefinitionLoadEntry,
     loader: WorkflowDefinitionLoader,
     workflowId: string,
     version: string,
     scope: Scope,
-    parentSignal: AbortSignal | undefined,
-    timeoutMs: number | undefined,
   ): Promise<void> {
-    if (parentSignal?.aborted) throw Flektor.cancellationError();
-    const timeoutController = new AbortController();
-    const signal =
-      parentSignal === undefined
-        ? timeoutController.signal
-        : AbortSignal.any([parentSignal, timeoutController.signal]);
-    const deadlineMs = timeoutMs ?? DEFAULT_DEFINITION_LOAD_TIMEOUT_MS;
-    if (!Number.isInteger(deadlineMs) || deadlineMs < 1)
-      throw new FlektorError(
-        'INVALID_INPUT',
-        'workflow definition load timeout must be a positive integer',
-      );
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let timedOut = false;
-    const timeoutPromise = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        timedOut = true;
-        timeoutController.abort();
-        reject(new WorkflowDefinitionLoadError('retryable'));
-      }, deadlineMs);
-    });
     try {
-      const loaded = await Promise.race([
-        loader(workflowId, version, scope, signal),
-        timeoutPromise,
-        abortSignalPromise(signal),
-      ]);
+      const loaded = await loader(
+        workflowId,
+        version,
+        scope,
+        entry.controller.signal,
+      );
+      if (!this.isActiveDefinitionLoad(entry)) return;
       const identity = workflowDefinitionId(loaded.definition);
       if (
         identity !== workflowId ||
@@ -381,7 +422,7 @@ export class Flektor implements AsyncDisposable {
         );
       }
       try {
-        await this.workflows.register(
+        await this.workflowsForScope(scope).register(
           { id: workflowId, version, document: loaded.definition },
           loaded.expectedDigest,
         );
@@ -401,48 +442,157 @@ export class Flektor implements AsyncDisposable {
           );
         throw error;
       }
+      this.finishDefinitionLoad(entry, { ok: true }, false);
     } catch (error) {
-      if (signal.aborted && parentSignal?.aborted)
-        throw Flektor.cancellationError();
+      if (!this.isActiveDefinitionLoad(entry)) return;
       if (
         error instanceof FlektorError &&
         error.code.startsWith('FLEKTOR.HOST.')
-      )
-        throw error;
+      ) {
+        this.finishDefinitionLoad(entry, { ok: false, error }, false);
+        return;
+      }
       if (isWorkflowRegistryFull(error))
-        throw new FlektorError(
-          'FLEKTOR.HOST.WORKFLOW_REGISTRY_FULL',
-          'workflow definition registry reached its configured limit',
-          undefined,
+        this.finishDefinitionLoad(
+          entry,
           {
-            scope: 'sdk',
-            origin: {
-              namespace: 'FLEKTOR.HOST',
-              code: 'WORKFLOW_REGISTRY_FULL',
-            },
+            ok: false,
+            error: new FlektorError(
+              'FLEKTOR.HOST.WORKFLOW_REGISTRY_FULL',
+              'workflow definition registry reached its configured limit',
+              undefined,
+              {
+                scope: 'sdk',
+                origin: {
+                  namespace: 'FLEKTOR.HOST',
+                  code: 'WORKFLOW_REGISTRY_FULL',
+                },
+              },
+            ),
           },
+          false,
         );
-      const classification = timedOut
-        ? 'retryable'
-        : error instanceof WorkflowDefinitionLoadError
-          ? error.classification
-          : 'terminal';
-      throw new FlektorError(
-        'FLEKTOR.HOST.WORKFLOW_LOAD_FAILED',
-        'workflow definition could not be loaded',
-        { classification },
-        {
-          scope: 'sdk',
-          origin: {
-            namespace: 'FLEKTOR.HOST',
-            code: 'WORKFLOW_LOAD_FAILED',
+      else
+        this.finishDefinitionLoad(
+          entry,
+          {
+            ok: false,
+            error: workflowLoadFailure(
+              error,
+              error instanceof WorkflowDefinitionLoadError
+                ? error.classification
+                : 'terminal',
+            ),
           },
-          cause: error,
-        },
-      );
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
+          false,
+        );
     }
+  }
+
+  private waitForDefinitionLoad(
+    entry: DefinitionLoadEntry,
+    signal: AbortSignal | undefined,
+    timeoutMs: number,
+  ): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      let waiter!: DefinitionLoadWaiter;
+      waiter = {
+        resolve,
+        reject,
+        ...(signal === undefined
+          ? {}
+          : {
+              signal,
+              onAbort: () =>
+                this.finishDefinitionWaiter(entry, waiter, {
+                  ok: false,
+                  error: Flektor.cancellationError(),
+                }),
+            }),
+        settled: false,
+      };
+      entry.waiters.add(waiter);
+      waiter.timer = setTimeout(() => {
+        this.finishDefinitionWaiter(entry, waiter, {
+          ok: false,
+          error: workflowLoadFailure(
+            new WorkflowDefinitionLoadError('retryable'),
+            'retryable',
+          ),
+        });
+      }, timeoutMs);
+      if (signal !== undefined && waiter.onAbort !== undefined) {
+        if (signal.aborted) waiter.onAbort();
+        else signal.addEventListener('abort', waiter.onAbort, { once: true });
+      }
+    });
+  }
+
+  private finishDefinitionWaiter(
+    entry: DefinitionLoadEntry,
+    waiter: DefinitionLoadWaiter,
+    outcome:
+      | { readonly ok: true }
+      | { readonly ok: false; readonly error: unknown },
+  ): void {
+    if (waiter.settled) return;
+    waiter.settled = true;
+    if (waiter.timer !== undefined) clearTimeout(waiter.timer);
+    if (waiter.signal !== undefined && waiter.onAbort !== undefined)
+      waiter.signal.removeEventListener('abort', waiter.onAbort);
+    entry.waiters.delete(waiter);
+    if (outcome.ok) waiter.resolve();
+    else waiter.reject(outcome.error);
+    if (!entry.retired && entry.waiters.size === 0)
+      this.finishDefinitionLoad(
+        entry,
+        { ok: false, error: Flektor.cancellationError() },
+        true,
+      );
+  }
+
+  private finishDefinitionLoad(
+    entry: DefinitionLoadEntry,
+    outcome:
+      | { readonly ok: true }
+      | { readonly ok: false; readonly error: unknown },
+    abortLoader: boolean,
+  ): void {
+    if (entry.retired) return;
+    entry.retired = true;
+    entry.settled = true;
+    if (this.backend.lifecycle.definitionLoads.get(entry.key) === entry)
+      this.backend.lifecycle.definitionLoads.delete(entry.key);
+    if (entry.sharedTimer !== undefined) clearTimeout(entry.sharedTimer);
+    if (abortLoader && !entry.controller.signal.aborted)
+      entry.controller.abort();
+    for (const waiter of [...entry.waiters])
+      this.finishDefinitionWaiter(entry, waiter, outcome);
+  }
+
+  private isActiveDefinitionLoad(entry: DefinitionLoadEntry): boolean {
+    return (
+      !this.backend.lifecycle.closed &&
+      !entry.retired &&
+      this.backend.lifecycle.definitionLoads.get(entry.key) === entry
+    );
+  }
+
+  private workflowsForScope(scope: Scope): Workflows {
+    if (WorkflowTargetResolver.sameScope(scope, this.backend.scope))
+      return this.workflows;
+    const runtime = this.backend.runtime.withScope(scope);
+    return new Workflows(
+      runtime,
+      (definition) =>
+        this.backend.kind === 'managed'
+          ? applyHostOperatorSensitivity(definition, this.backend.hostOperators)
+          : definition,
+      (definition) => {
+        if (this.backend.kind === 'managed')
+          this.expressionFunctionRegistry.validateWorkflow(definition);
+      },
+    );
   }
 
   get endpoint(): string | undefined {
@@ -469,8 +619,19 @@ export class Flektor implements AsyncDisposable {
   }
 
   close(): Promise<void> {
-    this.closePromise ??= this.closeBackend();
-    return this.closePromise;
+    const lifecycle = this.backend.lifecycle;
+    if (lifecycle.closePromise !== undefined) return lifecycle.closePromise;
+    lifecycle.closed = true;
+    lifecycle.closePromise = Promise.resolve().then(() => {
+      for (const entry of [...lifecycle.definitionLoads.values()])
+        this.finishDefinitionLoad(
+          entry,
+          { ok: false, error: Flektor.cancellationError() },
+          true,
+        );
+      return this.closeBackend();
+    });
+    return lifecycle.closePromise;
   }
 
   [Symbol.asyncDispose](): Promise<void> {
@@ -511,6 +672,11 @@ export class Flektor implements AsyncDisposable {
   private async closeBackend(): Promise<void> {
     if (this.backend.kind === 'managed') await this.backend.owner.close();
     else await this.backend.runtime.close();
+  }
+
+  private ensureOpen(): void {
+    if (this.backend.lifecycle.closed)
+      throw new FlektorError('RUNTIME_CLOSED', 'Runtime is closed');
   }
 
   private static cancellationError(): FlektorError {
@@ -666,31 +832,23 @@ function isWorkflowRegistryFull(error: unknown): boolean {
   );
 }
 
-function abortSignalPromise(signal: AbortSignal): Promise<never> {
-  return new Promise((_resolve, reject) => {
-    if (signal.aborted) {
-      reject(new FlektorError('CANCELLED', 'workflow start was cancelled'));
-      return;
-    }
-    signal.addEventListener(
-      'abort',
-      () =>
-        reject(new FlektorError('CANCELLED', 'workflow start was cancelled')),
-      { once: true },
-    );
-  });
-}
-
-function awaitWithAbort<T>(
-  promise: Promise<T>,
-  signal: AbortSignal | undefined,
-): Promise<T> {
-  if (signal === undefined) return promise;
-  if (signal.aborted)
-    return Promise.reject(
-      new FlektorError('CANCELLED', 'workflow start was cancelled'),
-    );
-  return Promise.race([promise, abortSignalPromise(signal)]);
+function workflowLoadFailure(
+  cause: unknown,
+  classification: 'retryable' | 'terminal' | 'pausable',
+): FlektorError {
+  return new FlektorError(
+    'FLEKTOR.HOST.WORKFLOW_LOAD_FAILED',
+    'workflow definition could not be loaded',
+    { classification },
+    {
+      scope: 'sdk',
+      origin: {
+        namespace: 'FLEKTOR.HOST',
+        code: 'WORKFLOW_LOAD_FAILED',
+      },
+      cause,
+    },
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

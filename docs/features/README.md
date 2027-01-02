@@ -16,7 +16,7 @@ Permanent documentation and commit messages are written in English.
 | Workflows, validation, control flow, and state | [Workflow reference](07-workflow-definition-and-composition.md) |
 | Replay, errors, retries, and effects | [Durability and recovery](09-deterministic-replay-and-durable-execution.md), [errors](10-errors-failures-and-classification.md) |
 | Cancellation, scheduling, and storage | [Scheduling and cancellation](14-scheduling-and-concurrent-execution.md), [persistence](15-persistence-and-storage.md) |
-| Runtime and deployment | [Runtime](16-runtime.md), [engine upgrades](../operations/engine-upgrades.md), [configuration](21-configuration-and-deployment.md) |
+| Runtime and deployment | [Runtime](16-runtime.md), [engine upgrades](../operations/engine-upgrades.md), [configuration and TypeScript session deadlines](21-configuration-and-deployment.md) |
 | Plugins and connectors | [Plugins](17-plugins.md), [connector inventory](18-connectors.md), [Linux plugin sandbox](35-linux-plugin-sandbox.md) |
 | Protocols, Hosts, and workers | [Protocols](19-protocols-and-communication.md), [remote execution](20-host-workers-and-remote-execution.md), [HTTP ingress](34-http-ingress.md), [native bridge](33-native-core-bridge.md) |
 | Fleet operations | [Batch operations](../operations/batch-recovery.md), [durable schedules](../../sdk/schedules.md) |

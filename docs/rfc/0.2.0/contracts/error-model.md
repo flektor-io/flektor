@@ -10,6 +10,8 @@ A failed decode after commit cannot turn a completed execution into an unsent re
 | Condition | Rust path | TS path | Delivery and action |
 | --- | --- | --- | --- |
 | Invalid configuration | HostConfigError or composition source | strict preflight finding | not_sent, fix field before retry |
+| Invalid definition load timeout | — | INVALID_INPUT | not_sent, use an integer from 1 through 30,000 ms |
+| Definition load waiter deadline or shared ceiling | — | FLEKTOR.HOST.WORKFLOW_LOAD_FAILED, retryable | not_sent, inspect loader availability and retry the same selector when ready |
 | Missing binary feature | capability diagnostic | CAPABILITY_UNAVAILABLE | not_sent, choose supported profile |
 | Invalid action | structured INVALID_INPUT | same engine code | correct oneof before retry |
 | Caller stopped waiting | preserve CANCELLED when supplied | CANCELLED | inspect handle, never infer cancellation of run |

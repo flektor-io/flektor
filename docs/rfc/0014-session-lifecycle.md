@@ -31,12 +31,33 @@ and [review record](0.2.0/test-matrices/cross-layer.md#review-record) to every w
 
 ## Required behavior
 
-Replace the shared promise value with an entry owning its own controller, generation, completion and
-waiter count. Key by session, effective product scope and exact target selector. Attach before
-observing completion. Each waiter owns a timer and signal listener, detached exactly once on every
-exit. Abort shared work only on last departure, session shutdown or an independent loader ceiling.
-Compare entry identity on removal. A stale completion cannot delete a newer load. Bound
-re-registration to one retry per start.
+Replace the shared promise value with a load-generation entry owning its controller, generation,
+completion, waiter count, and a fixed 30,000 ms ceiling measured from generation creation. Key by
+logical session, effective product scope, and exact target selector. Install the entry before
+invoking the application loader. Attach each waiter before observing completion. Each waiter owns
+an independent timer and signal listener, both removed exactly once on every exit.
+
+Add `definitionLoadTimeoutMs?: number` to the public TypeScript `StartOptions`. `undefined` means
+30,000 ms; explicit values must be finite integers from 1 through 30,000 inclusive. This deadline
+starts when that waiter attaches and limits only its local wait. It does not alter the shared
+generation ceiling or the workflow timeout. `timeoutMs` remains the workflow timeout override and
+must be forwarded to the runtime unchanged. An invalid load timeout is `INVALID_INPUT` before any
+runtime or loader call. A waiter deadline or shared generation ceiling rejects active waiters with
+`FLEKTOR.HOST.WORKFLOW_LOAD_FAILED`, classified as retryable. A waiter signal abort rejects that
+waiter with `CANCELLED` and never cancels a workflow.
+
+When a waiter leaves by timeout or cancellation, decrement the count. If it was the last waiter,
+retire the generation, remove only that identical entry, and abort its controller. Session close
+does the same for every active generation. A loader that ignores abort may settle later; discard its
+late value or error and never register it. A new generation may start while that retired loader is
+still settling, and stale cleanup must not remove the newer generation. Resolve timeout, abort, and
+completion races by the first settled waiter state. Bound post-registration re-registration to one
+retry per start.
+
+`withScope` creates a view of the same logical session and shares its load registry and close state.
+Closing any view closes the underlying session once, aborts active generations, and waits for SDK
+waiter cleanup before resolving. New starts through every view reject with `RUNTIME_CLOSED`.
+Closing a session or handle does not issue workflow cancellation.
 
 Keep workflow timeout, transport deadline, definition loading and result waiting distinct. Reject
 start overrides that lengthen or introduce an undeclared workflow timeout at the existing validation
@@ -49,13 +70,15 @@ Mirror clone and disposal behavior in both guides.
 Illustrative target behavior. Compile the public examples in the implementation PR with real imports and fixtures.
 
 ```ts
-const a = app.start(ref, input, { signal: first.signal })
-const b = app.start(ref, input, { signal: second.signal })
-first.abort()
-const [one, two] = await Promise.allSettled([a, b])
+const shortWait = app.start(ref, input, { definitionLoadTimeoutMs: 250 })
+const remainingWait = app.start(ref, input, { definitionLoadTimeoutMs: 30_000 })
+// The loader remains pending beyond the first waiter's deadline.
+const [one, two] = await Promise.allSettled([shortWait, remainingWait])
 expect(one.status).toBe("rejected")
 expect(two.status).toBe("fulfilled")
 ```
+
+The first waiter timing out must leave the shared loader available to the second waiter.
 
 Rust consumer sketch with fixture values and proposed helpers
 
@@ -76,9 +99,10 @@ let current = app.executions().get(reference).await?;
 
 After 12B. Branch suggestion — `feat/020-session-lifecycle-a`.
 
-Use a barrier before aborting in the regression test. Cover leader, follower, all waiters,
-independent deadlines, two scopes, rejection, close and immediate reload. Implement shared ownership
-in TS.
+Add the public per-waiter deadline and implement shared ownership in TypeScript. Cover leader,
+follower, independent deadlines, all waiters leaving, two scopes, loader rejection and recovery,
+close through a scoped view, an immediate reload, and a retired loader resolving after its
+replacement. Use an observable barrier before aborting or advancing fake timers.
 
 ### PR 14B
 
@@ -91,9 +115,11 @@ propagation with deterministic clocks and inspect pending wait counts.
 
 ## Acceptance and rollback
 
-Run repeated interleavings without sleeps. Require one loader, one successful remaining start, zero
-retained listeners and no implicit workflow termination. Verify two reads across Rust clones and TS
-references. If needed revert coalescing to independent loads while retaining per-call cancellation.
+Run repeated interleavings without wall-clock sleeps. Use a deferred loader, a barrier that proves
+the follower attached, and fake timers. Require one loader, one successful remaining start, zero
+retained listeners, ignored late results from retired generations, and no implicit workflow
+termination. Verify two reads across Rust clones and TypeScript references. If needed revert
+coalescing to independent loads while retaining per-call cancellation.
 
 First focused check from the repository root after the [test setup](implementation-0.2.0.md#test-setup)
 

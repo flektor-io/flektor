@@ -205,9 +205,13 @@ is not cached, and rejects static or in-use versions; on a durable Host, unregis
 the process entry. Applications serving stateless Hosts can provide a `DefinitionLoader` with
 `RuntimeBuilder::with_definition_loader`, or `definitionLoader` to `Flektor.create` or
 `Flektor.connect`. The loader receives the requested ID, exact version, and scope, and must return
-the document with its expected definition digest. Concurrent starts for one key share a load;
-loading uses the start timeout (30 seconds by default), validates and compiles the document, and
-rejects a digest mismatch before execution. The application remains the loader's source. On a
+the document with its expected definition digest. Concurrent starts for one key share a load. In the
+TypeScript SDK, each waiter can set `definitionLoadTimeoutMs` from 1 through 30,000 ms (30 seconds
+by default), independently from a fixed 30-second ceiling on the shared load generation. A timed-out
+waiter leaves without cancelling peers; the SDK aborts the loader only when the last waiter leaves,
+the session closes or the generation ceiling expires. `StartOptions.timeoutMs` continues to control
+only the workflow timeout. The loader validates and compiles the document and rejects a digest
+mismatch before execution. The application remains the loader's source. On a
 durable Host, successful loads are registered through the durable workflow registry; on a stateless
 Host they remain process-local.
 
