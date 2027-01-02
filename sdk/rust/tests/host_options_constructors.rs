@@ -9,15 +9,15 @@ use flektor_contracts::domain::context::Principal;
 use flektor_contracts::ports::SecretRef;
 use flektor_sdk::host::{
     HostAdapterSections, HostAuditProducerOptions, HostAuditQueryOptions, HostBusinessAuditOptions,
-    HostCallerOptions, HostCoordinationComponent, HostCoordinationOptions, HostDurabilityOptions,
-    HostEventSourceOptions, HostEventSourceScope, HostExecutionOptions, HostGitHubEvent,
-    HostGitHubIdentity, HostGitHubInstallation, HostHttpIngressLimits, HostHttpIngressOptions,
-    HostHttpIngressProfile, HostHttpIngressRoute, HostHttpIngressScope, HostHttpIngressSecret,
-    HostHttpIngressSecrets, HostIdentityOptions, HostJobQueueOptions, HostKafkaFlowControl,
-    HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology, HostObjectStorageComponent,
-    HostObjectStorageOptions, HostS3Addressing, HostS3Encryption, HostS3ObjectStorageOptions,
-    HostSecretsOptions, HostStorageBase, HostStorageModule, HostVaultAuthentication,
-    HostVisibilityOptions, HostVisibilityScope, HostWorkerOptions,
+    HostCallerOptions, HostConfigError, HostCoordinationComponent, HostCoordinationOptions,
+    HostDurabilityOptions, HostEventSourceOptions, HostEventSourceScope, HostExecutionOptions,
+    HostGitHubEvent, HostGitHubIdentity, HostGitHubInstallation, HostHttpIngressLimits,
+    HostHttpIngressOptions, HostHttpIngressProfile, HostHttpIngressRoute, HostHttpIngressScope,
+    HostHttpIngressSecret, HostHttpIngressSecrets, HostIdentityOptions, HostJobQueueOptions,
+    HostKafkaFlowControl, HostKafkaSaslMechanism, HostKafkaSecurity, HostKafkaTopology,
+    HostObjectStorageComponent, HostObjectStorageOptions, HostS3Addressing, HostS3Encryption,
+    HostS3ObjectStorageOptions, HostSecretsOptions, HostStorageBase, HostStorageModule,
+    HostVaultAuthentication, HostVisibilityOptions, HostVisibilityScope, HostWorkerOptions,
 };
 use flektor_sdk::{HostOptions, StorageOptions};
 use serde_json::json;
@@ -56,6 +56,7 @@ fn rfc020_13a_rejects_passwordless_redis_before_connecting() {
         .build()
         .expect_err("Redis ACL user without password is invalid");
 
+    assert!(matches!(&error, HostConfigError::InvalidValue { .. }));
     assert_eq!(error.field(), "hostConfig.coordination.password");
 }
 
