@@ -565,6 +565,31 @@ password, not IAM.
   the `cluster` module refuses to start while a live member uses a different store. Rollback follows
   the same steps.
 
+#### Rust Host option constructors
+
+Rust callers can assemble the Redis section without constructing non-exhaustive enum variants or
+struct literals:
+
+```rust
+use flektor_contracts::ports::SecretRef;
+use flektor_sdk::host::{HostAdapterSections, HostCoordinationOptions};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let sections = HostAdapterSections::default().with_coordination(
+        HostCoordinationOptions::redis("rediss://redis-payments:6379/0", "payments")?
+            .with_username("flektor")
+            .with_password(SecretRef::new("env:REDIS_PASSWORD")),
+    );
+    let _ = sections;
+    Ok(())
+}
+```
+
+`HostOptions::builder().build()` rejects an ACL username without a password synchronously, before a
+connector attempts to connect. The same boundary validates Kafka transport policy, HTTP ingress
+routes, visibility scopes, business-audit schemas, Vault settings, and S3 options. It does not
+resolve secrets or authenticate to the selected services.
+
 ### Caller identity
 
 A Host that an SDK starts, and that serves callers over the network, verifies the tokens of an OIDC

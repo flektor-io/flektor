@@ -1,10 +1,11 @@
+use std::collections::BTreeSet;
 #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
 use std::sync::Arc;
 
 use flektor_contracts::domain::error::CoreError;
 #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::AuditError;
-use flektor_contracts::ports::SecretRef;
+use flektor_contracts::ports::{AuditAttributesSchema, SecretRef};
 #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
 use flektor_host::business_audit::BusinessAudit;
 use flektor_host::host::AdapterBundle;
@@ -13,6 +14,7 @@ use flektor_host::storage_postgres_implementation::{PostgresAuditStore, Postgres
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::host::HostConfigError;
 use crate::plugins::api::SecretHandleResolver;
 
 /// The business audit store.
@@ -57,6 +59,51 @@ pub struct HostAuditQueryOptions {
 }
 
 impl HostBusinessAuditOptions {
+    /// Selects PostgreSQL business audit with the default query route settings.
+    pub fn postgres(
+        cursor_key: SecretRef,
+        producers: Vec<HostAuditProducerOptions>,
+    ) -> Result<Self, HostConfigError> {
+        let value = Self::Postgres {
+            cursor_key,
+            producers,
+            query: HostAuditQueryOptions::default(),
+        };
+        value.validate()?;
+        Ok(value)
+    }
+
+    /// Sets the query route settings.
+    #[must_use]
+    pub fn with_query(mut self, query: HostAuditQueryOptions) -> Self {
+        let Self::Postgres { query: current, .. } = &mut self;
+        *current = query;
+        self
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), HostConfigError> {
+        let Self::Postgres {
+            cursor_key,
+            producers,
+            ..
+        } = self;
+        if cursor_key.r#type != "secret_ref" || cursor_key.reference.trim().is_empty() {
+            return Err(HostConfigError::invalid(
+                "hostConfig.businessAudit.cursorKey",
+            ));
+        }
+        let mut producer_ids = BTreeSet::new();
+        for producer in producers {
+            producer.validate()?;
+            if !producer_ids.insert(producer.producer_id.as_str()) {
+                return Err(HostConfigError::invalid(
+                    "hostConfig.businessAudit.producers",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Adds the provider to the adapters of the Host.
     #[cfg(all(feature = "audit", not(target_arch = "wasm32")))]
     pub(crate) fn compose(
@@ -120,5 +167,44 @@ impl HostBusinessAuditOptions {
         CoreError::CapabilityUnavailable {
             capability: "business audit".into(),
         }
+    }
+}
+
+impl HostAuditProducerOptions {
+    /// Creates a producer after validating its identifier and JSON Schema profile.
+    pub fn new(
+        producer_id: impl Into<String>,
+        attributes_schema: Value,
+    ) -> Result<Self, HostConfigError> {
+        let value = Self {
+            producer_id: producer_id.into(),
+            attributes_schema,
+        };
+        value.validate()?;
+        Ok(value)
+    }
+
+    fn validate(&self) -> Result<(), HostConfigError> {
+        let producer_id = &self.producer_id;
+        if producer_id.is_empty()
+            || producer_id.len() > 128
+            || !producer_id.is_ascii()
+            || producer_id.trim() != producer_id
+            || producer_id.bytes().any(|byte| byte.is_ascii_control())
+            || AuditAttributesSchema::new(self.attributes_schema.clone()).is_err()
+        {
+            return Err(HostConfigError::invalid(
+                "hostConfig.businessAudit.producers",
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl HostAuditQueryOptions {
+    /// Creates query settings with the requested route state.
+    #[must_use]
+    pub const fn new(enabled: bool) -> Self {
+        Self { enabled }
     }
 }

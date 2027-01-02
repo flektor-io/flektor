@@ -2,6 +2,7 @@
 use std::env;
 use std::ffi::OsStr;
 use std::ffi::OsString;
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use std::sync::Arc;
 
 use crate::host::HostDurabilityOptions;
@@ -10,6 +11,7 @@ use crate::host::HostVisibilityOptions;
 use crate::host::secret_resolution::{DefaultHostSecretResolver, HostSecretResolutionError};
 use crate::plugins::api::SecretHandleResolver;
 use flektor_contracts::domain::error::CoreError;
+#[cfg(all(feature = "redis", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::CircuitBreakerDecisionStore;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
@@ -83,10 +85,12 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
 pub(crate) struct ComposedDurability {
     pub(crate) adapters: AdapterBundle,
     /// The durable record of circuit-breaker decisions.
+    #[cfg(all(feature = "redis", not(target_arch = "wasm32")))]
     pub(crate) decisions: Option<Arc<dyn CircuitBreakerDecisionStore>>,
     #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
     pub(crate) storage: PostgresStorage,
     /// Whether the storage has the `quarantine` module.
+    #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
     pub(crate) quarantine: bool,
 }
 
@@ -113,7 +117,7 @@ impl DurabilityComposer {
         promises: &PromiseLimitsConfig,
         secrets: Option<&dyn SecretHandleResolver>,
         secrets_directory: Option<&OsStr>,
-        flow_control_backend: Option<&str>,
+        _flow_control_backend: Option<&str>,
     ) -> Result<Option<ComposedDurability>, CoreError> {
         match durability {
             HostDurabilityOptions::Stateless => Ok(None),
@@ -184,6 +188,7 @@ impl DurabilityComposer {
                         .resource(Arc::new(storage.readiness_resource()))
                         .resource(schedule_dispatcher)
                         .postgres_storage(storage.clone());
+                    #[cfg(feature = "redis")]
                     let decisions: Arc<dyn CircuitBreakerDecisionStore> = Arc::new(storage.clone());
                     if modules.contains(PostgresModule::Cluster) {
                         let mut membership = PostgresMembership::new(
@@ -191,7 +196,7 @@ impl DurabilityComposer {
                             EngineMembershipConfig::default(),
                         )
                         .map_err(|_| DurabilityComposer::unavailable("engine membership"))?;
-                        if let Some(backend) = flow_control_backend {
+                        if let Some(backend) = _flow_control_backend {
                             membership = membership.with_flow_control_backend(backend);
                         }
                         membership
@@ -270,7 +275,9 @@ impl DurabilityComposer {
                     }
                     Ok(Some(ComposedDurability {
                         adapters,
+                        #[cfg(feature = "redis")]
                         decisions: Some(decisions),
+                        #[cfg(feature = "kafka")]
                         quarantine: modules.contains(PostgresModule::Quarantine),
                         #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
                         storage,

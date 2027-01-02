@@ -5350,6 +5350,9 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::CapacityService
 pub flektor_sdk::host::HostBusinessAuditOptions::Postgres::cursor_key: flektor_contracts::ports::secrets::SecretRef
 pub flektor_sdk::host::HostBusinessAuditOptions::Postgres::producers: alloc::vec::Vec<flektor_sdk::host::HostAuditProducerOptions>
 pub flektor_sdk::host::HostBusinessAuditOptions::Postgres::query: flektor_sdk::host::HostAuditQueryOptions
+impl flektor_sdk::host::HostBusinessAuditOptions
+pub fn flektor_sdk::host::HostBusinessAuditOptions::postgres(flektor_contracts::ports::secrets::SecretRef, alloc::vec::Vec<flektor_sdk::host::HostAuditProducerOptions>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostBusinessAuditOptions::with_query(self, flektor_sdk::host::HostAuditQueryOptions) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostBusinessAuditOptions
 pub fn flektor_sdk::host::HostBusinessAuditOptions::clone(&self) -> flektor_sdk::host::HostBusinessAuditOptions
 impl core::cmp::Eq for flektor_sdk::host::HostBusinessAuditOptions
@@ -5472,6 +5475,14 @@ pub flektor_sdk::host::HostCoordinationOptions::Redis::namespace: alloc::string:
 pub flektor_sdk::host::HostCoordinationOptions::Redis::password: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
 pub flektor_sdk::host::HostCoordinationOptions::Redis::pool_size: core::option::Option<usize>
 pub flektor_sdk::host::HostCoordinationOptions::Redis::username: core::option::Option<alloc::string::String>
+impl flektor_sdk::host::HostCoordinationOptions
+pub fn flektor_sdk::host::HostCoordinationOptions::redis(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostCoordinationOptions::with_command_timeout_ms(self, u64) -> Self
+pub fn flektor_sdk::host::HostCoordinationOptions::with_components(self, alloc::collections::btree::set::BTreeSet<flektor_sdk::host::HostCoordinationComponent>) -> Self
+pub fn flektor_sdk::host::HostCoordinationOptions::with_connect_timeout_ms(self, u64) -> Self
+pub fn flektor_sdk::host::HostCoordinationOptions::with_password(self, flektor_contracts::ports::secrets::SecretRef) -> Self
+pub fn flektor_sdk::host::HostCoordinationOptions::with_pool_size(self, usize) -> Self
+pub fn flektor_sdk::host::HostCoordinationOptions::with_username(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostCoordinationOptions
 pub fn flektor_sdk::host::HostCoordinationOptions::clone(&self) -> flektor_sdk::host::HostCoordinationOptions
 impl core::cmp::Eq for flektor_sdk::host::HostCoordinationOptions
@@ -5501,6 +5512,11 @@ pub flektor_sdk::host::HostDurabilityOptions::Postgres::schema: core::option::Op
 pub flektor_sdk::host::HostDurabilityOptions::Stateless
 impl flektor_sdk::host::HostDurabilityOptions
 pub fn flektor_sdk::host::HostDurabilityOptions::is_stateless(&self) -> bool
+pub fn flektor_sdk::host::HostDurabilityOptions::postgres(flektor_contracts::ports::secrets::SecretRef) -> Self
+pub fn flektor_sdk::host::HostDurabilityOptions::with_base(self, flektor_sdk::host::HostStorageBase) -> Self
+pub fn flektor_sdk::host::HostDurabilityOptions::with_modules(self, alloc::vec::Vec<flektor_sdk::host::HostStorageModule>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostDurabilityOptions::with_promise_escrow_key(self, flektor_contracts::ports::secrets::SecretRef) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostDurabilityOptions::with_schema(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostDurabilityOptions
 pub fn flektor_sdk::host::HostDurabilityOptions::clone(&self) -> flektor_sdk::host::HostDurabilityOptions
 impl core::cmp::Eq for flektor_sdk::host::HostDurabilityOptions
@@ -5533,6 +5549,12 @@ pub flektor_sdk::host::HostEventSourceOptions::Kafka::scope: flektor_sdk::host::
 pub flektor_sdk::host::HostEventSourceOptions::Kafka::security: core::option::Option<flektor_sdk::host::HostKafkaSecurity>
 pub flektor_sdk::host::HostEventSourceOptions::Kafka::topic: alloc::string::String
 pub flektor_sdk::host::HostEventSourceOptions::Kafka::topology: core::option::Option<flektor_sdk::host::HostKafkaTopology>
+impl flektor_sdk::host::HostEventSourceOptions
+pub fn flektor_sdk::host::HostEventSourceOptions::kafka(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, flektor_sdk::host::HostEventSourceScope) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostEventSourceOptions::with_binding_id(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn flektor_sdk::host::HostEventSourceOptions::with_max_message_bytes(self, usize) -> Self
+pub fn flektor_sdk::host::HostEventSourceOptions::with_security(self, flektor_sdk::host::HostKafkaSecurity) -> Self
+pub fn flektor_sdk::host::HostEventSourceOptions::with_topology(self, flektor_sdk::host::HostKafkaTopology) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostEventSourceOptions
 pub fn flektor_sdk::host::HostEventSourceOptions::clone(&self) -> flektor_sdk::host::HostEventSourceOptions
 impl core::cmp::Eq for flektor_sdk::host::HostEventSourceOptions
@@ -5584,6 +5606,10 @@ pub flektor_sdk::host::HostHttpIngressProfile::GitHub::events: alloc::collection
 pub flektor_sdk::host::HostHttpIngressProfile::GitHub::installation: core::option::Option<flektor_sdk::host::HostGitHubInstallation>
 pub flektor_sdk::host::HostHttpIngressProfile::GitHub::secrets: flektor_sdk::host::HostHttpIngressSecrets
 pub flektor_sdk::host::HostHttpIngressProfile::GitHub::source: alloc::string::String
+impl flektor_sdk::host::HostHttpIngressProfile
+pub fn flektor_sdk::host::HostHttpIngressProfile::cloud_events() -> Self
+pub fn flektor_sdk::host::HostHttpIngressProfile::github(flektor_sdk::host::HostHttpIngressSecrets, impl core::convert::Into<alloc::string::String>, alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_sdk::host::HostGitHubEvent>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostHttpIngressProfile::with_installation(self, flektor_sdk::host::HostGitHubInstallation) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostHttpIngressProfile
 pub fn flektor_sdk::host::HostHttpIngressProfile::clone(&self) -> flektor_sdk::host::HostHttpIngressProfile
 impl core::cmp::Eq for flektor_sdk::host::HostHttpIngressProfile
@@ -5615,6 +5641,13 @@ pub flektor_sdk::host::HostJobQueueOptions::Kafka::max_message_bytes: core::opti
 pub flektor_sdk::host::HostJobQueueOptions::Kafka::security: core::option::Option<flektor_sdk::host::HostKafkaSecurity>
 pub flektor_sdk::host::HostJobQueueOptions::Kafka::topic: alloc::string::String
 pub flektor_sdk::host::HostJobQueueOptions::Kafka::topology: core::option::Option<flektor_sdk::host::HostKafkaTopology>
+impl flektor_sdk::host::HostJobQueueOptions
+pub fn flektor_sdk::host::HostJobQueueOptions::kafka(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostJobQueueOptions::with_max_in_flight(self, usize) -> Self
+pub fn flektor_sdk::host::HostJobQueueOptions::with_max_in_flight_bytes(self, usize) -> Self
+pub fn flektor_sdk::host::HostJobQueueOptions::with_max_message_bytes(self, usize) -> Self
+pub fn flektor_sdk::host::HostJobQueueOptions::with_security(self, flektor_sdk::host::HostKafkaSecurity) -> Self
+pub fn flektor_sdk::host::HostJobQueueOptions::with_topology(self, flektor_sdk::host::HostKafkaTopology) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostJobQueueOptions
 pub fn flektor_sdk::host::HostJobQueueOptions::clone(&self) -> flektor_sdk::host::HostJobQueueOptions
 impl core::cmp::Eq for flektor_sdk::host::HostJobQueueOptions
@@ -5667,6 +5700,10 @@ pub flektor_sdk::host::HostKafkaSecurity::SaslTls::password: flektor_contracts::
 pub flektor_sdk::host::HostKafkaSecurity::SaslTls::username: flektor_contracts::ports::secrets::SecretRef
 #[non_exhaustive] pub flektor_sdk::host::HostKafkaSecurity::Tls
 pub flektor_sdk::host::HostKafkaSecurity::Tls::ca: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
+impl flektor_sdk::host::HostKafkaSecurity
+pub fn flektor_sdk::host::HostKafkaSecurity::plaintext() -> Self
+pub fn flektor_sdk::host::HostKafkaSecurity::sasl_tls(flektor_sdk::host::HostKafkaSaslMechanism, flektor_contracts::ports::secrets::SecretRef, flektor_contracts::ports::secrets::SecretRef, core::option::Option<flektor_contracts::ports::secrets::SecretRef>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostKafkaSecurity::tls(core::option::Option<flektor_contracts::ports::secrets::SecretRef>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostKafkaSecurity
 pub fn flektor_sdk::host::HostKafkaSecurity::clone(&self) -> flektor_sdk::host::HostKafkaSecurity
 impl core::cmp::Eq for flektor_sdk::host::HostKafkaSecurity
@@ -5712,6 +5749,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostObjectSt
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostObjectStorageComponent
 #[non_exhaustive] pub enum flektor_sdk::host::HostObjectStorageOptions
 pub flektor_sdk::host::HostObjectStorageOptions::S3(alloc::boxed::Box<flektor_sdk::host::HostS3ObjectStorageOptions>)
+impl flektor_sdk::host::HostObjectStorageOptions
+pub fn flektor_sdk::host::HostObjectStorageOptions::s3(flektor_sdk::host::HostS3ObjectStorageOptions) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostObjectStorageOptions
 pub fn flektor_sdk::host::HostObjectStorageOptions::clone(&self) -> flektor_sdk::host::HostObjectStorageOptions
 impl core::cmp::Eq for flektor_sdk::host::HostObjectStorageOptions
@@ -5819,6 +5858,10 @@ pub flektor_sdk::host::HostSecretsOptions::Vault::refresh_before_expiry_ms: core
 pub flektor_sdk::host::HostSecretsOptions::Vault::request_timeout_ms: core::option::Option<u64>
 impl flektor_sdk::host::HostSecretsOptions
 pub fn flektor_sdk::host::HostSecretsOptions::vault(impl core::convert::Into<alloc::string::String>, flektor_sdk::host::HostVaultAuthentication) -> Self
+pub fn flektor_sdk::host::HostSecretsOptions::with_max_retries(self, u8) -> Self
+pub fn flektor_sdk::host::HostSecretsOptions::with_mount(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn flektor_sdk::host::HostSecretsOptions::with_refresh_before_expiry_ms(self, u64) -> Self
+pub fn flektor_sdk::host::HostSecretsOptions::with_request_timeout_ms(self, u64) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostSecretsOptions
 pub fn flektor_sdk::host::HostSecretsOptions::clone(&self) -> flektor_sdk::host::HostSecretsOptions
 impl core::cmp::Eq for flektor_sdk::host::HostSecretsOptions
@@ -5970,6 +6013,10 @@ pub flektor_sdk::host::HostVaultAuthentication::Kubernetes::mount: alloc::string
 pub flektor_sdk::host::HostVaultAuthentication::Kubernetes::role: alloc::string::String
 pub flektor_sdk::host::HostVaultAuthentication::Token
 pub flektor_sdk::host::HostVaultAuthentication::Token::token: flektor_contracts::ports::secrets::SecretRef
+impl flektor_sdk::host::HostVaultAuthentication
+pub fn flektor_sdk::host::HostVaultAuthentication::app_role(flektor_contracts::ports::secrets::SecretRef, flektor_contracts::ports::secrets::SecretRef) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostVaultAuthentication::kubernetes(impl core::convert::Into<alloc::string::String>, flektor_contracts::ports::secrets::SecretRef) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostVaultAuthentication::token(flektor_contracts::ports::secrets::SecretRef) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostVaultAuthentication
 pub fn flektor_sdk::host::HostVaultAuthentication::clone(&self) -> flektor_sdk::host::HostVaultAuthentication
 impl core::cmp::Eq for flektor_sdk::host::HostVaultAuthentication
@@ -6351,6 +6398,16 @@ pub flektor_sdk::host::HostAdapterSections::job_queue: core::option::Option<flek
 pub flektor_sdk::host::HostAdapterSections::object_storage: core::option::Option<flektor_sdk::host::HostObjectStorageOptions>
 pub flektor_sdk::host::HostAdapterSections::secrets: core::option::Option<flektor_sdk::host::HostSecretsOptions>
 pub flektor_sdk::host::HostAdapterSections::visibility: core::option::Option<flektor_sdk::host::HostVisibilityOptions>
+impl flektor_sdk::host::HostAdapterSections
+pub fn flektor_sdk::host::HostAdapterSections::with_business_audit(self, flektor_sdk::host::HostBusinessAuditOptions) -> Self
+pub fn flektor_sdk::host::HostAdapterSections::with_coordination(self, flektor_sdk::host::HostCoordinationOptions) -> Self
+pub fn flektor_sdk::host::HostAdapterSections::with_event_sources(self, alloc::vec::Vec<flektor_sdk::host::HostEventSourceOptions>) -> Self
+pub fn flektor_sdk::host::HostAdapterSections::with_http_ingress(self, flektor_sdk::host::HostHttpIngressOptions) -> Self
+pub fn flektor_sdk::host::HostAdapterSections::with_identity(self, flektor_sdk::host::HostIdentityOptions) -> Self
+pub fn flektor_sdk::host::HostAdapterSections::with_job_queue(self, flektor_sdk::host::HostJobQueueOptions) -> Self
+pub fn flektor_sdk::host::HostAdapterSections::with_object_storage(self, flektor_sdk::host::HostObjectStorageOptions) -> Self
+pub fn flektor_sdk::host::HostAdapterSections::with_secrets(self, flektor_sdk::host::HostSecretsOptions) -> Self
+pub fn flektor_sdk::host::HostAdapterSections::with_visibility(self, flektor_sdk::host::HostVisibilityOptions) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostAdapterSections
 pub fn flektor_sdk::host::HostAdapterSections::clone(&self) -> flektor_sdk::host::HostAdapterSections
 impl core::cmp::Eq for flektor_sdk::host::HostAdapterSections
@@ -6401,6 +6458,8 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostAuditOption
 #[non_exhaustive] pub struct flektor_sdk::host::HostAuditProducerOptions
 pub flektor_sdk::host::HostAuditProducerOptions::attributes_schema: serde_json::value::Value
 pub flektor_sdk::host::HostAuditProducerOptions::producer_id: alloc::string::String
+impl flektor_sdk::host::HostAuditProducerOptions
+pub fn flektor_sdk::host::HostAuditProducerOptions::new(impl core::convert::Into<alloc::string::String>, serde_json::value::Value) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostAuditProducerOptions
 pub fn flektor_sdk::host::HostAuditProducerOptions::clone(&self) -> flektor_sdk::host::HostAuditProducerOptions
 impl core::cmp::Eq for flektor_sdk::host::HostAuditProducerOptions
@@ -6422,6 +6481,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostAuditPro
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostAuditProducerOptions
 #[non_exhaustive] pub struct flektor_sdk::host::HostAuditQueryOptions
 pub flektor_sdk::host::HostAuditQueryOptions::enabled: bool
+impl flektor_sdk::host::HostAuditQueryOptions
+pub const fn flektor_sdk::host::HostAuditQueryOptions::new(bool) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostAuditQueryOptions
 pub fn flektor_sdk::host::HostAuditQueryOptions::clone(&self) -> flektor_sdk::host::HostAuditQueryOptions
 impl core::cmp::Eq for flektor_sdk::host::HostAuditQueryOptions
@@ -6446,6 +6507,8 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostAuditQueryO
 #[non_exhaustive] pub struct flektor_sdk::host::HostCallerOptions
 pub flektor_sdk::host::HostCallerOptions::grants: alloc::vec::Vec<flektor_contracts::ports::authorization::ScopeGrant>
 pub flektor_sdk::host::HostCallerOptions::subject: alloc::string::String
+impl flektor_sdk::host::HostCallerOptions
+pub fn flektor_sdk::host::HostCallerOptions::new(impl core::convert::Into<alloc::string::String>, alloc::vec::Vec<flektor_contracts::ports::authorization::ScopeGrant>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostCallerOptions
 pub fn flektor_sdk::host::HostCallerOptions::clone(&self) -> flektor_sdk::host::HostCallerOptions
 impl core::cmp::Eq for flektor_sdk::host::HostCallerOptions
@@ -6548,6 +6611,8 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostConfigNorma
 pub flektor_sdk::host::HostEventSourceScope::environment: alloc::string::String
 pub flektor_sdk::host::HostEventSourceScope::organization: alloc::string::String
 pub flektor_sdk::host::HostEventSourceScope::project: alloc::string::String
+impl flektor_sdk::host::HostEventSourceScope
+pub fn flektor_sdk::host::HostEventSourceScope::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostEventSourceScope
 pub fn flektor_sdk::host::HostEventSourceScope::clone(&self) -> flektor_sdk::host::HostEventSourceScope
 impl core::cmp::Eq for flektor_sdk::host::HostEventSourceScope
@@ -6593,6 +6658,9 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostExecutionOp
 #[non_exhaustive] pub struct flektor_sdk::host::HostGitHubEvent
 pub flektor_sdk::host::HostGitHubEvent::identity: flektor_sdk::host::HostGitHubIdentity
 pub flektor_sdk::host::HostGitHubEvent::required: alloc::collections::btree::set::BTreeSet<alloc::string::String>
+impl flektor_sdk::host::HostGitHubEvent
+pub fn flektor_sdk::host::HostGitHubEvent::new(alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostGitHubEvent::with_identity(self, flektor_sdk::host::HostGitHubIdentity) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostGitHubEvent
 pub fn flektor_sdk::host::HostGitHubEvent::clone(&self) -> flektor_sdk::host::HostGitHubEvent
 impl core::cmp::Eq for flektor_sdk::host::HostGitHubEvent
@@ -6615,6 +6683,8 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostGitHubEvent
 #[non_exhaustive] pub struct flektor_sdk::host::HostGitHubInstallation
 pub flektor_sdk::host::HostGitHubInstallation::allowed_ids: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 pub flektor_sdk::host::HostGitHubInstallation::json_pointer: alloc::string::String
+impl flektor_sdk::host::HostGitHubInstallation
+pub fn flektor_sdk::host::HostGitHubInstallation::new(impl core::convert::Into<alloc::string::String>, alloc::collections::btree::set::BTreeSet<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostGitHubInstallation
 pub fn flektor_sdk::host::HostGitHubInstallation::clone(&self) -> flektor_sdk::host::HostGitHubInstallation
 impl core::cmp::Eq for flektor_sdk::host::HostGitHubInstallation
@@ -6639,6 +6709,11 @@ pub flektor_sdk::host::HostHttpIngressLimits::max_body_bytes: core::option::Opti
 pub flektor_sdk::host::HostHttpIngressLimits::max_concurrency: core::option::Option<usize>
 pub flektor_sdk::host::HostHttpIngressLimits::request_deadline_ms: core::option::Option<u64>
 pub flektor_sdk::host::HostHttpIngressLimits::requests_per_second: core::option::Option<u32>
+impl flektor_sdk::host::HostHttpIngressLimits
+pub fn flektor_sdk::host::HostHttpIngressLimits::with_max_body_bytes(self, usize) -> Self
+pub fn flektor_sdk::host::HostHttpIngressLimits::with_max_concurrency(self, usize) -> Self
+pub fn flektor_sdk::host::HostHttpIngressLimits::with_request_deadline_ms(self, u64) -> Self
+pub fn flektor_sdk::host::HostHttpIngressLimits::with_requests_per_second(self, u32) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostHttpIngressLimits
 pub fn flektor_sdk::host::HostHttpIngressLimits::clone(&self) -> flektor_sdk::host::HostHttpIngressLimits
 impl core::cmp::Eq for flektor_sdk::host::HostHttpIngressLimits
@@ -6665,6 +6740,10 @@ pub flektor_sdk::host::HostHttpIngressOptions::global_concurrency: core::option:
 pub flektor_sdk::host::HostHttpIngressOptions::listen: core::net::socket_addr::SocketAddr
 pub flektor_sdk::host::HostHttpIngressOptions::max_connections: core::option::Option<usize>
 pub flektor_sdk::host::HostHttpIngressOptions::routes: alloc::vec::Vec<flektor_sdk::host::HostHttpIngressRoute>
+impl flektor_sdk::host::HostHttpIngressOptions
+pub fn flektor_sdk::host::HostHttpIngressOptions::new(core::net::socket_addr::SocketAddr, alloc::vec::Vec<flektor_sdk::host::HostHttpIngressRoute>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostHttpIngressOptions::with_global_concurrency(self, usize) -> Self
+pub fn flektor_sdk::host::HostHttpIngressOptions::with_max_connections(self, usize) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostHttpIngressOptions
 pub fn flektor_sdk::host::HostHttpIngressOptions::clone(&self) -> flektor_sdk::host::HostHttpIngressOptions
 impl core::cmp::Eq for flektor_sdk::host::HostHttpIngressOptions
@@ -6693,6 +6772,8 @@ pub flektor_sdk::host::HostHttpIngressRoute::path: alloc::string::String
 pub flektor_sdk::host::HostHttpIngressRoute::principal: flektor_contracts::domain::context::propagation::Principal
 pub flektor_sdk::host::HostHttpIngressRoute::profile: flektor_sdk::host::HostHttpIngressProfile
 pub flektor_sdk::host::HostHttpIngressRoute::scope: flektor_sdk::host::HostHttpIngressScope
+impl flektor_sdk::host::HostHttpIngressRoute
+pub fn flektor_sdk::host::HostHttpIngressRoute::builder(impl core::convert::Into<alloc::string::String>, flektor_sdk::host::HostHttpIngressScope, impl core::convert::Into<alloc::string::String>, flektor_contracts::domain::context::propagation::Principal, flektor_sdk::host::HostHttpIngressProfile) -> flektor_sdk::host::HostHttpIngressRouteBuilder
 impl core::clone::Clone for flektor_sdk::host::HostHttpIngressRoute
 pub fn flektor_sdk::host::HostHttpIngressRoute::clone(&self) -> flektor_sdk::host::HostHttpIngressRoute
 impl core::cmp::Eq for flektor_sdk::host::HostHttpIngressRoute
@@ -6712,10 +6793,29 @@ impl core::marker::Unpin for flektor_sdk::host::HostHttpIngressRoute
 impl core::marker::UnsafeUnpin for flektor_sdk::host::HostHttpIngressRoute
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostHttpIngressRoute
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostHttpIngressRoute
+pub struct flektor_sdk::host::HostHttpIngressRouteBuilder
+impl flektor_sdk::host::HostHttpIngressRouteBuilder
+pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::build(self) -> core::result::Result<flektor_sdk::host::HostHttpIngressRoute, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::with_allowed_remote_ips(self, alloc::vec::Vec<core::net::ip_addr::IpAddr>) -> Self
+pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::with_bearer(self, flektor_sdk::host::HostHttpIngressSecrets) -> Self
+pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::with_limits(self, flektor_sdk::host::HostHttpIngressLimits) -> Self
+impl core::clone::Clone for flektor_sdk::host::HostHttpIngressRouteBuilder
+pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::clone(&self) -> flektor_sdk::host::HostHttpIngressRouteBuilder
+impl core::fmt::Debug for flektor_sdk::host::HostHttpIngressRouteBuilder
+pub fn flektor_sdk::host::HostHttpIngressRouteBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for flektor_sdk::host::HostHttpIngressRouteBuilder
+impl core::marker::Send for flektor_sdk::host::HostHttpIngressRouteBuilder
+impl core::marker::Sync for flektor_sdk::host::HostHttpIngressRouteBuilder
+impl core::marker::Unpin for flektor_sdk::host::HostHttpIngressRouteBuilder
+impl core::marker::UnsafeUnpin for flektor_sdk::host::HostHttpIngressRouteBuilder
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::HostHttpIngressRouteBuilder
+impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostHttpIngressRouteBuilder
 #[non_exhaustive] pub struct flektor_sdk::host::HostHttpIngressScope
 pub flektor_sdk::host::HostHttpIngressScope::environment: alloc::string::String
 pub flektor_sdk::host::HostHttpIngressScope::organization: alloc::string::String
 pub flektor_sdk::host::HostHttpIngressScope::project: alloc::string::String
+impl flektor_sdk::host::HostHttpIngressScope
+pub fn flektor_sdk::host::HostHttpIngressScope::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostHttpIngressScope
 pub fn flektor_sdk::host::HostHttpIngressScope::clone(&self) -> flektor_sdk::host::HostHttpIngressScope
 impl core::cmp::Eq for flektor_sdk::host::HostHttpIngressScope
@@ -6739,6 +6839,8 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostHttpIngress
 pub flektor_sdk::host::HostHttpIngressSecret::not_after: chrono::datetime::DateTime<chrono::offset::utc::Utc>
 pub flektor_sdk::host::HostHttpIngressSecret::not_before: chrono::datetime::DateTime<chrono::offset::utc::Utc>
 pub flektor_sdk::host::HostHttpIngressSecret::secret: flektor_contracts::ports::secrets::SecretRef
+impl flektor_sdk::host::HostHttpIngressSecret
+pub fn flektor_sdk::host::HostHttpIngressSecret::new(flektor_contracts::ports::secrets::SecretRef, chrono::datetime::DateTime<chrono::offset::utc::Utc>, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostHttpIngressSecret
 pub fn flektor_sdk::host::HostHttpIngressSecret::clone(&self) -> flektor_sdk::host::HostHttpIngressSecret
 impl core::cmp::Eq for flektor_sdk::host::HostHttpIngressSecret
@@ -6761,6 +6863,9 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostHttpIngress
 #[non_exhaustive] pub struct flektor_sdk::host::HostHttpIngressSecrets
 pub flektor_sdk::host::HostHttpIngressSecrets::current: flektor_sdk::host::HostHttpIngressSecret
 pub flektor_sdk::host::HostHttpIngressSecrets::next: core::option::Option<flektor_sdk::host::HostHttpIngressSecret>
+impl flektor_sdk::host::HostHttpIngressSecrets
+pub fn flektor_sdk::host::HostHttpIngressSecrets::new(flektor_sdk::host::HostHttpIngressSecret) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostHttpIngressSecrets::with_next(self, flektor_sdk::host::HostHttpIngressSecret) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostHttpIngressSecrets
 pub fn flektor_sdk::host::HostHttpIngressSecrets::clone(&self) -> flektor_sdk::host::HostHttpIngressSecrets
 impl core::cmp::Eq for flektor_sdk::host::HostHttpIngressSecrets
@@ -6786,7 +6891,9 @@ pub flektor_sdk::host::HostIdentityOptions::callers: alloc::vec::Vec<flektor_sdk
 pub flektor_sdk::host::HostIdentityOptions::issuer: alloc::string::String
 pub flektor_sdk::host::HostIdentityOptions::jwks_url: alloc::string::String
 impl flektor_sdk::host::HostIdentityOptions
+pub fn flektor_sdk::host::HostIdentityOptions::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, alloc::vec::Vec<flektor_sdk::host::HostCallerOptions>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 pub fn flektor_sdk::host::HostIdentityOptions::verifier(&self) -> core::result::Result<flektor_host::identity::verifier::OidcIdentityVerifier, flektor_contracts::domain::error::core::CoreError>
+pub fn flektor_sdk::host::HostIdentityOptions::with_ca_file(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostIdentityOptions
 pub fn flektor_sdk::host::HostIdentityOptions::clone(&self) -> flektor_sdk::host::HostIdentityOptions
 impl core::cmp::Eq for flektor_sdk::host::HostIdentityOptions
@@ -6810,6 +6917,10 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostIdentityOpt
 pub flektor_sdk::host::HostKafkaFlowControl::max_in_flight: core::option::Option<usize>
 pub flektor_sdk::host::HostKafkaFlowControl::max_in_flight_bytes: core::option::Option<usize>
 pub flektor_sdk::host::HostKafkaFlowControl::max_message_bytes: core::option::Option<usize>
+impl flektor_sdk::host::HostKafkaFlowControl
+pub fn flektor_sdk::host::HostKafkaFlowControl::with_max_in_flight(self, usize) -> Self
+pub fn flektor_sdk::host::HostKafkaFlowControl::with_max_in_flight_bytes(self, usize) -> Self
+pub fn flektor_sdk::host::HostKafkaFlowControl::with_max_message_bytes(self, usize) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostKafkaFlowControl
 pub fn flektor_sdk::host::HostKafkaFlowControl::clone(&self) -> flektor_sdk::host::HostKafkaFlowControl
 impl core::cmp::Eq for flektor_sdk::host::HostKafkaFlowControl
@@ -6836,6 +6947,8 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostKafkaFlowCo
 pub flektor_sdk::host::HostKafkaTopology::partitions: i32
 pub flektor_sdk::host::HostKafkaTopology::replication_factor: i32
 pub flektor_sdk::host::HostKafkaTopology::retention_ms: u64
+impl flektor_sdk::host::HostKafkaTopology
+pub fn flektor_sdk::host::HostKafkaTopology::new(i32, i32, u64) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostKafkaTopology
 pub fn flektor_sdk::host::HostKafkaTopology::clone(&self) -> flektor_sdk::host::HostKafkaTopology
 impl core::cmp::Eq for flektor_sdk::host::HostKafkaTopology
@@ -6957,6 +7070,19 @@ pub flektor_sdk::host::HostS3ObjectStorageOptions::timeout_ms: core::option::Opt
 impl flektor_sdk::host::HostS3ObjectStorageOptions
 pub fn flektor_sdk::host::HostS3ObjectStorageOptions::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_sdk::host::HostS3ObjectStorageOptions::uses(&self, flektor_sdk::host::HostObjectStorageComponent) -> bool
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_access_key(self, flektor_contracts::ports::secrets::SecretRef) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_addressing(self, flektor_sdk::host::HostS3Addressing) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_components(self, alloc::vec::Vec<flektor_sdk::host::HostObjectStorageComponent>) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_kms_key_id(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_max_blob_bytes(self, usize) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_max_retries(self, u8) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_part_size_bytes(self, usize) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_prefix(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_secret_key(self, flektor_contracts::ports::secrets::SecretRef) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_server_side_encryption(self, flektor_sdk::host::HostS3Encryption) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_session_token(self, flektor_contracts::ports::secrets::SecretRef) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_sts_endpoint(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn flektor_sdk::host::HostS3ObjectStorageOptions::with_timeout_ms(self, u64) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostS3ObjectStorageOptions
 pub fn flektor_sdk::host::HostS3ObjectStorageOptions::clone(&self) -> flektor_sdk::host::HostS3ObjectStorageOptions
 impl core::cmp::Eq for flektor_sdk::host::HostS3ObjectStorageOptions
@@ -7064,6 +7190,9 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostStorageModu
 pub flektor_sdk::host::HostVisibilityOptions::cursor_key: flektor_contracts::ports::secrets::SecretRef
 pub flektor_sdk::host::HostVisibilityOptions::previous_cursor_key: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
 pub flektor_sdk::host::HostVisibilityOptions::scopes: alloc::vec::Vec<flektor_sdk::host::HostVisibilityScope>
+impl flektor_sdk::host::HostVisibilityOptions
+pub fn flektor_sdk::host::HostVisibilityOptions::new(flektor_contracts::ports::secrets::SecretRef, alloc::vec::Vec<flektor_sdk::host::HostVisibilityScope>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
+pub fn flektor_sdk::host::HostVisibilityOptions::with_previous_cursor_key(self, flektor_contracts::ports::secrets::SecretRef) -> Self
 impl core::clone::Clone for flektor_sdk::host::HostVisibilityOptions
 pub fn flektor_sdk::host::HostVisibilityOptions::clone(&self) -> flektor_sdk::host::HostVisibilityOptions
 impl core::cmp::Eq for flektor_sdk::host::HostVisibilityOptions
@@ -7087,6 +7216,8 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::HostVisibilityO
 pub flektor_sdk::host::HostVisibilityScope::environment: alloc::string::String
 pub flektor_sdk::host::HostVisibilityScope::namespace: alloc::string::String
 pub flektor_sdk::host::HostVisibilityScope::organization: alloc::string::String
+impl flektor_sdk::host::HostVisibilityScope
+pub fn flektor_sdk::host::HostVisibilityScope::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_sdk::host::HostConfigError>
 impl core::clone::Clone for flektor_sdk::host::HostVisibilityScope
 pub fn flektor_sdk::host::HostVisibilityScope::clone(&self) -> flektor_sdk::host::HostVisibilityScope
 impl core::cmp::Eq for flektor_sdk::host::HostVisibilityScope

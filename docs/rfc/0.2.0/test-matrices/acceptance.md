@@ -19,7 +19,7 @@ mean due for expiry on an awaiting task. Test both winner orders against the sam
 | --- | --- |
 | 12A | Compare old and current manifests with a removed member. |
 | 12B | Run the compiler-backed entrypoint inventory, all nine Archive operations through Rust and TypeScript session clients, and an equal-row-count mutation that removes the installed TypeScript session consumer. |
-| 13 | Compile the matched configuration documents in both SDKs and run all invalid composition rows. |
+| 13A–13C | Compile external Rust and TypeScript consumers, round-trip every Host section, reject invalid composition before provider I/O, verify strict TS typing and field paths, then inject an acquisition failure and assert reverse-order cleanup. |
 | 14–16 | Execute loader, control and read vectors. Use a real proxy for 15C and real object storage for 16C. |
 | 17 | Replay every expression and operation applicable to the kernel in native and packaged Wasm. |
 | 18–19 | Record frame order with real loopback and replay the durable cuts on both authorities. |
@@ -35,7 +35,7 @@ mean due for expiry on an awaiting task. Test both winner orders against the sam
 Run from the repository root. This verifies work order coverage, not product behavior.
 
 ```sh
-python3 - <<'PY'
+uv run --python 3.15 --no-project python - <<'PY'
 import json
 from pathlib import Path
 root = Path("docs/rfc/0.2.0")
@@ -62,7 +62,7 @@ and packages with the owning work order. Register new test modules before applyi
 ```sh
 cargo test --locked -p flektor-sdk --all-features rfc020_27a -- --nocapture
 (cd sdk/typescript && bun test packages/sdk/src -t rfc020_14a)
-PYTHONPATH=scripts/internal python3 -m unittest discover -s scripts/tests -k rfc020_30a
+PYTHONPATH=scripts/internal uv run --python 3.15 --no-project python -m unittest discover -s scripts/tests -k rfc020_30a
 ```
 
 Require a nonzero executed count and assertions of the injected fault. Record executed,

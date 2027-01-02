@@ -2,8 +2,21 @@ use flektor_contracts::domain::error::CoreError;
 use flektor_host::host::AdapterBundle;
 use serde::{Deserialize, Serialize};
 
+use crate::host::HostConfigError;
 use crate::host::sections::SectionContext;
-use crate::host::sections::kafka::{HostKafkaSecurity, HostKafkaTopology};
+#[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
+use crate::host::sections::kafka::HostKafkaFlowControl;
+#[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
+use crate::host::sections::kafka::provider::TopicSettings;
+use crate::host::sections::kafka::{
+    HostKafkaSecurity, HostKafkaTopology, is_loopback_bootstrap_servers,
+    is_valid_kafka_bootstrap_servers, is_valid_kafka_group_id, is_valid_kafka_topic,
+};
+
+// Keep the public configuration bounds available when the optional Kafka provider is disabled.
+const MAX_KAFKA_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_KAFKA_IN_FLIGHT: usize = 4_096;
+const MAX_KAFKA_IN_FLIGHT_BYTES: usize = 64 * 1024 * 1024;
 
 /// The job queue backend.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -39,6 +52,166 @@ pub enum HostJobQueueOptions {
 }
 
 impl HostJobQueueOptions {
+    /// Selects a Kafka job queue with the default topology and flow-control limits.
+    pub fn kafka(
+        bootstrap_servers: impl Into<String>,
+        topic: impl Into<String>,
+        group_id: impl Into<String>,
+    ) -> Result<Self, HostConfigError> {
+        let value = Self::Kafka {
+            bootstrap_servers: bootstrap_servers.into(),
+            topic: topic.into(),
+            group_id: group_id.into(),
+            topology: None,
+            security: None,
+            max_message_bytes: None,
+            max_in_flight: None,
+            max_in_flight_bytes: None,
+        };
+        value.validate_basic()?;
+        Ok(value)
+    }
+
+    /// Sets the Kafka topic topology.
+    #[must_use]
+    pub fn with_topology(mut self, topology: HostKafkaTopology) -> Self {
+        let Self::Kafka {
+            topology: current, ..
+        } = &mut self;
+        *current = Some(topology);
+        self
+    }
+
+    /// Sets Kafka transport security.
+    #[must_use]
+    pub fn with_security(mut self, security: HostKafkaSecurity) -> Self {
+        let Self::Kafka {
+            security: current, ..
+        } = &mut self;
+        *current = Some(security);
+        self
+    }
+
+    /// Sets the largest Kafka job record in bytes.
+    #[must_use]
+    pub fn with_max_message_bytes(mut self, max_message_bytes: usize) -> Self {
+        let Self::Kafka {
+            max_message_bytes: current,
+            ..
+        } = &mut self;
+        *current = Some(max_message_bytes);
+        self
+    }
+
+    /// Sets the largest number of jobs in flight.
+    #[must_use]
+    pub fn with_max_in_flight(mut self, max_in_flight: usize) -> Self {
+        let Self::Kafka {
+            max_in_flight: current,
+            ..
+        } = &mut self;
+        *current = Some(max_in_flight);
+        self
+    }
+
+    /// Sets the largest total size of jobs in flight in bytes.
+    #[must_use]
+    pub fn with_max_in_flight_bytes(mut self, max_in_flight_bytes: usize) -> Self {
+        let Self::Kafka {
+            max_in_flight_bytes: current,
+            ..
+        } = &mut self;
+        *current = Some(max_in_flight_bytes);
+        self
+    }
+
+    pub(crate) fn validate(&self, durable_production: bool) -> Result<(), HostConfigError> {
+        self.validate_basic()?;
+        let Self::Kafka {
+            bootstrap_servers,
+            security,
+            ..
+        } = self;
+        let valid_transport = if durable_production {
+            security
+                .as_ref()
+                .is_some_and(HostKafkaSecurity::is_sasl_tls)
+        } else {
+            security.as_ref().is_some_and(|value| !value.is_plaintext())
+                || is_loopback_bootstrap_servers(bootstrap_servers)
+        };
+        if !valid_transport {
+            return Err(HostConfigError::invalid("hostConfig.jobQueue.security"));
+        }
+        #[cfg(all(feature = "kafka", not(target_arch = "wasm32")))]
+        {
+            let Self::Kafka {
+                bootstrap_servers,
+                topic,
+                group_id,
+                topology,
+                security,
+                max_message_bytes,
+                max_in_flight,
+                max_in_flight_bytes,
+            } = self;
+            TopicSettings {
+                section: "jobQueue",
+                bootstrap_servers,
+                topic,
+                group_id,
+                security: security.as_ref(),
+                topology: *topology,
+                flow_control: HostKafkaFlowControl {
+                    max_message_bytes: *max_message_bytes,
+                    max_in_flight: *max_in_flight,
+                    max_in_flight_bytes: *max_in_flight_bytes,
+                },
+            }
+            .options(durable_production)
+            .map_err(|_| HostConfigError::invalid("hostConfig.jobQueue"))?;
+        }
+        Ok(())
+    }
+
+    fn validate_basic(&self) -> Result<(), HostConfigError> {
+        let Self::Kafka {
+            bootstrap_servers,
+            topic,
+            group_id,
+            topology,
+            security,
+            max_message_bytes,
+            max_in_flight,
+            max_in_flight_bytes,
+        } = self;
+        if !is_valid_kafka_bootstrap_servers(bootstrap_servers)
+            || !is_valid_kafka_topic(topic)
+            || !is_valid_kafka_group_id(group_id)
+        {
+            return Err(HostConfigError::invalid("hostConfig.jobQueue"));
+        }
+        if let Some(topology) = topology {
+            topology.validate()?;
+        }
+        if let Some(security) = security {
+            security.validate("hostConfig.jobQueue.security")?;
+        }
+        let max_message_bytes = max_message_bytes.unwrap_or(MAX_KAFKA_MESSAGE_BYTES);
+        let max_in_flight = max_in_flight.unwrap_or(128);
+        let max_in_flight_bytes = max_in_flight_bytes.unwrap_or(MAX_KAFKA_IN_FLIGHT_BYTES);
+        if max_message_bytes == 0
+            || max_message_bytes > MAX_KAFKA_MESSAGE_BYTES
+            || max_in_flight == 0
+            || max_in_flight > MAX_KAFKA_IN_FLIGHT
+            || max_in_flight_bytes < max_message_bytes
+            || max_in_flight_bytes > MAX_KAFKA_IN_FLIGHT_BYTES
+        {
+            return Err(HostConfigError::invalid("hostConfig.jobQueue"));
+        }
+        Ok(())
+    }
+
     /// Returns the topic of the internal jobs, which no event source may use.
     #[cfg_attr(not(feature = "kafka"), allow(dead_code))]
     pub(crate) fn topic(&self) -> &str {

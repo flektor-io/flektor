@@ -260,6 +260,43 @@ Remote unary responses are read through a bounded decoded-byte reader. `HostOpti
 `response_max_bytes` (8 MiB by default, 1–64 MiB) and `error_response_max_bytes` (64 KiB by
 default, 4–256 KiB); `Flektor::connect` uses the defaults.
 
+## Typed Host configuration
+
+The `flektor_sdk::host` module provides constructors and consuming setters for Host durability and
+adapter sections. `HostOptions::builder().build()` checks configuration relationships synchronously;
+provider startup later resolves secrets and authenticates to external services. The existing
+`HostDurabilityOptions::Postgres { ... }` literal remains available for source compatibility.
+
+```rust
+use flektor_contracts::ports::SecretRef;
+use flektor_sdk::host::{
+    HostAdapterSections, HostCoordinationOptions, HostDurabilityOptions,
+    HostExecutionOptions, HostWorkerOptions,
+};
+use flektor_sdk::{HostOptions, StorageOptions};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let coordination = HostCoordinationOptions::redis("rediss://redis.example:6380", "orders")?
+        .with_username("flektor")
+        .with_password(SecretRef::new("env:REDIS_PASSWORD"));
+    let storage = StorageOptions::default()
+        .with_durability(
+            HostDurabilityOptions::postgres(SecretRef::new("env:DATABASE_URL")),
+            HostWorkerOptions::default(),
+            HostExecutionOptions::default(),
+        )
+        .with_adapter_sections(HostAdapterSections::default().with_coordination(coordination));
+    let options = HostOptions::builder().storage(storage).build()?;
+    let _ = options;
+    Ok(())
+}
+```
+
+The same API has constructors for Kafka queues and event sources, OIDC callers, HTTP ingress routes,
+business audit, Vault, S3-compatible object storage, and visibility scopes. Builders validate
+secret-reference shape, scopes, schemas, bounds, duplicate routes and names, job-topic conflicts,
+and transport policy without connecting to a service. See the [Host configuration guide](../../../docs/features/21-configuration-and-deployment.md#rust-host-option-constructors).
+
 ## Durable promise callbacks
 
 After validating a third-party callback in the application backend, settle the opaque promise
