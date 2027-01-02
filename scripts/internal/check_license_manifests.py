@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from generate_sboms import RUST_PUBLIC_PACKAGES
+
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
@@ -96,6 +98,24 @@ class LicenseChecker:
                 errors.append(f"{relative} is empty")
             elif relative.endswith("THIRD-PARTY-NOTICES.txt"):
                 errors.extend(self.stale_components(relative, path.read_text(encoding="utf-8")))
+        # A package archive only holds the files of its own directory.
+        for manifest_path in RUST_PUBLIC_PACKAGES.values():
+            errors.extend(self.package_files(self.root / Path(manifest_path).parent))
+        launcher = self.root / "apps/cli/npm/cli/package.json"
+        if "THIRD-PARTY-NOTICES.txt" not in json.loads(launcher.read_text(encoding="utf-8"))["files"]:
+            errors.append("apps/cli/npm/cli/package.json must publish THIRD-PARTY-NOTICES.txt")
+        return errors
+
+    def package_files(self, directory: Path) -> list[str]:
+        """Report the license files that a publishable Rust package lacks."""
+        label = directory.relative_to(self.root) if directory.is_relative_to(self.root) else directory
+        errors: list[str] = []
+        license_path = directory / "LICENSE"
+        if not license_path.is_file() or not self.policy.matches(license_path.read_bytes()):
+            errors.append(f"{label}/LICENSE is missing or differs from the root LICENSE")
+        notices = directory / "THIRD-PARTY-NOTICES.txt"
+        if not notices.is_file() or not notices.read_bytes().strip():
+            errors.append(f"{label}/THIRD-PARTY-NOTICES.txt is missing or empty")
         return errors
 
     def stale_components(self, relative: str, notices: str) -> list[str]:

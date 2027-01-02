@@ -11,6 +11,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/internal"))
 SCRIPT = ROOT / "scripts/internal/check_license_manifests.py"
 SPEC = importlib.util.spec_from_file_location("check_license_manifests", SCRIPT)
 check = importlib.util.module_from_spec(SPEC)
@@ -61,6 +62,21 @@ class LicenseManifestTests(unittest.TestCase):
         # Assert
         self.assertEqual(len(errors), 1)
         self.assertIn("tokio 0.0.1", errors[0])
+
+
+    def test_reports_a_publishable_package_without_license_files(self):
+        # Arrange
+        checker = check.LicenseChecker(ROOT)
+        with tempfile.TemporaryDirectory() as temporary:
+            package = Path(temporary)
+
+            # Act
+            errors = checker.package_files(package)
+
+        # Assert
+        self.assertEqual(len(errors), 2)
+        self.assertIn("LICENSE", errors[0])
+        self.assertIn("THIRD-PARTY-NOTICES.txt", errors[1])
 
 
 class ReleaseArtifactLicenseTests(unittest.TestCase):
