@@ -47,6 +47,16 @@ class PackageCliNpmTests(unittest.TestCase):
                 self.assertEqual(len(binaries), 1, archive.name)
                 self.assertTrue(binaries[0].mode & 0o111, archive.name)
 
+    def test_every_package_carries_the_license_and_the_third_party_notices(self) -> None:
+        archives = self.package()
+
+        for archive in archives:
+            with tarfile.open(archive, "r:gz") as contents:
+                names = set(contents.getnames())
+            self.assertTrue(
+                {"package/LICENSE", "package/THIRD-PARTY-NOTICES.txt"} <= names, archive.name
+            )
+
     def test_a_missing_target_build_fails(self) -> None:
         shutil.rmtree(self.base / "builds" / self.targets[0][1])
 

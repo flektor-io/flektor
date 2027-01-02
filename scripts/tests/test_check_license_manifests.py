@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/internal/check_license_manifests.py"
+sys.path.insert(0, str(SCRIPT.parent))
 SPEC = importlib.util.spec_from_file_location("check_license_manifests", SCRIPT)
 check = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = check

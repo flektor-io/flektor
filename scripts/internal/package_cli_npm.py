@@ -83,6 +83,7 @@ def package(
         stage = Path(temporary) / "cli"
         shutil.copytree(PACKAGES / "cli", stage)
         shutil.copyfile(required(ROOT / "LICENSE"), stage / "LICENSE")
+        shutil.copyfile(required(ROOT / "THIRD-PARTY-NOTICES.txt"), stage / "THIRD-PARTY-NOTICES.txt")
         (stage / "bin/flektorctl.js").chmod(0o755)
         archives.append(pack(stage, output))
     return archives

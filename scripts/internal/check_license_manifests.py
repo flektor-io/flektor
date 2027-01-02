@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from check_published_packages import PUBLIC_PACKAGES
+
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
@@ -96,6 +98,20 @@ class LicenseChecker:
                 errors.append(f"{relative} is empty")
             elif relative.endswith("THIRD-PARTY-NOTICES.txt"):
                 errors.extend(self.stale_components(relative, path.read_text(encoding="utf-8")))
+        errors.extend(self.unlicensed_crates())
+        return errors
+
+    def unlicensed_crates(self) -> list[str]:
+        """Report published crates whose directory would package no license or notices."""
+        errors: list[str] = []
+        for manifest in PUBLIC_PACKAGES.values():
+            directory = Path(manifest).parent
+            license_path = self.root / directory / "LICENSE"
+            if not license_path.is_file() or not self.policy.matches(license_path.read_bytes()):
+                errors.append(f"{directory.as_posix()}/LICENSE is missing or differs from the root LICENSE")
+            notices = self.root / directory / "THIRD-PARTY-NOTICES.txt"
+            if not notices.is_file() or not notices.read_bytes().strip():
+                errors.append(f"{directory.as_posix()}/THIRD-PARTY-NOTICES.txt is missing or empty")
         return errors
 
     def stale_components(self, relative: str, notices: str) -> list[str]:
